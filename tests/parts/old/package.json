@@ -1,0 +1,15 @@
+{
+  "name": "@myux/old",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "myux": {
+    "id": "old",
+    "name": "Old",
+    "plug": 0,
+    "needs": [],
+    "runs": [
+      "desktop"
+    ]
+  }
+}

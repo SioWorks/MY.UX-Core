@@ -1,0 +1,56 @@
+# THE CHECK, on GitHub's machines: every push is built and its window opened
+# on Linux and Windows — and on macOS where the repository is public and
+# GitHub's minutes are free. A private copy checks macOS on its own Macs.
+name: check
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-24.04", "windows-latest"]' || '["ubuntu-24.04", "windows-latest", "macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: The guards' own tests
+        run: npm test
+      - run: npm run build
+      - name: The build for the check, with its example parts
+        run: npm run build:check
+      - name: Electron's own program
+        run: npx --no install-electron --no
+      - name: Let Electron's sandbox run (Ubuntu 24.04 restricts it)
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: The window, on a pretend screen
+        if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum npm run check:window
+      - name: The window
+        if: runner.os != 'Linux'
+        run: npm run check:window
+      - name: Its picture
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-${{ matrix.os }}
+          path: test-results/
+          retention-days: 14

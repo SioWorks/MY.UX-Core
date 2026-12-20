@@ -1,0 +1,1050 @@
+/* THE DESK's own layout, inside its page — the kit's values, nothing invented. */
+
+.desk {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr) 300px;
+  gap: var(--mx-space-4);
+  transition: grid-template-columns 260ms var(--mx-spring);
+}
+
+/* A SIDE FOLDED: a slim strip of glass, a button to open it again — the note takes the room. */
+.desk-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mx-space-2);
+  padding: var(--mx-space-3) 0;
+  border-radius: var(--mx-radius-inner);
+  background: color-mix(in srgb, var(--mx-card) 72%, transparent);
+  box-shadow: var(--mx-lift);
+  animation: mx-fade var(--mx-fast) both;
+}
+.desk-strip-button,
+.desk-fold {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mx-dim);
+  cursor: pointer;
+  transition:
+    background var(--mx-fast),
+    color var(--mx-fast);
+}
+.desk-strip-button:hover,
+.desk-fold:hover {
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+}
+.desk-strip-button svg,
+.desk-fold svg {
+  width: 18px;
+  height: 18px;
+}
+/* the links' button sits in its corner; the brain's side scrolls, so its button stays pinned at the top */
+.desk .mx-panel.desk-links > .desk-fold {
+  position: absolute;
+  top: var(--mx-space-3);
+  right: var(--mx-space-3);
+  z-index: 1;
+}
+.desk .mx-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-3);
+  min-height: 0;
+}
+/* THE SIDE: the spine of brains, and beside it the brain's column */
+.desk .mx-panel.desk-side {
+  flex-direction: row;
+  gap: var(--mx-space-3);
+  padding: var(--mx-space-3);
+}
+.desk-spine {
+  flex: none;
+  width: 42px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mx-space-2);
+}
+.desk-spine-always,
+.desk-spine-add,
+.desk-spine-fold {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--mx-radius-small);
+  background: transparent;
+  color: var(--mx-dim);
+  cursor: pointer;
+  transition:
+    background var(--mx-fast),
+    color var(--mx-fast),
+    transform var(--mx-fast);
+}
+.desk-spine svg {
+  width: 19px;
+  height: 19px;
+}
+.desk-spine-always {
+  background: var(--mx-nest);
+}
+.desk-spine-always[aria-pressed="true"] {
+  background: var(--mx-tint-good);
+  color: var(--mx-good);
+}
+.desk-spine-rule {
+  flex: none;
+  width: 22px;
+  height: 1px;
+  background: var(--mx-line);
+}
+.desk-spine-brains {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-2);
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* room for the open brain's glow, which the scrolling would cut */
+  padding: 14px;
+  margin: -14px;
+}
+/* a brain: its name up the spine, its count at the foot, in its own colour */
+.desk-spine-brain {
+  position: relative;
+  flex: none;
+  width: 40px;
+  min-height: 86px;
+  padding: 12px 0 28px;
+  display: flex;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--mx-radius-small);
+  background: color-mix(in srgb, var(--brain) 18%, var(--mx-nest));
+  color: var(--mx-text);
+  cursor: pointer;
+  transition:
+    background var(--mx-fast),
+    box-shadow var(--mx-move) var(--mx-spring),
+    transform var(--mx-fast);
+}
+.desk-spine-name {
+  max-height: 128px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font: 600 13px var(--mx-face-text);
+  letter-spacing: 0.03em;
+}
+.desk-spine-count {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  text-align: center;
+  font: 500 10.5px var(--mx-face-label);
+  color: var(--mx-dim);
+}
+.desk-spine-brain[aria-pressed="true"] {
+  background: var(--brain);
+  color: var(--mx-accent-ink);
+  box-shadow: 0 0 20px -4px var(--brain);
+  animation: mx-land var(--mx-move) var(--mx-spring);
+}
+.desk-spine-brain[aria-pressed="true"] .desk-spine-count {
+  color: inherit;
+}
+.desk-spine-brain:where(:hover:not([aria-pressed="true"])) {
+  background: color-mix(in srgb, var(--brain) 30%, var(--mx-nest));
+  color: var(--mx-ink);
+}
+.desk-spine-add-at {
+  position: relative;
+  flex: none;
+}
+.desk-spine-add {
+  border: 1.5px dashed var(--mx-line-strong);
+}
+.desk-spine-fold {
+  margin-top: auto;
+}
+.desk-spine-always:hover,
+.desk-spine-add:hover,
+.desk-spine-fold:hover,
+.desk-spine-add[aria-expanded="true"] {
+  color: var(--mx-ink);
+}
+.desk-spine-add:hover,
+.desk-spine-fold:hover,
+.desk-spine-add[aria-expanded="true"] {
+  background: var(--mx-nest);
+}
+.desk-spine-always:active,
+.desk-spine-add:active,
+.desk-spine-fold:active,
+.desk-spine-brain:active {
+  transform: scale(0.94);
+}
+/* a new brain, named in a small card beside the + */
+.desk-pop {
+  position: absolute;
+  left: 52px;
+  top: -6px;
+  z-index: 5;
+  width: 280px;
+  padding: var(--mx-space-3);
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-raised);
+  box-shadow: var(--mx-float);
+  transform-origin: left top;
+  animation: mx-pop var(--mx-fast) var(--mx-spring) both;
+}
+.desk-new-brain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-2);
+}
+.desk-new-brain .mx-field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* the brain's column: its name and its new note and folder; search; what is always read; the tree */
+.desk-column {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-3);
+  animation: mx-fade var(--mx-move) both;
+}
+.desk-column-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mx-space-2);
+  min-height: 34px;
+}
+.desk-brain-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  font: 600 17px var(--mx-face-text);
+  color: var(--mx-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.desk-brain-name::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--brain);
+}
+.desk-column-tools {
+  display: flex;
+  gap: 2px;
+}
+.desk-icon-button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mx-dim);
+  cursor: pointer;
+  transition:
+    background var(--mx-fast),
+    color var(--mx-fast);
+}
+.desk-icon-button:hover,
+.desk-icon-button[aria-pressed="true"] {
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+}
+.desk-icon-button svg {
+  width: 19px;
+  height: 19px;
+}
+.desk-search {
+  display: flex;
+  align-items: center;
+  gap: var(--mx-space-2);
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-nest);
+  color: var(--mx-faint);
+  cursor: text;
+  transition:
+    background var(--mx-fast),
+    border-color var(--mx-fast);
+}
+.desk-search:focus-within {
+  border-color: var(--mx-line-strong);
+  background: var(--mx-card);
+}
+.desk-search svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.desk-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--mx-ink);
+  font: 400 13.5px var(--mx-face-text);
+}
+.desk-search input::placeholder {
+  color: var(--mx-faint);
+}
+.desk-column-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-3);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.desk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.desk-make {
+  display: flex;
+  gap: var(--mx-space-2);
+}
+.desk-make .mx-button {
+  flex: none;
+}
+.desk-tree {
+  list-style: none;
+  margin: 0 -4px;
+  padding: 0;
+  border-radius: var(--mx-radius-small);
+  flex: 1 0 auto;
+  min-height: 120px;
+}
+.desk-row {
+  appearance: none;
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  padding: 7px 10px;
+  font: 400 14px var(--mx-face-text);
+  color: var(--mx-text);
+  cursor: pointer;
+  transition:
+    background var(--mx-fast),
+    color var(--mx-fast);
+}
+.desk-row:hover {
+  background: var(--mx-raised);
+  color: var(--mx-ink);
+}
+.desk-row[aria-current="true"] {
+  background: var(--mx-pill);
+  color: var(--mx-pill-ink);
+}
+.desk-said {
+  margin: 0;
+  color: var(--mx-now);
+  font-size: 13px;
+}
+.desk-said.good {
+  color: var(--mx-good);
+}
+.desk-new {
+  animation: mx-rise var(--mx-fast) var(--mx-spring) both;
+}
+
+/* THE FOUNDATION, above the brain */
+.desk-foundation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-2);
+}
+.desk-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+/* "Always read": its line folds and shows the files */
+.desk-always {
+  appearance: none;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.desk-always:hover .mx-label {
+  color: var(--mx-ink);
+}
+.desk-found {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* a resting foundation row stands on the nest; hovered or open, the tree's own colours win */
+.desk-found :where(.desk-row) {
+  background: var(--mx-nest);
+}
+.desk-found-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.desk-found-row.off {
+  cursor: default;
+  color: var(--mx-dim);
+}
+.desk-found-name {
+  display: flex;
+  align-items: center;
+  gap: var(--mx-space-2);
+}
+.desk-found-name small,
+.desk-by {
+  font: 400 12px var(--mx-face-text);
+  color: var(--mx-faint);
+}
+.desk-found-name small {
+  margin-left: auto;
+}
+:where([aria-current="true"]) :is(.desk-found-name small, .desk-by) {
+  color: inherit;
+  opacity: 0.75;
+}
+
+/* THE TREE: rows, folders with their caret, the dot, the ⋯ of each row */
+.desk-branch {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.desk-item {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+}
+.desk-item > .desk-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.desk-item > .mx-field {
+  flex: 1;
+  min-height: 32px;
+  margin: 1px 0;
+  padding: 4px 10px;
+  font-size: 13.5px;
+}
+.desk-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-row.desk-folder {
+  color: var(--mx-dim);
+  font-weight: 500;
+}
+.desk-caret {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid currentColor;
+  opacity: 0.6;
+  transition: transform var(--mx-fast);
+}
+.desk-row[aria-expanded="true"] .desk-caret {
+  transform: rotate(90deg);
+}
+.desk-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--mx-accent-text);
+}
+.desk-more {
+  appearance: none;
+  flex: none;
+  border: 0;
+  border-radius: var(--mx-round);
+  background: none;
+  padding: 2px 9px;
+  font: 600 14px var(--mx-face-text);
+  color: var(--mx-dim);
+  cursor: pointer;
+  opacity: 0;
+}
+.desk-item:hover .desk-more,
+.desk-item:focus-within .desk-more {
+  opacity: 1;
+}
+.desk-item .desk-more:hover {
+  background: var(--mx-raised);
+  color: var(--mx-ink);
+}
+.desk-tree.desk-drop,
+.desk-item.desk-drop {
+  background: var(--mx-tint-accent);
+  outline: 1px dashed var(--mx-accent-text);
+  outline-offset: -1px;
+}
+
+/* a row's actions, where they were asked for */
+.desk-menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-raised);
+  border: 1px solid var(--mx-line);
+  box-shadow: var(--mx-float);
+  transform-origin: top left;
+  animation: mx-pop var(--mx-move) var(--mx-spring) both;
+}
+.desk-menu-item {
+  appearance: none;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  padding: 8px 12px;
+  text-align: left;
+  font: 400 14px var(--mx-face-text);
+  color: var(--mx-text);
+  cursor: pointer;
+  animation: mx-rise var(--mx-move) var(--mx-spring) both;
+}
+.desk-menu-item:nth-child(2) {
+  animation-delay: 25ms;
+}
+.desk-menu-item:nth-child(3) {
+  animation-delay: 50ms;
+}
+.desk-menu-item:nth-child(4) {
+  animation-delay: 75ms;
+}
+.desk-menu-item:hover,
+.desk-menu-item:focus {
+  outline: none;
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+}
+.desk-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-2);
+  padding: var(--mx-space-3) var(--mx-space-4);
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-tint-needs);
+}
+.desk-confirm p {
+  margin: 0;
+  color: var(--mx-ink);
+  font-size: 13.5px;
+}
+.desk-note-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mx-space-3);
+}
+.desk-note-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--mx-space-3);
+}
+/* the note's name keeps its room; its path is what gives way */
+.desk-note-name .mx-title {
+  flex: none;
+  max-width: 70%;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 12px var(--mx-face-label);
+  color: var(--mx-faint);
+}
+.desk-where {
+  margin-left: auto;
+  font: 400 12px var(--mx-face-label);
+  color: var(--mx-faint);
+}
+
+/* the search's findings, in place of the tree */
+.desk-hits .desk-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+}
+.desk-hit-note {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mx-space-2);
+  color: var(--mx-ink);
+  font-weight: 500;
+}
+.desk-hit-note small {
+  color: var(--mx-faint);
+  font-size: 12px;
+  font-weight: 400;
+}
+.desk-hit-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 13px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+
+/* THE EDITOR: CodeMirror in the look. Text in the text face; marks and code in the label face. */
+.desk-editor {
+  flex: 1;
+  min-height: 240px;
+  display: flex;
+  border: 1px solid transparent;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-nest);
+  overflow: hidden;
+  transition:
+    border-color var(--mx-fast),
+    background var(--mx-fast);
+}
+.desk-editor:focus-within {
+  border-color: var(--mx-line-strong);
+  background: var(--mx-card);
+}
+.desk-editor .cm-editor {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  color: var(--mx-text);
+  font: 400 var(--desk-size, 15px) / 1.7 var(--mx-face-text);
+}
+.desk-editor .cm-editor.cm-focused {
+  outline: none;
+}
+.desk-editor .cm-scroller {
+  font-family: inherit;
+  line-height: inherit;
+  overflow: auto;
+}
+.desk-editor .cm-content {
+  padding: var(--mx-space-5) var(--mx-space-6);
+  max-width: 78ch;
+  caret-color: var(--mx-accent-text);
+}
+.desk-editor .cm-line {
+  padding: 0;
+}
+.desk-editor .cm-cursor {
+  border-left: 2px solid var(--mx-accent-text);
+}
+.desk-editor .cm-selectionBackground,
+.desk-editor .cm-focused .cm-selectionBackground,
+.desk-editor .cm-content ::selection {
+  background: color-mix(in srgb, var(--mx-accent) 24%, transparent);
+}
+.desk-editor .cm-md-h1,
+.desk-editor .cm-md-h2 {
+  padding-top: 0.35em;
+}
+.desk-editor.live .cm-md-quote {
+  border-left: 3px solid var(--mx-line-strong);
+  padding-left: var(--mx-space-3);
+  color: var(--mx-dim);
+}
+.desk-editor .cm-md-bullet {
+  display: inline-block;
+  width: 1.2em;
+  color: var(--mx-accent-text);
+}
+.desk-editor .cm-md-link {
+  color: var(--mx-accent-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--mx-accent-text) 45%, transparent);
+  text-underline-offset: 3px;
+}
+.desk-editor .cm-md-link.import {
+  text-decoration-style: dotted;
+}
+.desk-editor .cm-md-link.missing {
+  color: var(--mx-needs);
+  text-decoration-style: dashed;
+  text-decoration-color: color-mix(in srgb, var(--mx-needs) 60%, transparent);
+}
+.desk-editor.source .cm-content {
+  font-family: var(--mx-face-label);
+  font-size: calc(var(--desk-size, 15px) - 1px);
+}
+
+/* the [[ picker */
+.cm-tooltip.cm-tooltip-autocomplete {
+  border: 1px solid var(--mx-line);
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-raised);
+  box-shadow: var(--mx-float);
+  overflow: hidden;
+}
+.cm-tooltip.cm-tooltip-autocomplete > ul {
+  font: 400 13.5px var(--mx-face-text);
+  max-height: 260px;
+  padding: 4px;
+}
+.cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--mx-text);
+}
+.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+}
+.cm-tooltip-autocomplete .cm-completionDetail {
+  margin-left: var(--mx-space-3);
+  font-style: normal;
+  color: var(--mx-faint);
+}
+
+/* THE NOTE'S LINKS */
+.desk-sub {
+  margin: var(--mx-space-2) 0 var(--mx-space-2);
+}
+.desk-none {
+  margin: 0;
+  color: var(--mx-faint);
+}
+.desk-linklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.desk-linklist button {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--mx-space-2);
+  border: 0;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-nest);
+  padding: 8px 10px;
+  text-align: left;
+  font: 400 13.5px var(--mx-face-text);
+  color: var(--mx-text);
+  cursor: pointer;
+}
+.desk-linklist button:disabled {
+  cursor: default;
+}
+.desk-linklist button:hover:not(:disabled) {
+  background: var(--mx-raised);
+  color: var(--mx-ink);
+}
+.desk-linkname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-linklist small {
+  color: var(--mx-faint);
+  font-size: 12px;
+}
+.desk-alert {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mx-space-3);
+  padding: var(--mx-space-3) var(--mx-space-4);
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-tint-needs);
+}
+.desk-alert p {
+  margin: 0;
+  color: var(--mx-ink);
+}
+.desk-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--mx-space-3);
+}
+
+/* THE DESK'S TILE on the deck: the notes, the brains, what changed, the week */
+.desk-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--mx-space-4);
+  margin-top: var(--mx-space-3);
+}
+.desk-tile-main,
+.desk-tile-stat,
+.desk-tile-week {
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-nest);
+  padding: 18px 20px;
+}
+.desk-tile-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-3);
+}
+.desk-tile-figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mx-space-3);
+  flex-wrap: wrap;
+}
+.desk-tile-brains {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--mx-space-2);
+}
+.desk-tile-brain {
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-card);
+  padding: 12px 14px;
+  box-shadow: var(--mx-lift);
+}
+.desk-tile-brain b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 14px var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.desk-tile-brain b::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--mx-gradient);
+}
+.desk-tile-brain .n {
+  display: block;
+  margin: 8px 0 2px;
+  font: 600 20px var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.desk-tile-brain small {
+  display: block;
+  color: var(--mx-faint);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-tile-side {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--mx-space-3);
+}
+.desk-tile-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--mx-space-3);
+}
+.desk-tile-stat .mx-figure {
+  margin: 14px 0 12px;
+  font-size: 36px;
+}
+.desk-tile-stat.glow {
+  background: var(--mx-gradient);
+  color: var(--mx-accent-ink);
+}
+.desk-tile-stat.glow .mx-label,
+.desk-tile-stat.glow .mx-figure {
+  color: inherit;
+}
+.desk-tile-week .bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 92px;
+  margin-top: var(--mx-space-3);
+}
+.desk-tile-week .bar {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 100%;
+  font-size: 12px;
+  color: var(--mx-faint);
+}
+.desk-tile-week .bar i {
+  width: 100%;
+  max-width: 30px;
+  min-height: 4px;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(135deg, var(--mx-accent-text) 0 2px, transparent 2px 7px),
+    color-mix(in srgb, var(--mx-accent-text) 22%, transparent);
+}
+.desk-tile-week .bar.today i {
+  background: var(--mx-gradient);
+}
+.desk-tile-week .bar.today {
+  color: var(--mx-ink);
+  font-weight: 600;
+}
+
+/* THE TOOLBAR over a note: each button shows what it does */
+.desk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  padding: 4px;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-nest);
+}
+.desk-tool {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--mx-text);
+  font: 600 13px var(--mx-face-text);
+  cursor: pointer;
+  transition:
+    background var(--mx-fast),
+    color var(--mx-fast),
+    transform var(--mx-fast);
+}
+.desk-tool:disabled {
+  color: var(--mx-faint);
+  cursor: default;
+}
+.desk-tool:hover:not(:disabled) {
+  background: var(--mx-card);
+  color: var(--mx-ink);
+}
+.desk-tool:active:not(:disabled) {
+  transform: scale(0.92);
+}
+/* the buttons go in groups, and a group moves to the next line whole */
+.desk-tool-group {
+  display: flex;
+  gap: 2px;
+  padding: 0 6px;
+  border-left: 1px solid var(--mx-line);
+}
+.desk-tool-group:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.desk-note-views {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--mx-space-2);
+}
+/* the page, as three swatches: the window's (half light, half dark), paper, night */
+.desk-pages {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mx-nest);
+}
+.desk-page-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--mx-line-strong);
+  border-radius: 50%;
+  cursor: pointer;
+  transition:
+    transform var(--mx-fast),
+    box-shadow var(--mx-fast);
+}
+.desk-page-swatch:hover {
+  transform: scale(1.12);
+}
+.desk-page-swatch[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--mx-nest),
+    0 0 0 4px var(--mx-accent-text);
+}
+
+/* THE PAGE the note is written on: as the look, or paper, or night — the look's own light or dark */
+.desk-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--mx-radius-inner);
+}
+.desk-page.paper .desk-editor,
+.desk-page.night .desk-editor {
+  background: var(--mx-card);
+  border-color: var(--mx-line);
+}

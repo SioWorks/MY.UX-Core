@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest";
+import {
+  importPath,
+  linksIn,
+  mendLinks,
+  nameOf,
+  normalise,
+  relativeLink,
+  resolve,
+} from "../../src/shared/links";
+
+const NOTES = [
+  "brains/Work/plan.md",
+  "brains/Work/today.md",
+  "brains/Work/Ideas/colours.md",
+  "brains/Work/Ideas/names old.md",
+  "brains/Ideas/colours.md",
+  "brains/Logs/Session 3.md",
+];
+
+describe("reading links", () => {
+  it("reads paths and names, with their lines, in order", () => {
+    const text = "# Plan\nsee [the colours](Ideas/colours.md)\nand [[today]] too\n";
+    expect(
+      linksIn(text).map(({ kind, target, text: t, line }) => ({ kind, target, t, line })),
+    ).toEqual([
+      { kind: "path", target: "Ideas/colours.md", t: "the colours", line: 2 },
+      { kind: "name", target: "today", t: "today", line: 3 },
+    ]);
+  });
+
+  it("leaves out the web, anchors, pictures and code", () => {
+    const text = [
+      "[site](https://sio.works) [mail](mailto:a@b.c) [top](#top) ![pic](pic.png)",
+      "`[not](a.md)` and",
+      "```",
+      "[[not either]]",
+      "```",
+      "[yes](plan.md)",
+    ].join("\n");
+    expect(linksIn(text).map((l) => l.target)).toEqual(["plan.md"]);
+  });
+
+  it("reads a name's shown text, and a path in angle brackets", () => {
+    expect(linksIn("[[colours|the colours]]")[0]).toMatchObject({
+      target: "colours",
+      text: "the colours",
+    });
+    expect(linksIn("[x](<names old.md>)")[0]?.target).toBe("names old.md");
+  });
+});
+
+describe("where a link leads", () => {
+  const from = "brains/Work/plan.md";
+  const one = (text: string) => {
+    const link = linksIn(text)[0];
+    if (!link) throw new Error("no link");
+    return resolve(from, link, NOTES);
+  };
+
+  it("follows a path from the note's own folder, encoded or not, with or without .md", () => {
+    expect(one("[c](Ideas/colours.md)")).toBe("brains/Work/Ideas/colours.md");
+    expect(one("[n](Ideas/names%20old.md)")).toBe("brains/Work/Ideas/names old.md");
+    expect(one("[t](today)")).toBe("brains/Work/today.md");
+    expect(one("[s](../Logs/Session%203.md)")).toBe("brains/Logs/Session 3.md");
+  });
+
+  it("finds a name, nearest first", () => {
+    expect(one("[[today]]")).toBe("brains/Work/today.md");
+    expect(one("[[colours]]")).toBe("brains/Work/Ideas/colours.md");
+    expect(one("[[Session 3]]")).toBe("brains/Logs/Session 3.md");
+  });
+
+  it("says when a link leads nowhere", () => {
+    expect(one("[x](nowhere.md)")).toBeNull();
+    expect(one("[[nowhere]]")).toBeNull();
+    expect(one("[x](../../../out.md)")).toBeNull();
+  });
+});
+
+describe("writing a link", () => {
+  it("writes the path relative to the note, each name encoded", () => {
+    expect(relativeLink("brains/Work/plan.md", "brains/Work/Ideas/colours.md")).toBe(
+      "Ideas/colours.md",
+    );
+    expect(relativeLink("brains/Work/Ideas/colours.md", "brains/Work/plan.md")).toBe("../plan.md");
+    expect(relativeLink("brains/Work/plan.md", "brains/Logs/Session 3.md")).toBe(
+      "../Logs/Session%203.md",
+    );
+  });
+
+  it("works paths out, and names a note", () => {
+    expect(normalise("brains/Work/./Ideas/../plan.md")).toBe("brains/Work/plan.md");
+    expect(normalise("../x")).toBeNull();
+    expect(nameOf("brains/Work/Ideas/colours.md")).toBe("colours");
+  });
+});
+
+describe("mending links after a move", () => {
+  const before = ["brains/W/a.md", "brains/W/b.md", "brains/W/F/c.md"];
+  const moved = (p: string) => (p === "brains/W/F/c.md" ? "brains/W/G/c.md" : p);
+  const after = before.map(moved);
+
+  it("writes anew only what no longer leads where it led", () => {
+    const text = "[c](F/c.md) [b](b.md) [x](nowhere.md) [[c]] `[c](F/c.md)`";
+    expect(mendLinks(text, "brains/W/a.md", "brains/W/a.md", before, after, moved)).toEqual({
+      text: "[c](G/c.md) [b](b.md) [x](nowhere.md) [[c]] `[c](F/c.md)`",
+      mended: 1,
+    });
+  });
+
+  it("writes a name link with more of its folders when the name alone leads elsewhere", () => {
+    const notes = ["brains/W/a.md", "brains/W/F/c.md", "brains/W/H/d.md"];
+    const rename = (p: string) => (p === "brains/W/H/d.md" ? "brains/W/H/c.md" : p);
+    const out = mendLinks(
+      "[[d]]",
+      "brains/W/a.md",
+      "brains/W/a.md",
+      notes,
+      notes.map(rename),
+      rename,
+    );
+    expect(out.text).toBe("[[H/c]]");
+  });
+});
+
+describe("imports, in the foundation", () => {
+  it("reads @ paths only when asked, with escaped spaces; never addresses, quotes or code", () => {
+    const text = [
+      "@AGENTS.md",
+      "Read @brains/Rules/how\\ we\\ work.md first.",
+      'mail me at someone@example.com, "@quoted", `@code`',
+    ].join("\n");
+    expect(linksIn(text)).toEqual([]);
+    expect(linksIn(text, true).map(({ kind, target, line }) => [kind, target, line])).toEqual([
+      ["import", "AGENTS.md", 1],
+      ["import", "brains/Rules/how we work.md", 2],
+    ]);
+  });
+
+  it("leads from the importing file's folder, never out of the home", () => {
+    const notes = ["AGENTS.md", "brains/Rules/how we work.md"];
+    const [first, second] = linksIn("@AGENTS.md @brains/Rules/how\\ we\\ work.md @~/x.md", true);
+    if (!first || !second) throw new Error("imports not read");
+    expect(resolve("CLAUDE.md", first, notes)).toBe("AGENTS.md");
+    expect(resolve("CLAUDE.md", second, notes)).toBe("brains/Rules/how we work.md");
+    expect(importPath("CLAUDE.md", "~/x.md")).toBeNull();
+    expect(importPath("brains/W/a.md", "../../x.md")).toBe("x.md");
+    expect(importPath("a.md", "../x.md")).toBeNull();
+  });
+
+  it("is written anew, spaces escaped, when what it brings in moves", () => {
+    const before = ["AGENTS.md", "brains/Rules/how we work.md"];
+    const moved = (p: string) =>
+      p === "brains/Rules/how we work.md" ? "brains/Rules/the rules.md" : p;
+    const text = "First: @brains/Rules/how\\ we\\ work.md.\n";
+    expect(
+      mendLinks(text, "AGENTS.md", "AGENTS.md", before, before.map(moved), moved, true),
+    ).toEqual({
+      text: "First: @brains/Rules/the\\ rules.md.\n",
+      mended: 1,
+    });
+    expect(mendLinks(text, "AGENTS.md", "AGENTS.md", before, before.map(moved), moved).mended).toBe(
+      0,
+    );
+  });
+});

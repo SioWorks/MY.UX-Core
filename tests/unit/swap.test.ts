@@ -1,0 +1,54 @@
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { rename } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { swapIn } from "../../src/main/swap";
+
+// A file written in whole: swapped in by one rename, tried again on Windows
+// while the file is held, never leaving the aside file behind.
+
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(path.join(tmpdir(), "my-ux-swap-"));
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+const held = () => Object.assign(new Error("held"), { code: "EPERM" });
+
+describe("swapIn", () => {
+  it("writes the file in whole, and leaves nothing beside it", async () => {
+    const file = path.join(dir, "my.ux.json");
+    await swapIn(`${file}.a.tmp`, file, "one\n");
+    await swapIn(`${file}.b.tmp`, file, "two\n");
+    expect(readFileSync(file, "utf8")).toBe("two\n");
+    expect(readdirSync(dir)).toEqual(["my.ux.json"]);
+  });
+
+  it("on Windows, tries again while the file is held", async () => {
+    const file = path.join(dir, "my.ux.json");
+    let refused = 0;
+    const move: typeof rename = async (from, to) => {
+      if (refused++ < 3) throw held();
+      return rename(from, to);
+    };
+    await swapIn(`${file}.a.tmp`, file, "kept\n", { platform: "win32", move });
+    expect(refused).toBe(4);
+    expect(readFileSync(file, "utf8")).toBe("kept\n");
+  });
+
+  it("elsewhere, or when it stays held, says so — and the aside file is gone", async () => {
+    const file = path.join(dir, "my.ux.json");
+    const never: typeof rename = async () => {
+      throw held();
+    };
+    await expect(
+      swapIn(`${file}.a.tmp`, file, "x", { platform: "darwin", move: never }),
+    ).rejects.toThrow("held");
+    await expect(
+      swapIn(`${file}.b.tmp`, file, "x", { platform: "win32", move: never }),
+    ).rejects.toThrow("held");
+    expect(existsSync(file)).toBe(false);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+});

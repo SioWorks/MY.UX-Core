@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "target": "ES2024",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "paths": {
+      "@myux/kit": ["./src/kit/index.ts"]
+    }
+  },
+  "include": [
+    "tests/**/*",
+    "src/shared/**/*",
+    "src/kit/**/*",
+    "src/parts/**/*",
+    "playwright.config.ts",
+    "vitest.config.ts"
+  ]
+}

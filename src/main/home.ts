@@ -1,0 +1,218 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { app, type BrowserWindow, dialog } from "electron";
+import type { Choices, HomeResult, HomeState, Look, Mode } from "../shared/bridge";
+import { makeFoundation } from "./foundation";
+import { isSafeName, Refused } from "./guard";
+import { BRAINS } from "./notes";
+import { swapIn } from "./swap";
+
+// THE HOME FOLDER: one folder that holds everything a person makes, in the
+// open — `brains/`, `parts/`, `my.ux.json`. This computer remembers only where
+// it is, in the program's own place; everything else is in the home.
+
+export const PARTS = "parts";
+export const MARK = "my.ux.json";
+
+/** The form of `my.ux.json` this MY.UX writes and reads. */
+export const FORMAT = 1;
+
+/** What belongs to this computer only. */
+type Computer = { home?: string };
+
+function computerFile(): string {
+  return path.join(app.getPath("userData"), "computer.json");
+}
+
+async function readComputer(): Promise<Computer> {
+  try {
+    const raw = JSON.parse(await readFile(computerFile(), "utf8")) as unknown;
+    if (raw && typeof raw === "object" && "home" in raw && typeof raw.home === "string") {
+      return { home: raw.home };
+    }
+  } catch {
+    // none yet, or unreadable: this computer knows no home
+  }
+  return {};
+}
+
+async function writeComputer(computer: Computer): Promise<void> {
+  const file = computerFile();
+  await mkdir(path.dirname(file), { recursive: true });
+  await swapIn(`${file}.${randomUUID()}.myux-tmp`, file, `${JSON.stringify(computer, null, 2)}\n`);
+}
+
+/** The format of the home at `folder`: a number, or null when it is not a home. */
+async function formatOf(folder: string): Promise<number | null> {
+  try {
+    const raw = JSON.parse(await readFile(path.join(folder, MARK), "utf8")) as unknown;
+    if (raw && typeof raw === "object" && "format" in raw && typeof raw.format === "number") {
+      return raw.format;
+    }
+  } catch {
+    // no mark, or not one of ours
+  }
+  return null;
+}
+
+/** A home's two folders, made again if a copy left them out — git keeps no empty folder. */
+async function furnish(folder: string): Promise<void> {
+  await mkdir(path.join(folder, BRAINS), { recursive: true });
+  await mkdir(path.join(folder, PARTS), { recursive: true });
+}
+
+/** This computer's home folder, ready to use, if it has one. */
+export async function readyHome(): Promise<string | null> {
+  const state = await currentHome();
+  return state.state === "ready" ? state.path : null;
+}
+
+export async function currentHome(): Promise<HomeState> {
+  const { home } = await readComputer();
+  if (!home) return { state: "none" };
+  const format = await formatOf(home);
+  if (format === null || format > FORMAT) return { state: "missing", path: home };
+  await furnish(home);
+  return { state: "ready", path: home, name: path.basename(home) };
+}
+
+async function settle(folder: string): Promise<HomeResult> {
+  await furnish(folder);
+  await writeComputer({ home: folder });
+  return { ok: true, home: { state: "ready", path: folder, name: path.basename(folder) } };
+}
+
+/** Makes a new home where the person chooses. A folder that holds other things is never written into. */
+export async function makeHome(win: BrowserWindow | null): Promise<HomeResult> {
+  const options = {
+    title: "Make a new home",
+    buttonLabel: "Make home",
+    defaultPath: path.join(app.getPath("documents"), "MY.UX"),
+    properties: ["createDirectory" as const],
+  };
+  const chosen = win
+    ? await dialog.showSaveDialog(win, options)
+    : await dialog.showSaveDialog(options);
+  if (chosen.canceled || !chosen.filePath) return { ok: false, reason: "canceled" };
+  const folder = chosen.filePath;
+  try {
+    const info = await stat(folder);
+    if (!info.isDirectory() || (await readdir(folder)).length > 0) {
+      return { ok: false, reason: "not-empty" };
+    }
+  } catch {
+    await mkdir(folder, { recursive: true });
+  }
+  await writeFile(path.join(folder, MARK), `${JSON.stringify({ format: FORMAT }, null, 2)}\n`, {
+    flag: "wx",
+  });
+  await makeFoundation(folder);
+  return settle(folder);
+}
+
+/** Opens a home that already exists: a folder holding `my.ux.json`. */
+export async function openHome(win: BrowserWindow | null): Promise<HomeResult> {
+  const options = { title: "Open a home", properties: ["openDirectory" as const] };
+  const chosen = win
+    ? await dialog.showOpenDialog(win, options)
+    : await dialog.showOpenDialog(options);
+  const folder = chosen.filePaths[0];
+  if (chosen.canceled || !folder) return { ok: false, reason: "canceled" };
+  const format = await formatOf(folder);
+  if (format === null) return { ok: false, reason: "not-a-home" };
+  if (format > FORMAT) return { ok: false, reason: "newer" };
+  return settle(folder);
+}
+
+/** The whole of `my.ux.json`, as it stands. */
+async function readMark(home: string): Promise<Record<string, unknown>> {
+  const raw = JSON.parse(await readFile(path.join(home, MARK), "utf8")) as unknown;
+  return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+}
+
+const MODES: readonly Mode[] = ["system", "light", "dark"];
+
+/** The look of a home that has chosen none. */
+const FIRST_LOOK: Look = {
+  palette: "iris",
+  mode: "system",
+  picture: null,
+  soft: 0.25,
+  quiet: 0.45,
+};
+
+const share = (v: unknown, otherwise: number) =>
+  typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : otherwise;
+
+/** A look as written, or null when it is not one: a palette's name every system can hold, a mode, a picture in `look/` or none, and two shares. What it does not say keeps the first look's. */
+export function lookOf(value: unknown): Look | null {
+  if (!value || typeof value !== "object") return null;
+  const { palette, mode, picture, soft, quiet } = value as Record<string, unknown>;
+  if (typeof palette !== "string" || palette.length > 40 || !isSafeName(palette)) return null;
+  if (!MODES.includes(mode as Mode)) return null;
+  const pictured = typeof picture === "string" && isPicturePath(picture) ? picture : null;
+  return {
+    palette,
+    mode: mode as Mode,
+    picture: pictured,
+    soft: share(soft, FIRST_LOOK.soft),
+    quiet: share(quiet, FIRST_LOOK.quiet),
+  };
+}
+
+/** The folder in the home that keeps the picture behind. */
+export const LOOK = "look";
+
+/** A home-relative path to a picture in `look/`: one safe name, a picture's ending. */
+export function isPicturePath(relative: string): boolean {
+  const [folder, name, ...more] = relative.split("/");
+  return (
+    folder === LOOK &&
+    !more.length &&
+    !!name &&
+    isSafeName(name) &&
+    /\.(jpe?g|png|webp)$/i.test(name)
+  );
+}
+
+/** The person's choices that travel with the home: which parts are switched off, and the look. */
+export async function readChoices(home: string): Promise<Choices> {
+  const mark = await readMark(home);
+  const off = Array.isArray(mark.off)
+    ? mark.off.filter((id): id is string => typeof id === "string")
+    : [];
+  return { off, look: lookOf(mark.look) ?? FIRST_LOOK };
+}
+
+/** The writes to `my.ux.json`, one after another in the order they were asked: two at once could each read the file before the other wrote it, and the earlier one could land last. */
+let writing: Promise<unknown> = Promise.resolve();
+
+/** Writes `my.ux.json` with one thing changed, keeping everything else it holds; swapped in whole, after every write asked before it. */
+function writeMark(home: string, change: Record<string, unknown>): Promise<void> {
+  const run = writing.then(async () => {
+    const mark = await readMark(home);
+    const file = path.join(home, MARK);
+    const aside = `${file}.${randomUUID()}.myux-tmp`;
+    await swapIn(aside, file, `${JSON.stringify({ ...mark, ...change }, null, 2)}\n`);
+  });
+  writing = run.catch(() => undefined);
+  return run;
+}
+
+/** Keeps the look in `my.ux.json`. */
+export async function setLook(home: string, look: unknown): Promise<Choices> {
+  const checked = lookOf(look);
+  if (!checked) throw new Refused("name");
+  await writeMark(home, { look: checked });
+  return readChoices(home);
+}
+
+/** Switches a part on or off in `my.ux.json`, keeping everything else it holds. */
+export async function switchPart(home: string, id: string, on: boolean): Promise<Choices> {
+  if (!isSafeName(id)) throw new Refused("name");
+  const { off } = await readChoices(home);
+  const next = on ? off.filter((other) => other !== id) : [...new Set([...off, id])].sort();
+  await writeMark(home, { off: next });
+  return readChoices(home);
+}

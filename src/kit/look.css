@@ -1,0 +1,391 @@
+/* THE LOOK: soft grounds, round cards, capsules, one plain face — light or dark.
+   Every colour comes from a palette (src/kit/palettes.ts, the files in palettes/),
+   laid on <html> as the values below use them; nothing here names a colour of
+   its own. A colour is named for its role and used for that alone. Every ink
+   is measured against every ground it stands on (tests/unit/look.test.ts):
+   4.5 : 1 at least.
+
+   The roles a palette gives, lightest ground to strongest ink:
+   --mx-ground   behind everything        --mx-ink      headings, figures
+   --mx-frame    the big rounded frame    --mx-text     running text
+   --mx-card     a card                   --mx-dim      second text
+   --mx-nest     inside a card; fields    --mx-faint    third text
+   --mx-raised   menus, things lifted     --mx-line / --mx-line-strong  edges
+   --mx-pill / --mx-pill-ink    the main button       --mx-soft   the other buttons
+   --mx-accent / --mx-accent2 / --mx-accent-ink    the palette's colour as a fill
+   --mx-accent-text    the palette's colour as writing: links, the AI
+   --mx-good  done, saved, on    --mx-now  in hand, waiting    --mx-needs  needs you */
+
+:root {
+  /* the faces, carried inside the program: one for everything, one for paths and keys */
+  --mx-face-text: "Inter Variable", Inter, system-ui, sans-serif;
+  --mx-face-label: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  /* space, corners */
+  --mx-space-1: 4px;
+  --mx-space-2: 8px;
+  --mx-space-3: 12px;
+  --mx-space-4: 16px;
+  --mx-space-5: 24px;
+  --mx-space-6: 32px;
+  --mx-radius-frame: 32px;
+  --mx-radius: 24px;
+  --mx-radius-inner: 16px;
+  --mx-radius-small: 12px;
+  --mx-round: 999px;
+
+  /* a meaning laid softly under its own writing */
+  --mx-tint-good: color-mix(in srgb, var(--mx-good) 14%, var(--mx-card));
+  --mx-tint-now: color-mix(in srgb, var(--mx-now) 14%, var(--mx-card));
+  --mx-tint-needs: color-mix(in srgb, var(--mx-needs) 14%, var(--mx-card));
+  --mx-tint-accent: color-mix(in srgb, var(--mx-accent-text) 14%, var(--mx-card));
+  --mx-gradient: linear-gradient(155deg, var(--mx-accent) 0%, var(--mx-accent2) 90%);
+
+  /* the three speeds of motion */
+  --mx-fast: 120ms; /* an answer to the hand */
+  --mx-move: 340ms; /* a move between states, settling like a spring */
+  --mx-breath: 8s; /* the ambient breath, slow enough to forget */
+  --mx-spring: cubic-bezier(0.2, 0.9, 0.2, 1);
+
+  /* light lifts with a shadow; dark with a lighter surface */
+  --mx-lift: 0 1px 2px rgba(20, 20, 30, 0.05), 0 8px 24px -16px rgba(20, 20, 30, 0.18);
+  --mx-float: 0 18px 48px -12px rgba(20, 20, 30, 0.28);
+}
+:root[data-mode="dark"] {
+  --mx-lift: none;
+  --mx-float: 0 18px 48px -12px rgba(0, 0, 0, 0.6);
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--mx-ground);
+  color: var(--mx-text);
+  font: 400 14px / 1.5 var(--mx-face-text);
+  -webkit-font-smoothing: antialiased;
+}
+* {
+  box-sizing: border-box;
+}
+::selection {
+  background: color-mix(in srgb, var(--mx-accent) 30%, transparent);
+  color: var(--mx-ink);
+}
+:focus-visible {
+  outline: 2px solid var(--mx-accent-text);
+  outline-offset: 2px;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--mx-line-strong);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* there for a screen reader, not drawn */
+.mx-quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- the pieces ---------- */
+
+.mx-label {
+  font: 500 13px / 1.4 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.mx-label.live {
+  color: var(--mx-good);
+}
+.mx-label.live::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mx-good);
+  margin-right: 8px;
+  vertical-align: 1px;
+  animation: mx-breathe var(--mx-breath) ease-in-out infinite;
+}
+
+.mx-title {
+  margin: 2px 0 0;
+  font: 500 17px / 1.35 var(--mx-face-text);
+  color: var(--mx-ink);
+  letter-spacing: -0.005em;
+}
+
+.mx-panel {
+  position: relative;
+  min-width: 0;
+  background: var(--mx-card);
+  border-radius: var(--mx-radius);
+  padding: 20px 22px;
+  box-shadow: var(--mx-lift);
+  animation: mx-enter var(--mx-move) var(--mx-spring) both;
+  animation-delay: calc(var(--mx-i, 0) * 50ms);
+}
+.mx-panel > .mx-hint {
+  position: absolute;
+  right: 22px;
+  top: 22px;
+  font: 400 12px var(--mx-face-label);
+  color: var(--mx-faint);
+}
+/* the one panel that matters now: the palette's colour, in full */
+.mx-panel.glow {
+  background: var(--mx-gradient);
+  color: var(--mx-accent-ink);
+  box-shadow: 0 18px 40px -16px var(--mx-accent2);
+}
+.mx-panel.glow .mx-label,
+.mx-panel.glow .mx-title {
+  color: inherit;
+}
+
+.mx-button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 18px;
+  border-radius: var(--mx-round);
+  border: 0;
+  background: var(--mx-soft);
+  color: var(--mx-ink);
+  font: 500 14px var(--mx-face-text);
+  cursor: pointer;
+  transition:
+    filter var(--mx-fast),
+    transform var(--mx-fast);
+}
+.mx-button:hover {
+  filter: brightness(0.96);
+}
+.mx-button:active {
+  transform: translateY(1px);
+}
+.mx-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+  filter: none;
+}
+.mx-button.main {
+  background: var(--mx-pill);
+  color: var(--mx-pill-ink);
+}
+.mx-button .mx-keys {
+  font: 400 11.5px var(--mx-face-label);
+  opacity: 0.7;
+}
+:root[data-mode="dark"] .mx-button:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+.mx-field,
+.mx-textarea,
+.mx-select {
+  appearance: none;
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--mx-radius-small);
+  background-color: var(--mx-nest);
+  color: var(--mx-ink);
+  font: 400 14px var(--mx-face-text);
+  padding: 8px 14px;
+  transition:
+    border-color var(--mx-fast),
+    background-color var(--mx-fast);
+}
+.mx-textarea {
+  font: 400 14px / 1.7 var(--mx-face-label);
+  resize: none;
+  padding: 14px 16px;
+}
+.mx-select {
+  padding-right: 34px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--mx-dim) 50%),
+    linear-gradient(135deg, var(--mx-dim) 50%, transparent 50%);
+  background-position:
+    calc(100% - 19px) 50%,
+    calc(100% - 14px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.mx-field:focus,
+.mx-textarea:focus,
+.mx-select:focus {
+  border-color: var(--mx-line-strong);
+  background-color: var(--mx-card);
+  outline: none;
+}
+
+.mx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 8px;
+  font: 500 12px / 1.6 var(--mx-face-text);
+  color: var(--mx-dim);
+  background: var(--mx-soft);
+  white-space: nowrap;
+}
+.mx-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.mx-pill.good {
+  color: var(--mx-good);
+  background: var(--mx-tint-good);
+}
+.mx-pill.ai,
+.mx-pill.info {
+  color: var(--mx-accent-text);
+  background: var(--mx-tint-accent);
+}
+.mx-pill.now {
+  color: var(--mx-now);
+  background: var(--mx-tint-now);
+}
+.mx-pill.needs {
+  color: var(--mx-needs);
+  background: var(--mx-tint-needs);
+}
+
+.mx-count {
+  font: 500 11.5px var(--mx-face-text);
+  padding: 1px 8px;
+  border-radius: var(--mx-round);
+  background: var(--mx-soft);
+  color: var(--mx-dim);
+}
+
+.mx-segments {
+  display: inline-flex;
+  gap: 2px;
+  margin: 0;
+  padding: 3px;
+  min-inline-size: 0;
+  border: 0;
+  border-radius: var(--mx-round);
+  background: var(--mx-nest);
+}
+.mx-segments button {
+  appearance: none;
+  border: 0;
+  border-radius: var(--mx-round);
+  background: none;
+  padding: 5px 14px;
+  font: 500 13px var(--mx-face-text);
+  color: var(--mx-dim);
+  cursor: pointer;
+  transition:
+    background var(--mx-fast),
+    color var(--mx-fast);
+}
+.mx-segments button[aria-pressed="true"] {
+  background: var(--mx-pill);
+  color: var(--mx-pill-ink);
+}
+
+.mx-figure {
+  font: 600 44px / 1 var(--mx-face-text);
+  color: var(--mx-ink);
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- motion ---------- */
+
+@keyframes mx-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes mx-breathe {
+  50% {
+    opacity: 0.4;
+  }
+}
+/* a menu grows out of what opened it */
+@keyframes mx-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(-4px);
+  }
+}
+/* what is inside it arrives, one after another */
+@keyframes mx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* the curve lands under a new place and glows once */
+@keyframes mx-land {
+  0% {
+    stroke-width: 4;
+    filter: drop-shadow(0 0 14px var(--mx-accent-text)) drop-shadow(0 0 26px var(--mx-accent));
+  }
+}
+/* a count that changes ticks */
+@keyframes mx-tick {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+}
+@keyframes mx-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* a new look washes across the window from where it was chosen */
+@keyframes mx-reveal {
+  from {
+    clip-path: circle(0 at var(--mx-x, 50%) var(--mx-y, 0));
+  }
+  to {
+    clip-path: circle(150% at var(--mx-x, 50%) var(--mx-y, 0));
+  }
+}
+:root.mx-reveal::view-transition-old(root) {
+  animation: none;
+}
+:root.mx-reveal::view-transition-new(root) {
+  animation: mx-reveal 640ms var(--mx-spring);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: reduce motion must win over every animation */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: and over every transition */
+    transition: none !important;
+  }
+}

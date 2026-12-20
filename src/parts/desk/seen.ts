@@ -1,0 +1,33 @@
+import type { NoteEntry } from "@myux/kit";
+
+// WHAT WAS LOOKED AT: when each note was last opened here. A note changed
+// after that — or after the Desk first opened on this computer — carries the
+// dot, and counts on the tile as changed outside. Kept on this computer: it is
+// how this computer shows things, not knowledge.
+
+export type Seen = { since: number; notes: Record<string, number> };
+
+export const seenKey = (home: string) => `myux.desk.seen:${home}`;
+
+/** A change within this long of a look is the look's own. */
+const LOOK_SLACK = 1000;
+
+export function readSeen(key: string): Seen {
+  try {
+    const kept = JSON.parse(localStorage.getItem(key) ?? "null") as Seen | null;
+    if (kept && typeof kept.since === "number" && kept.notes) return kept;
+  } catch {
+    // a broken record starts again
+  }
+  const fresh = { since: Date.now(), notes: {} };
+  localStorage.setItem(key, JSON.stringify(fresh));
+  return fresh;
+}
+
+/** Whether a note changed outside since it was last looked at here. */
+export function changedSince(entry: NoteEntry, seen: Seen): boolean {
+  return (
+    entry.kind === "note" &&
+    (entry.changed ?? 0) > (seen.notes[entry.path] ?? seen.since) + LOOK_SLACK
+  );
+}

@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "target": "ES2024",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": [],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "@myux/kit": ["./src/kit/index.ts"],
+      "@myux/parts": ["./src/parts/index.ts"]
+    }
+  },
+  "include": ["src/renderer/src/**/*", "src/shared/**/*", "src/kit/**/*", "src/parts/**/*"]
+}

@@ -1,0 +1,96 @@
+# CLAUDE.md — MY.UX
+
+**Read this first, every session in this repository** — whoever builds: a person, or the AI working with them. It says what MY.UX is, how it is built, and the laws every change keeps. `README.md` is for the people who use it.
+
+## What MY.UX is
+
+**A workbench for working with AI.** Your brains — folders of notes, and the rules an AI reads first — your skills and your logs, in one folder you own, shown so that you see what an AI reads.
+
+A small **core** holds **parts**. **The AI workbench is built in:** the Desk now; the foundation (`CLAUDE.md`, `AGENTS.md`), skills, logs, and the brain drawn — what is read first, what points where — as it grows. **Other parts** — the day, trading — come in repositories of their own, switched on when wanted.
+
+**Your folder is the truth.** Everything a person makes lives in their own folder, as plain files they can read, back up and take anywhere. MY.UX shows it, edits it and connects it, and keeps nothing it cannot rebuild: delete MY.UX, install it again, point it at the folder, and everything is back. An account, if one ever comes, adds to that folder and never replaces it.
+
+For macOS, Linux and Windows, from the first step.
+
+## Where it stands
+
+**The look, made again:** soft round cards and capsules, light and dark, five palettes of colour, kept with the home; the places in a glass bar on top with a gliding curve; the look's dropdown — Auto takes its colour from a picture of your own behind the frame; menus that pop and counts that tick. **The Desk's spine:** every brain a coloured spine, one press apart, what is always read above them, a new brain below; folded, the spine stays. **Its toolbar** — headings, marks, lists, the size — the page as window, paper or night, and **its two sides fold** for the note alone. **Compact:** no heading over a part's page; the work starts right under the bar. **Step 6a:** the foundation — AGENTS.md and CLAUDE.md, made with a new home and offered to one without, pinned above the Desk's tree in the order an AI reads them, their `@` imports followed, listed and mended like links. **Step 5:** the Desk grown: CodeMirror's editor, the live view and its source, links written as paths through a `[[` picker and followed, the links panel both ways, search across every brain; the tree — folders opened and closed, notes and folders made, renamed and moved by dragging with every link to them mended, the system's bin, a dot on a note changed outside. Before it, step 4: MY.UX in its look, the command deck — the kit's values and pieces, the shell, the deck, the parts page, the first run. Proven on macOS, Linux and Windows at every push.
+
+## Working on it
+
+| Command | What it does |
+|---|---|
+| `npm install` | installs the tools, at the versions in `package-lock.json` |
+| `npm run dev` | starts MY.UX while working: the window updates as it is edited; the engine restarts itself when its code changes |
+| `npm test` | the guards' own tests, quick, no window |
+| `npm run build:check` | builds MY.UX with the example parts its check uses (`tests/parts/`); `npm run build` builds it without |
+| `npm run check` | everything GitHub checks: the style, the types, the guards' tests, both builds, the window |
+| `npm run format` | puts the code into its one style |
+
+The tools, their versions and why each was chosen: `docs/the-tools.md`. A note for each piece, as it is built: `docs/`.
+
+## Six principles
+
+1. **Small, and slow to change.** Every part leans on the core, so every line in it is a promise. Whatever can be a part, is one.
+2. **The person's folder is the truth** (above).
+3. **One way to do each thing.** One bridge, one way to read and save a file, one place for keys, one look, one place for the words on screen, one owner for each key press. A part never invents its own.
+4. **A part may fail; the house stands.** A broken part shows that it broke and is switched off; everything else runs on.
+5. **Three systems from the first day.** Every push is checked on macOS, Linux and Windows.
+6. **Nothing stays hidden; everything is visible.** What MY.UX keeps, it keeps in the open — in folders and files the person can see, and on screen. It makes no hidden file or folder of its own that outlasts a save. Where a tool insists on a hidden place — git's `.git`, Claude Code's `.claude` — MY.UX shows what matters in it, and keeps its own things visible.
+
+## The core — eight pieces
+
+| Piece | What it does | State |
+|---|---|---|
+| **The shell** | the window and its frame; the top bar, with a tab for the deck, for every part that is on — its count beside it — and for the parts page; the deck, a tile for every part that is on; the parts page with their switches; the command bar — ⌘K on macOS, Ctrl+K elsewhere — reaching everything every part offers | the first run, the top bar, the deck, the parts page, in the look (`docs/the-plug.md`, `docs/the-look.md`); the command bar not built |
+| **The bridge** | the one list of requests the window may make. The window has no rights of its own (context isolation, sandbox, no Node); everything that touches the computer crosses here. A desktop engine stands behind it first, a web engine later, and the window does not change | the home, the brains, notes, the watch, the choices (`docs/the-bridge.md`) |
+| **The home folder** | one folder in the open, chosen on the first run: `brains/` (folders of notes, each of which may be a git repository), `parts/` (each part's data in a folder of that part), `my.ux.json` (the person's choices). What belongs to one computer only — where the home is — stays in the program's own place | built (`docs/the-home.md`) |
+| **Notes, safely** | reads, saves and watches the home folder for every part, under the laws below | built (`docs/the-bridge.md`) |
+| **The plug** | how a part joins: its folder and its card — the `myux` section of its `package.json`: id, name, the plug it fits, what it needs, where it runs. A part adds a tile and its pages; later its settings and commands. It is given only what its card names. It has screens and, only if it needs one, an engine half that adds its own requests to the bridge | plug 1: the card, the tile, the pages, the switch, a part that breaks held (`docs/the-plug.md`); engine halves not built |
+| **The kit** | `@myux/kit`, everything a part takes from the core: what it was handed (`usePart`); **the look**, one set of values — colours named for what they mean, the faces carried inside the program, spacing, the three speeds of motion — and the pieces built from it: panel, label, title, button, field, select, text area, pill, count, figure; keys chosen once for each system, one owner each; each part's words in one place, so another language can come. The frame is common; inside its own pages a part is free | the part's side of the plug, the keys, the look and its pieces (`docs/the-look.md`); words in one place not built |
+| **The key safe** | keys in each system's own safe — macOS's keychain, Windows' own protection, the Linux desktop's keyring. Where Linux has no keyring, a key is refused, never kept under a weak lock | not built |
+| **The check** | a script opens the real window and presses it like a hand, on scratch folders only, on macOS, Linux and Windows at every push. Each part brings its own checks; the core runs them all | the window's check (`docs/the-check.md`) |
+
+**Not in the core, on purpose:** notes on screen (the Desk, a built-in part); AI; sync; accounts; updates and the shelf of parts; more than one window. AI becomes a service of the core when parts need it — one key, one place to see what is sent. The card carries its version from the start, so updates can come later without a rebuild.
+
+## Parts
+
+- **The AI workbench is built in,** in `src/parts/`, each part in a folder of its own with its own note in `docs/` — the Desk (`docs/the-desk.md`) now; the foundation, skills, logs and the brain drawn to come. They are listed in `src/parts/index.ts`.
+- **A part is built only through the plug,** never around it — built-in parts too. **A part imports nothing of the core but `@myux/kit`.**
+- **Other parts, one repository each** — the day, trading. How they join the core — fetched in by git, as packages, or loaded while running — is decided with the first of them; fetched in is recommended. A part's code is written the same way under all three.
+- **Core or part is decided when the need appears.** When a part needs something the core does not offer, stop and decide: the core, because every part needs it, or the part, because only it does. Write the decision here.
+- **A person's own things are never in a repository of code.** They live in the home folder.
+
+## Laws
+
+Every change keeps these. A change that cannot is discussed first.
+
+- **Every path is resolved and checked to be inside the home folder** before anything is read or written.
+- **Only text is opened or saved as a note:** a `.md` file of UTF-8, with no zero byte, at most 5 MB.
+- **A save names the version it read** — a fingerprint of the note's bytes, never a time. A save the disk has moved past — another editor, git, an AI writing the same file — is refused, never written over. **A save is whole or nothing:** written beside the note, then swapped in — on Windows tried again while the file is held for a moment (`src/main/swap.ts`).
+- **The folder is watched, not the file:** an editor that saves by renaming a new file over the old one leaves a watch on the file looking at nothing.
+- **Nothing that works on one system only:** paths through the system's path tools, never a written `/`; names safe on Windows (none of `: ? * " < > |`, none of its reserved names, no two differing only in capitals; a path inside the home at most 200 characters, for its 260-character limit); one kind of line ending in the repository (`.gitattributes`), both kinds read; shortcuts chosen for each system.
+- **No secrets in the repository.** Keys go in the key safe. `.githooks/pre-commit` refuses a commit that holds one; a new clone turns it on once: `git config core.hooksPath .githooks`.
+- **Nothing personal in this repository.** It is public: no one's notes, names, paths or keys.
+- **A check never touches a real folder.** Checks make scratch folders and work only in them.
+- **No placeholder text in what is built.** What does not exist is left out; a missing value is a dash; a real state (*not built*) stays.
+
+## How the work is done
+
+- **One step at a time,** in the order below. Plan before building; show a design before building it.
+- **Every piece gets a note in `docs/` when it is built** — what it does, what its pieces are called, how it is checked, what was learned. A change to the piece changes its note in the same commit. A note holds what the piece is now.
+- **Nothing invented, nothing claimed untested.** A value that does not exist is not shown; a thing not checked is not called working.
+- **Targeted edits.** Change what needs changing; rebuild nothing unasked.
+- **Commit messages say what changed and why**, in plain words.
+
+## The order of building
+
+| Step | What | State |
+|---|---|---|
+| 0 | this file, the README, the licence | done |
+| 1 | **the ground:** an empty window on macOS, Linux and Windows; the check running on all three; in development the engine restarts itself on every change. Electron, React and TypeScript, built with electron-vite | done |
+| 2 | **the bridge and the home folder:** a folder chosen on the first run; read, save, watch, the guards | done |
+| 3 | **the plug and the shell,** with the Desk's smallest version built in | done |
+| 4 | **the look:** designs drawn and chosen first — first the command deck; then, chosen again: **soft round cards and capsules, light and dark, five palettes** — Iris, Cobalt, Glacier, Rose, Graphite, one file each in `palettes/`, on one ladder of roles, every pairing measured at 4.5 : 1 — the choice in a dropdown at the top right, with Auto from a picture behind, kept in `my.ux.json`; the places in a glass bar on top (`docs/the-look.md`) | done |
+| 5 | **the Desk grows** — **5a:** the real editor, the live view and its source, links written as paths, search; **5b:** the tree — folders, renaming and moving with every link mended, the bin, the dot on a note changed outside | done |
+| 6 | **the AI workbench** — chosen: **a tab each** — *Brain*, *Skills* and *Logs*, each a part with its tile; the foundation pinned above the Desk's tree; beside a note in the Desk, how an AI reads it. The brain drawn as **the reading rings**, one ring for each moment a note is read (always, at the start, when pointed to, when a task needs it), nearer the middle meaning sooner; **one session replayed as a route**. Recommended for the record: Claude Code's own hooks, written into the home's `.claude/settings.json` only on the person's yes — **6a:** the foundation; **6b:** skills; **6c:** the record, the rings, the route; **6d:** logs | 6a done; 6b next |

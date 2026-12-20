@@ -1,0 +1,588 @@
+/* THE SHELL: one large rounded frame on the ground — or on a picture, which
+   it lets through; in it the top bar in capsules, and the page — the deck, a
+   part's page, the parts, the first run. Values come from the kit's look.css;
+   nothing here invents its own. */
+
+#root {
+  height: 100%;
+}
+.shell {
+  position: relative;
+  height: 100vh;
+  padding: 10px;
+  background: var(--mx-ground);
+  isolation: isolate;
+}
+/* the picture behind: blurred by Soft, veiled by Quiet; the frame lets it through */
+.shell-picture,
+.shell-quiet {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.shell-picture {
+  inset: -40px;
+  background-size: cover;
+  background-position: center;
+  animation: mx-fade var(--mx-move) ease-out both;
+}
+.shell-quiet {
+  background: var(--mx-ground);
+}
+.shell-frame {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 18px;
+  padding: var(--mx-space-3) var(--mx-space-4) var(--mx-space-4);
+  border-radius: var(--mx-radius-frame);
+  background: var(--mx-frame);
+  transition: background var(--mx-move);
+}
+.shell-frame[data-pictured] {
+  background: color-mix(in srgb, var(--mx-frame) 52%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mx-ink) 10%, transparent);
+}
+
+/* a capsule: things that belong together, on one rounded ground */
+.shell-cap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: var(--mx-round);
+  background: var(--mx-card);
+  box-shadow: var(--mx-lift);
+}
+
+/* the top bar */
+.shell-top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--mx-space-3);
+  min-width: 0;
+}
+.shell-brand {
+  gap: 10px;
+  padding-right: 18px;
+}
+.shell-brand b {
+  font: 600 16px var(--mx-face-text);
+  color: var(--mx-ink);
+  letter-spacing: 0.02em;
+}
+.shell-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--mx-gradient);
+  color: var(--mx-accent-ink);
+}
+.shell-logo svg {
+  width: 22px;
+  height: 22px;
+}
+/* the places, in a glass bar; the curve under the one you are in glides to the next */
+.shell-bar {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 5px 8px;
+  border-radius: 34px;
+  background: color-mix(in srgb, var(--mx-card) 72%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--mx-ink) 9%, transparent),
+    var(--mx-lift);
+  min-width: 0;
+}
+.shell-tab {
+  appearance: none;
+  position: relative;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 80px;
+  padding: 6px 12px 7px;
+  border-radius: 26px;
+  color: var(--mx-dim);
+  font: 500 12.5px var(--mx-face-text);
+  white-space: nowrap;
+  transition: color var(--mx-fast);
+}
+.shell-tab:hover,
+.shell-tab[aria-current="page"] {
+  color: var(--mx-ink);
+}
+.shell-tab-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  transition: transform var(--mx-move) var(--mx-spring);
+}
+.shell-tab-icon svg {
+  width: 21px;
+  height: 21px;
+}
+.shell-tab:hover .shell-tab-icon {
+  transform: translateY(-2px);
+}
+.shell-tab[aria-current="page"] .shell-tab-icon {
+  color: var(--mx-accent-text);
+  transform: translateY(-1px) scale(1.08);
+}
+.shell-tab-letter {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.6px solid currentColor;
+  font: 700 11px var(--mx-face-text);
+}
+.shell-tab .mx-count {
+  position: absolute;
+  top: 3px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  padding: 0 5px;
+  text-align: center;
+  font-size: 10.5px;
+  line-height: 17px;
+  background: var(--mx-accent);
+  color: var(--mx-accent-ink);
+  animation: mx-tick var(--mx-move) var(--mx-spring);
+}
+.shell-bump {
+  position: absolute;
+  left: 0;
+  top: calc(100% - 1.5px);
+  overflow: visible;
+  pointer-events: none;
+  transition: transform var(--mx-move) var(--mx-spring);
+}
+.shell-bump .fill {
+  fill: color-mix(in srgb, var(--mx-card) 72%, transparent);
+}
+.shell-bump .edge {
+  fill: none;
+  stroke: var(--mx-accent-text);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px var(--mx-accent-text)) drop-shadow(0 0 12px var(--mx-accent));
+  animation: mx-land 900ms var(--mx-spring);
+}
+.shell-clock {
+  margin-left: auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  padding: 6px 18px;
+  border-radius: var(--mx-radius-small);
+  line-height: 1.25;
+}
+.shell-clock b {
+  font: 600 14px var(--mx-face-text);
+  color: var(--mx-ink);
+  font-variant-numeric: tabular-nums;
+}
+.shell-clock small {
+  font-size: 11.5px;
+  color: var(--mx-dim);
+}
+.shell-home {
+  gap: 10px;
+  padding-right: 18px;
+}
+.shell-home b {
+  font: 500 14px var(--mx-face-text);
+  color: var(--mx-ink);
+  white-space: nowrap;
+}
+.shell-home-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+}
+.shell-home-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* the look: a button at the top, its dropdown growing out of it */
+.shell-look {
+  position: relative;
+}
+.shell-look-button {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  gap: 8px;
+  padding: 5px 14px 5px 5px;
+  font: 500 14px var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.shell-look-button[aria-expanded="true"] {
+  box-shadow: 0 0 0 2px var(--mx-accent-text);
+}
+.shell-chevron {
+  width: 16px;
+  height: 16px;
+  transition: transform var(--mx-move) var(--mx-spring);
+}
+.shell-look-button[aria-expanded="true"] .shell-chevron {
+  transform: rotate(180deg);
+}
+.shell-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex: none;
+}
+.shell-look-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 40;
+  width: 380px;
+  padding: 14px 16px;
+  border-radius: var(--mx-radius);
+  background: var(--mx-raised);
+  border: 1px solid var(--mx-line);
+  box-shadow: var(--mx-float);
+  transform-origin: top right;
+  animation: mx-pop var(--mx-move) var(--mx-spring) both;
+}
+.shell-look-section {
+  margin: 0;
+  padding: 6px 2px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--mx-line);
+  min-inline-size: 0;
+  animation: mx-rise var(--mx-move) var(--mx-spring) both;
+}
+.shell-look-section:nth-child(2) {
+  animation-delay: 40ms;
+}
+.shell-look-section:nth-child(3) {
+  animation-delay: 80ms;
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+.shell-look-section legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font: 500 12.5px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.shell-look-modes {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--mx-round);
+  background: var(--mx-nest);
+}
+.shell-look-mode {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: var(--mx-round);
+  font: 500 12.5px var(--mx-face-text);
+  color: var(--mx-dim);
+  cursor: pointer;
+  text-align: center;
+  transition:
+    background var(--mx-fast),
+    color var(--mx-fast);
+}
+.shell-look-mode svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  transition: transform var(--mx-move) var(--mx-spring);
+}
+.shell-look-mode:hover {
+  color: var(--mx-ink);
+}
+.shell-look-mode:has(input:checked) {
+  background: var(--mx-pill);
+  color: var(--mx-pill-ink);
+}
+.shell-look-mode:has(input:checked) svg {
+  transform: rotate(-25deg) scale(1.12);
+}
+.shell-look-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.shell-look-swatch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font: 500 11.5px var(--mx-face-text);
+  color: var(--mx-dim);
+  cursor: pointer;
+}
+.shell-look-swatch i {
+  display: block;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  transition:
+    transform var(--mx-move) var(--mx-spring),
+    box-shadow var(--mx-fast);
+}
+.shell-look-swatch.auto i {
+  position: relative;
+  background: conic-gradient(
+    from 200deg,
+    var(--mx-needs),
+    var(--mx-now),
+    var(--mx-good),
+    var(--mx-accent-text),
+    var(--mx-accent),
+    var(--mx-needs)
+  );
+}
+.shell-look-swatch.auto i::after {
+  content: "A";
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--mx-raised);
+  color: var(--mx-ink);
+  font: 700 12px var(--mx-face-text);
+}
+.shell-look-swatch:hover i {
+  transform: translateY(-2px) scale(1.06);
+}
+.shell-look-swatch:has(input:checked) {
+  color: var(--mx-ink);
+}
+.shell-look-swatch:has(input:checked) i {
+  box-shadow:
+    0 0 0 2px var(--mx-raised),
+    0 0 0 4px var(--mx-ink);
+}
+.shell-look-swatch:has(input:focus-visible) i,
+.shell-look-mode:has(input:focus-visible) {
+  outline: 2px solid var(--mx-accent-text);
+  outline-offset: 2px;
+}
+.shell-look-taken {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+.shell-look-chip {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+}
+.shell-look-picture {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.shell-look-picture img {
+  width: 100px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: var(--mx-radius-small);
+  flex: none;
+}
+.shell-look-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+.shell-look-slider {
+  display: grid;
+  grid-template-columns: 48px 1fr 30px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font: 500 12.5px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.shell-look-slider input {
+  accent-color: var(--mx-accent-text);
+  width: 100%;
+}
+.shell-look-slider small {
+  font: 400 12px var(--mx-face-label);
+  color: var(--mx-faint);
+  text-align: right;
+}
+
+/* the page */
+.shell-page {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-4);
+  overflow: auto;
+}
+.shell-head {
+  padding: var(--mx-space-1) 0 var(--mx-space-2);
+}
+.shell-head h1 {
+  margin: 0;
+  font: 600 40px / 1.1 var(--mx-face-text);
+  letter-spacing: -0.025em;
+  color: var(--mx-ink);
+}
+.shell-head p {
+  margin: 8px 0 0;
+  color: var(--mx-dim);
+  font-size: 15px;
+}
+.shell-head code {
+  font: 400 14px var(--mx-face-label);
+  color: var(--mx-ink);
+}
+
+/* the deck: a tile for every part that is on */
+.shell-deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: var(--mx-space-4);
+  align-content: start;
+}
+.shell-deck > .mx-panel {
+  min-height: 200px;
+}
+.shell-deck > .mx-panel.wide {
+  grid-column: 1 / -1;
+}
+.shell-part {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* a part's page fills the frame and scrolls inside itself; only the deck scrolls as a whole */
+.shell-page:has(> .shell-part) {
+  overflow: hidden;
+}
+
+/* the parts page */
+.shell-parts {
+  list-style: none;
+  margin: var(--mx-space-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-2);
+}
+.shell-parts li {
+  display: grid;
+  grid-template-columns: 220px 90px 1fr auto;
+  align-items: center;
+  gap: var(--mx-space-4);
+  padding: var(--mx-space-3) var(--mx-space-4);
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-nest);
+}
+.shell-parts .version {
+  font: 400 12.5px var(--mx-face-label);
+  color: var(--mx-dim);
+}
+.shell-parts .why {
+  color: var(--mx-dim);
+}
+.shell-switch {
+  display: flex;
+  align-items: center;
+  gap: var(--mx-space-3);
+  color: var(--mx-ink);
+  font-weight: 500;
+  cursor: pointer;
+}
+.shell-switch input {
+  appearance: none;
+  margin: 0;
+  width: 40px;
+  height: 24px;
+  border-radius: var(--mx-round);
+  background: var(--mx-line-strong);
+  position: relative;
+  cursor: pointer;
+  transition: background var(--mx-move) var(--mx-spring);
+}
+.shell-switch input::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--mx-card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform var(--mx-move) var(--mx-spring);
+}
+.shell-switch input:checked {
+  background: var(--mx-good);
+}
+.shell-switch input:checked::after {
+  transform: translateX(16px);
+}
+
+/* the first run */
+.first-run {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--mx-space-4);
+}
+.first-run .mx-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-3);
+  min-height: 220px;
+}
+.first-run p {
+  margin: 0;
+  color: var(--mx-dim);
+  max-width: 52ch;
+}
+.first-run .mx-button {
+  margin-top: auto;
+  align-self: flex-start;
+}
+.shell-said {
+  margin: 0;
+  padding: var(--mx-space-3) var(--mx-space-4);
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-tint-needs);
+  color: var(--mx-ink);
+}

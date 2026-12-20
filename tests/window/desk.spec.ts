@@ -1,0 +1,554 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { expect, type Page, test } from "@playwright/test";
+import { launch, makeHome, settled } from "./launch";
+
+// THE CHECK: the Desk, pressed like a hand — a brain made, a note made,
+// written and saved; changed from outside and taken in; changed from outside
+// with typing unsaved, and the choice offered. Then links: written as paths
+// by the picker, followed, listed both ways; the live view and its source; search.
+// Then the tree: folders, renaming and moving with links mended, the bin, the dot.
+// Then the foundation: made with a home, read in order, its imports followed and mended.
+
+let root: string;
+test.beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), "my-ux-desk-"));
+});
+test.afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+test("the Desk: a brain, a note, saving, and changes from outside", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await makeHome(app, page, home);
+
+  const tile = page.getByRole("article", { name: "Desk" });
+  await expect(tile).toContainText("No brain yet.");
+
+  await page
+    .getByRole("navigation", { name: "MY.UX" })
+    .getByRole("button", { name: "Desk" })
+    .click();
+  await page.getByRole("textbox", { name: "New brain's name" }).fill("Work");
+  await page.getByRole("button", { name: "New brain" }).click();
+  await expect(spine(page, "Work")).toHaveAttribute("aria-pressed", "true");
+
+  // A name no system can hold is refused, and said.
+  await make(page, "note", "a:b");
+  await expect(page.getByRole("status")).toContainText("will not work on every system");
+
+  const name = page.getByRole("textbox", { name: "Name of a new note or folder" });
+  await name.fill("today");
+  await name.press("Enter");
+  const note = page.getByRole("textbox", { name: "The note" });
+  await expect(note).toBeVisible();
+  const file = path.join(home, "brains", "Work", "today.md");
+  expect(readFileSync(file, "utf8")).toBe("");
+  // The Desk's count on its tab follows: one note.
+  const tab = page
+    .getByRole("navigation", { name: "MY.UX" })
+    .getByRole("button", { name: /^Desk/ });
+  await expect(tab).toHaveText("Desk1");
+
+  await note.fill("written by hand");
+  await expect(page.getByText("Not saved")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  expect(readFileSync(file, "utf8")).toBe("written by hand");
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`desk-${process.platform}.png`) });
+
+  // Changed from outside, nothing typed: taken in by itself.
+  writeFileSync(file, "written by an AI");
+  await expect(note).toHaveText("written by an AI");
+
+  // Changed from outside with typing unsaved: it waits. Load the file.
+  await note.fill("mine, unsaved");
+  writeFileSync(file, "written by git");
+  const changed = page.getByRole("alert");
+  await expect(changed).toContainText("Changed on disk.");
+  await changed.getByRole("button", { name: "Load the file" }).click();
+  await expect(note).toHaveText("written by git");
+
+  // Again — and this time keep mine.
+  await note.fill("mine, kept");
+  writeFileSync(file, "written from outside again");
+  await expect(changed).toContainText("Changed on disk.");
+  await changed.getByRole("button", { name: "Keep mine" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  expect(readFileSync(file, "utf8")).toBe("mine, kept");
+
+  // A note made from outside appears in the tree; the tile counts it.
+  mkdirSync(path.join(home, "brains", "Work", "Ideas"));
+  writeFileSync(path.join(home, "brains", "Work", "Ideas", "later.md"), "later");
+  const tree = page.getByRole("list", { name: "The brain Work" });
+  await tree.getByRole("button", { name: "Ideas", exact: true }).click();
+  await expect(tree.getByRole("button", { name: "later", exact: true })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "MY.UX" })
+    .getByRole("button", { name: "Deck" })
+    .click();
+  await expect(tile).toContainText("2 notes in 1 brain");
+  await app.close();
+});
+
+/** Opens the Desk from the top bar. */
+/** A new note or folder, named at the top of the brain as a hand would: its sign, its name, Enter. */
+async function make(page: Page, kind: "note" | "folder", name: string) {
+  await page
+    .getByRole("button", { name: kind === "note" ? "New note" : "New folder", exact: true })
+    .click();
+  const field = page.getByRole("textbox", { name: "Name of a new note or folder" });
+  await field.fill(name);
+  await field.press("Enter");
+}
+
+/** A brain on the spine. */
+const spine = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Brains" }).getByRole("button", { name, exact: true });
+
+async function openDesk(page: Page) {
+  await page
+    .getByRole("navigation", { name: "MY.UX" })
+    .getByRole("button", { name: /^Desk/ })
+    .click();
+}
+
+test("links: the picker writes a path; followed, listed both ways; live and source; search", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await makeHome(app, page, home);
+  const work = path.join(home, "brains", "Work");
+  mkdirSync(path.join(work, "Ideas"), { recursive: true });
+  writeFileSync(
+    path.join(work, "plan.md"),
+    "# The plan\nSee [the colours](Ideas/colours.md) and [[today]].\n\n- first\n- **second**\n",
+  );
+  writeFileSync(path.join(work, "today.md"), "Today.\n");
+  writeFileSync(
+    path.join(work, "Ideas", "colours.md"),
+    "# Colours\nBack to [plan](../plan.md).\nThe ground is decided.\n",
+  );
+  await openDesk(page);
+
+  const tree = page.getByRole("list", { name: "The brain Work" });
+  await tree.getByRole("button", { name: "plan", exact: true }).click();
+  const note = page.getByRole("textbox", { name: "The note" });
+  const editor = page.locator(".desk-editor");
+
+  // Away from the editor, the live view reads clean: no marks, two links, both there.
+  await expect(note).toContainText("The plan");
+  await expect(note).not.toContainText("#");
+  await expect(note).not.toContainText("](Ideas");
+  await expect(note).not.toContainText("**");
+  await expect(editor.locator(".cm-md-link")).toHaveCount(2);
+  await expect(editor.locator(".cm-md-link.missing")).toHaveCount(0);
+  await expect(editor.locator(".cm-md-bullet")).toHaveCount(2);
+
+  // Its links, both ways.
+  const from = page.getByRole("region", { name: "From here" });
+  await expect(from.getByRole("button")).toHaveText([/colours/, /today/]);
+  const pointed = page.getByRole("region", { name: "Pointed to by" });
+  await expect(pointed.getByRole("button")).toHaveText([/colours.*line 2/]);
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`desk-live-${process.platform}.png`) });
+
+  // The source: every mark as written.
+  await page.getByRole("button", { name: "Source" }).click();
+  await expect(note).toContainText("[the colours](Ideas/colours.md)");
+  await expect(note).toContainText("# The plan");
+
+  // Typing [[ offers the notes; the one picked is written as a path from this note.
+  await note.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("Next: [[col");
+  const picker = page.locator(".cm-tooltip-autocomplete");
+  await expect(picker).toContainText("colours");
+  await page.screenshot({ path: test.info().outputPath(`desk-picker-${process.platform}.png`) });
+  // the picker takes no keys for its first moments, so typing never picks by accident: a hand picks from the list
+  await picker.getByRole("option", { name: /colours/ }).click();
+  await expect(note).toContainText("Next: [colours](Ideas/colours.md)");
+  await page.keyboard.type(" and [[nowhere]]");
+  await page.keyboard.press("Escape");
+  await expect(from.getByRole("button")).toHaveText([
+    /colours/,
+    /today/,
+    /colours/,
+    /not there.*nowhere/,
+  ]);
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  expect(readFileSync(path.join(work, "plan.md"), "utf8")).toContain(
+    "Next: [colours](Ideas/colours.md) and [[nowhere]]",
+  );
+
+  // Back to the live view; a link leading nowhere shows so. ⌘- or Ctrl-click follows a link.
+  await page.getByRole("button", { name: "Live" }).click();
+  await page.locator(".desk-links").click({ position: { x: 40, y: 40 } });
+  await expect(editor.locator(".cm-md-link.missing")).toHaveCount(1);
+  await editor
+    .locator(".cm-md-link", { hasText: "the colours" })
+    .click({ modifiers: ["ControlOrMeta"] });
+  await expect(page.locator(".desk-note .mx-title")).toHaveText("colours");
+  await expect(note).toContainText("The ground is decided.");
+
+  // Search, from anywhere: ⌘K or Ctrl+K; a finding opens its note at its line.
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByRole("searchbox", { name: "Search the brains" })).toBeFocused();
+  await page.keyboard.type("decided");
+  const found = page.getByRole("list", { name: "Found" });
+  await expect(found.getByRole("button")).toHaveText([/colours.*line 3.*The ground is decided/]);
+  await page.keyboard.press("Escape");
+  await expect(tree).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.type("today");
+  await expect(found.getByRole("button").first()).toContainText("its name");
+  await found.getByRole("button").first().click();
+  await expect(page.locator(".desk-note .mx-title")).toHaveText("today");
+  await app.close();
+});
+
+test("the tree: folders, renaming and moving with links mended, the bin, the dot", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await makeHome(app, page, home);
+  const work = path.join(home, "brains", "Work");
+  const read = (...names: string[]) => readFileSync(path.join(work, ...names), "utf8");
+  mkdirSync(path.join(work, "Ideas"), { recursive: true });
+  writeFileSync(path.join(work, "plan.md"), "See [colours](Ideas/colours.md) and [[today]].\n");
+  writeFileSync(path.join(work, "today.md"), "Today.\n");
+  writeFileSync(path.join(work, "Ideas", "colours.md"), "Back to [plan](../plan.md).\n");
+  await openDesk(page);
+  const tree = page.getByRole("list", { name: "The brain Work" });
+  const row = (name: string) => tree.getByRole("button", { name, exact: true });
+  const said = page.getByRole("status");
+
+  // Folders start closed; a press opens one.
+  await expect(row("plan")).toBeVisible();
+  await expect(row("colours")).toBeHidden();
+  await row("Ideas").click();
+  await expect(row("Ideas")).toHaveAttribute("aria-expanded", "true");
+  await expect(row("colours")).toBeVisible();
+
+  // Renamed from its actions: the link to it by name follows.
+  await row("today").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await page.getByRole("textbox", { name: "New name for today" }).fill("day");
+  await page.keyboard.press("Enter");
+  await expect(row("day")).toBeVisible();
+  await expect(said).toHaveText("Renamed. 1 link in 1 note written anew.");
+  expect(read("plan.md")).toBe("See [colours](Ideas/colours.md) and [[day]].\n");
+
+  // F2 renames too: the path, and the link's words that were the name, follow.
+  await row("colours").focus();
+  await page.keyboard.press("F2");
+  await page.getByRole("textbox", { name: "New name for colours" }).fill("palette");
+  await page.keyboard.press("Enter");
+  await expect(row("palette")).toBeVisible();
+  expect(read("plan.md")).toBe("See [palette](Ideas/palette.md) and [[day]].\n");
+
+  // Dragged onto a note at the brain's top: moved there; links both ways written from where they stand.
+  await row("palette").dragTo(row("plan"));
+  await expect(said).toHaveText("Moved. 2 links in 2 notes written anew.");
+  expect(read("plan.md")).toBe("See [palette](palette.md) and [[day]].\n");
+  expect(read("palette.md")).toBe("Back to [plan](plan.md).\n");
+
+  // Dragged onto a folder: into it. A link by name still leads, so nothing is written.
+  await row("day").dragTo(row("Ideas"));
+  await expect(said).toHaveText("Moved.");
+  expect(existsSync(path.join(work, "Ideas", "day.md"))).toBe(true);
+  expect(read("plan.md")).toBe("See [palette](palette.md) and [[day]].\n");
+
+  // A new folder at the top; a new note in it from its actions, opened at once.
+  await make(page, "folder", "Later");
+  await row("Later").click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Actions for Later" });
+  await expect(menu).toBeVisible();
+  // it opens at the pointer, which pressed the row's middle — measured once its arrival has played
+  await settled(page);
+  const pressed = await row("Later").boundingBox();
+  const opened = await menu.boundingBox();
+  expect(
+    Math.abs((opened?.y ?? 0) - ((pressed?.y ?? 0) + (pressed?.height ?? 0) / 2)),
+  ).toBeLessThan(3);
+  await page.screenshot({ path: test.info().outputPath(`desk-tree-${process.platform}.png`) });
+  await page.getByRole("menuitem", { name: "New note here" }).click();
+  await page.getByRole("textbox", { name: "New note's name in Later" }).fill("idea");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".desk-note .mx-title")).toHaveText("idea");
+  expect(existsSync(path.join(work, "Later", "idea.md"))).toBe(true);
+
+  // With typing unsaved, the tree changes nothing.
+  await page.getByRole("textbox", { name: "The note" }).click();
+  await page.keyboard.type("unsaved");
+  await row("plan").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await page.getByRole("textbox", { name: "New name for plan" }).fill("plans");
+  await page.keyboard.press("Enter");
+  await expect(said).toHaveText("Save first.");
+  await expect(row("plan")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+
+  // The bin: asked first, with what points there. The check's bin is a scratch one, never the computer's.
+  await app.evaluate(({ shell }) => {
+    const fs = process.getBuiltinModule("node:fs");
+    const binned: string[] = [];
+    (globalThis as { binned?: string[] }).binned = binned;
+    shell.trashItem = async (full: string) => {
+      binned.push(full);
+      fs.rmSync(full, { recursive: true });
+    };
+  });
+  await row("palette").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to bin" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Move to the bin" });
+  await expect(ask).toContainText("Move “palette” to the bin? 1 note points to it.");
+  await ask.getByRole("button", { name: "Move to bin" }).click();
+  await expect(said).toHaveText("Moved to the bin.");
+  await expect(row("palette")).toBeHidden();
+  expect(await app.evaluate(() => (globalThis as { binned?: string[] }).binned)).toEqual([
+    path.join(work, "palette.md"),
+  ]);
+
+  // The dot: a note changed outside since it was last looked at; a closed folder carries it.
+  await page.waitForTimeout(1100);
+  writeFileSync(path.join(work, "Ideas", "day.md"), "Changed by an AI.\n");
+  const dot = "Changed outside since you last looked";
+  await expect(row("day")).toHaveAttribute("title", dot);
+  await row("Ideas").click();
+  await expect(row("Ideas")).toHaveAttribute("title", dot);
+  await row("Ideas").click();
+  await row("day").click();
+  await expect(row("day")).not.toHaveAttribute("title");
+  await app.close();
+});
+
+test("the foundation: made with a home, read in order, its imports followed and mended", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await makeHome(app, page, home);
+  const read = (name: string) => readFileSync(path.join(home, name), "utf8");
+
+  // A new home has one: the rules in AGENTS.md, for every AI; CLAUDE.md brings them to Claude.
+  expect(read("CLAUDE.md")).toBe("@AGENTS.md\n");
+  expect(read("AGENTS.md")).toContain("The rules for any AI that works in this folder.");
+  await openDesk(page);
+  const found = page.getByRole("region", { name: "Foundation" });
+  await expect(found).toContainText("Always read");
+  await expect(found.getByRole("list").getByRole("button")).toHaveText([
+    /^CLAUDE\.md1 w$/,
+    /^AGENTS\.md\d+ wbrought in by CLAUDE\.md$/,
+  ]);
+
+  // A rules note brought in from outside: listed beneath what brings it in.
+  mkdirSync(path.join(home, "brains", "Rules"), { recursive: true });
+  writeFileSync(path.join(home, "brains", "Rules", "how we work.md"), "One step at a time.\n");
+  writeFileSync(
+    path.join(home, "AGENTS.md"),
+    "# Rules\n\nAlways: @brains/Rules/how\\ we\\ work.md\n",
+  );
+  await expect(found.getByRole("list").getByRole("button")).toHaveText([
+    /^CLAUDE\.md/,
+    /^AGENTS\.md/,
+    /^how we work\.md5 wbrought in by AGENTS\.md$/,
+  ]);
+
+  // Opened from the foundation: its import is a link — listed, followed, and pointing back.
+  await found.getByRole("button", { name: "AGENTS.md" }).click();
+  await expect(page.locator(".desk-note .mx-title")).toHaveText("AGENTS");
+  await expect(page.getByRole("region", { name: "From here" }).getByRole("button")).toHaveText([
+    /import.*how we work.*line 3/,
+  ]);
+  await settled(page);
+  await page.screenshot({
+    path: test.info().outputPath(`desk-foundation-${process.platform}.png`),
+  });
+  await page.locator(".desk-editor .cm-md-link.import").click({ modifiers: ["ControlOrMeta"] });
+  await expect(page.locator(".desk-note .mx-title")).toHaveText("how we work");
+  await expect(page.getByRole("region", { name: "Pointed to by" }).getByRole("button")).toHaveText([
+    /AGENTS.*line 3/,
+  ]);
+
+  // Renamed in the tree: the import follows, and the foundation with it.
+  const tree = page.getByRole("list", { name: "The brain Rules" });
+  await tree.getByRole("button", { name: "how we work", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await page.getByRole("textbox", { name: "New name for how we work" }).fill("the rules");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Renamed. 1 link in 1 note written anew.");
+  expect(read("AGENTS.md")).toBe("# Rules\n\nAlways: @brains/Rules/the\\ rules.md\n");
+  await expect(found.getByRole("list").getByRole("button")).toHaveText([
+    /^CLAUDE/,
+    /^AGENTS/,
+    /^the rules\.md/,
+  ]);
+
+  // What leads nowhere, or out of the home, is named.
+  writeFileSync(path.join(home, "CLAUDE.md"), "@AGENTS.md\n@gone.md\n@~/.claude/mine.md\n");
+  await expect(found).toContainText("gone.mdnot there");
+  await expect(found).toContainText("~/.claude/mine.mdoutside the home");
+
+  // A home without one is offered one.
+  rmSync(path.join(home, "CLAUDE.md"));
+  rmSync(path.join(home, "AGENTS.md"));
+  await expect(found).toContainText("none");
+  await found.getByRole("button", { name: "Make AGENTS.md and CLAUDE.md" }).click();
+  await expect(page.locator(".desk-note .mx-title")).toHaveText("AGENTS");
+  expect(read("CLAUDE.md")).toBe("@AGENTS.md\n");
+  await app.close();
+});
+
+test("the toolbar and the folding sides: marks put on and taken off, the size, the page, folded and kept", async () => {
+  const home = path.join(root, "home");
+  const user = path.join(root, "user");
+  let { app, page } = await launch(user);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await makeHome(app, page, home);
+  const deskTab = () =>
+    page.getByRole("navigation", { name: "MY.UX" }).getByRole("button", { name: /^Desk/ });
+  await deskTab().click();
+  await page.getByRole("textbox", { name: "New brain's name" }).fill("Work");
+  await page.getByRole("button", { name: "New brain" }).click();
+  await make(page, "note", "today");
+  const note = page.getByRole("textbox", { name: "The note" });
+  await note.fill("plain");
+  const tools = page.getByRole("toolbar", { name: "Formatting" });
+  const press = async (name: RegExp | string) => {
+    await page.keyboard.press("ControlOrMeta+a");
+    await tools
+      .getByRole("button", typeof name === "string" ? { name, exact: true } : { name })
+      .click();
+  };
+
+  // A mark put on, and taken off by the same button; a heading swapped for another; a list for a list.
+  await page.getByRole("button", { name: "Source" }).click();
+  await note.click();
+  await press(/^Bold/);
+  await expect(note).toHaveText("**plain**");
+  await tools.getByRole("button", { name: /^Bold/ }).click();
+  await expect(note).toHaveText("plain");
+  await press("Heading 2");
+  await expect(note).toHaveText("## plain");
+  await press("Heading 1");
+  await expect(note).toHaveText("# plain");
+  await press("Heading 1");
+  await expect(note).toHaveText("plain");
+  await press("List");
+  await press("Numbered list");
+  await expect(note).toHaveText("1. plain");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+i");
+  await expect(note).toHaveText("*1. plain*");
+
+  // The size: two steps larger.
+  const editor = page.locator(".desk-editor .cm-editor");
+  await expect(editor).toHaveCSS("font-size", "15px");
+  await tools.getByRole("button", { name: "Larger text" }).click();
+  await tools.getByRole("button", { name: "Larger text" }).click();
+  await expect(editor).toHaveCSS("font-size", "17px");
+
+  // The page as paper, in a dark window: the look's own light card under the note.
+  const iris = JSON.parse(
+    readFileSync(path.join(import.meta.dirname, "../../palettes/iris.json"), "utf8"),
+  );
+  const rgb = (hex: string) =>
+    `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
+  await page
+    .getByRole("group", { name: "The page" })
+    .getByRole("button", { name: "Paper" })
+    .click();
+  await expect(page.locator(".desk-editor")).toHaveCSS("background-color", rgb(iris.light.card));
+
+  // Both sides folded — by a key and by a button; the note takes the room.
+  const wide = async () => (await page.locator(".desk-note").boundingBox())?.width ?? 0;
+  const before = await wide();
+  await note.click();
+  await page.keyboard.press("ControlOrMeta+BracketLeft");
+  await expect(page.getByRole("button", { name: "Show the brain" })).toBeVisible();
+  await expect(spine(page, "Work")).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search the brains" })).toBeHidden();
+  await page.getByRole("button", { name: "Fold the links" }).click();
+  await expect(page.getByRole("navigation", { name: "The links, folded" })).toBeVisible();
+  await expect.poll(wide).toBeGreaterThan(before + 400);
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`desk-focused-${process.platform}.png`) });
+
+  // Kept: closed and opened again, the sides stay folded, the size and the page as they were.
+  await app.close();
+  ({ app, page } = await launch(user));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await deskTab().click();
+  await expect(page.getByRole("button", { name: "Show the brain" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "The links, folded" })).toBeVisible();
+
+  // ⌘K opens the brain's side again, straight into the search.
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByRole("searchbox", { name: "Search the brains" })).toBeFocused();
+  await page.locator(".desk-side").getByText("today", { exact: true }).click();
+  await expect(page.locator(".desk-editor .cm-editor")).toHaveCSS("font-size", "17px");
+  await expect(page.locator(".desk-editor")).toHaveCSS("background-color", rgb(iris.light.card));
+  await page.getByRole("button", { name: "Show the links" }).click();
+  await expect(page.getByRole("region", { name: "From here" })).toBeVisible();
+  await app.close();
+});
+
+test("the spine: brains made and opened, their colours and counts; always read folded; folded, the spine stays", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await makeHome(app, page, home);
+  await openDesk(page);
+
+  // With no brain yet, the side asks for one's name; then the + beside the spine makes the next.
+  await page.getByRole("textbox", { name: "New brain's name" }).fill("Work");
+  await page.getByRole("button", { name: "New brain" }).click();
+  await make(page, "note", "today");
+  await expect(page.getByRole("textbox", { name: "The note" })).toBeVisible();
+  await page.getByRole("button", { name: "Make a brain" }).click();
+  await page.getByRole("textbox", { name: "New brain's name" }).fill("Ideas");
+  await page.getByRole("button", { name: "New brain" }).click();
+  await expect(page.getByRole("textbox", { name: "New brain's name" })).toBeHidden();
+  await expect(spine(page, "Ideas")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "Ideas" })).toBeVisible();
+
+  // Each brain its colour, the same on every computer, and its count of notes.
+  const { colourOfName } = await import("../../src/kit/ladder");
+  const rgb = (hex: string) =>
+    `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
+  await expect(spine(page, "Ideas")).toHaveCSS(
+    "background-color",
+    rgb(colourOfName("Ideas").dark.fill),
+  );
+  await expect(spine(page, "Work")).toContainText("1");
+  await expect(spine(page, "Ideas")).toContainText("0");
+
+  // One press opens another brain; the note stays open.
+  await spine(page, "Work").click();
+  await expect(spine(page, "Work")).toHaveAttribute("aria-pressed", "true");
+  await expect(spine(page, "Ideas")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".desk-column").getByText("today", { exact: true })).toBeVisible();
+
+  // Always read: folded to its one line by the ring, shown again by its own line.
+  const found = page.getByRole("region", { name: "Foundation" });
+  await expect(found.getByRole("button", { name: "CLAUDE.md" })).toBeVisible();
+  await page.getByRole("button", { name: "Always read", exact: true }).click();
+  await expect(found.getByRole("button", { name: "CLAUDE.md" })).toBeHidden();
+  await found.getByRole("button", { name: /^Always read/ }).click();
+  await expect(found.getByRole("button", { name: "CLAUDE.md" })).toBeVisible();
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`desk-spine-${process.platform}.png`) });
+
+  // Folded, the spine is all that stays; a brain pressed on it opens the side again.
+  await page.getByRole("button", { name: "Fold the brain" }).click();
+  await expect(page.getByRole("searchbox", { name: "Search the brains" })).toBeHidden();
+  await expect(spine(page, "Ideas")).toBeVisible();
+  await settled(page);
+  await page.screenshot({
+    path: test.info().outputPath(`desk-spine-folded-${process.platform}.png`),
+  });
+  await spine(page, "Ideas").click();
+  await expect(page.getByRole("searchbox", { name: "Search the brains" })).toBeVisible();
+  await expect(spine(page, "Ideas")).toHaveAttribute("aria-pressed", "true");
+  await app.close();
+});

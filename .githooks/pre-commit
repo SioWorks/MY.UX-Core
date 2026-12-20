@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# MY.UX's commit guard. Runs before every commit once a clone has turned it on:
+#   git config core.hooksPath .githooks
+# A staged file holding something shaped like a key, a token or a password is refused.
+
+pattern='sk-ant-[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,}|sbp_[a-f0-9]{30,}|sb_secret_[A-Za-z0-9_-]{20,}|(sk|rk)_live_[A-Za-z0-9]{20,}|vercel_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|postgres(ql)?://[^ :@/]+:[^ @/]+@'
+
+refused=0
+while IFS= read -r -d '' file; do
+  lines=$(git show ":$file" 2>/dev/null | LC_ALL=C grep -anE "$pattern" | cut -d: -f1 | paste -sd, -)
+  if [ -n "$lines" ]; then
+    echo "  $file  (line $lines)" >&2
+    refused=1
+  fi
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+if [ "$refused" = 1 ]; then
+  echo "" >&2
+  echo "MY.UX commit guard: refused. The files above hold something shaped like a key or token." >&2
+  echo "Take it out of the file, then commit again." >&2
+  exit 1
+fi
+exit 0
