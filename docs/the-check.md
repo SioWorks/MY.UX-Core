@@ -40,7 +40,7 @@
 ## Learned
 
 - **Electron 45 has no `webContents.getLastWebPreferences()`** any more, so the window's settings are proven by what they do, not read back.
-- **Electron 45's package downloads its program on first use, not when installed.** `npx --no install-electron --no` fetches it ahead; GitHub's runs do, so the download is a step of its own in their log.
+- **Electron 45's package does not fetch its program when installed.** Its own starter would fetch it on first use, but MY.UX is started through electron-vite, which does not use that starter: without the program it stops with *Electron uninstall*. `npx --no install-electron --no` fetches it ahead — the README's second step, and a step of its own in GitHub's runs.
 - **On GitHub's Linux the window is shown later than its page loads,** and a picture of a window not yet shown fails (*Unable to capture screenshot*). The check waits for the window to be shown first; the first run, without that wait, failed there.
 - **Ubuntu 24.04 restricts what Chromium's sandbox needs** (unprivileged user namespaces); GitHub's run lifts that with one `sysctl` rather than switching the sandbox off. Not tried without it.
 - **The first window of a run on a cold machine can take more than five seconds to be shown** (GitHub's Linux); the checks give it fifteen.

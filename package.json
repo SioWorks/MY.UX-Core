@@ -1,7 +1,7 @@
 {
   "name": "my-ux",
   "productName": "MY.UX",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A workbench for your own computer: a small core that holds parts.",
   "license": "MIT",
   "private": true,

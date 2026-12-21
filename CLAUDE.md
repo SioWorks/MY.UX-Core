@@ -21,6 +21,7 @@ For macOS, Linux and Windows, from the first step.
 | Command | What it does |
 |---|---|
 | `npm install` | installs the tools, at the versions in `package-lock.json` |
+| `npx --no install-electron --no` | fetches Electron's own program, once after `npm install`: Electron does not fetch it when installed, and MY.UX does not start without it |
 | `npm run dev` | starts MY.UX while working: the window updates as it is edited; the engine restarts itself when its code changes |
 | `npm test` | the guards' own tests, quick, no window |
 | `npm run build:check` | builds MY.UX with the example parts its check uses (`tests/parts/`); `npm run build` builds it without |
