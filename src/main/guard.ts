@@ -39,7 +39,8 @@ export function isSafeName(name: string): boolean {
 
 /** Splits a home-relative path into its names, or refuses it. Only "/" separates. */
 export function namesOf(relative: string): string[] {
-  if (relative.length === 0 || relative.length > PATH_LIMIT) throw new Refused("outside");
+  if (relative.length === 0) throw new Refused("outside");
+  if (relative.length > PATH_LIMIT) throw new Refused("too-long");
   const names = relative.split("/");
   for (const name of names) {
     if (name === "" || name === "." || name === "..") throw new Refused("outside");

@@ -1,10 +1,12 @@
-import { Button, type FoundationFile, type PartNotes, Pill } from "@myux/kit";
-import { useCallback, useEffect, useState } from "react";
-import { REFUSED } from "./words";
+import { Button, type FoundationFile, type PartNotes, REFUSED, type Written } from "@myux/kit";
+import { type CSSProperties, useCallback, useEffect, useState } from "react";
+import { WroteMark, wroteWords } from "./Wrote";
 
-// THE FOUNDATION, pinned above the tree: what an AI reads before anything —
-// CLAUDE.md, AGENTS.md, and every file they bring in, in the order they are
-// read. Where there is none, it can be made.
+// THE FOUNDATION: what an AI reads before anything — CLAUDE.md, AGENTS.md, and every file they
+// bring in. It belongs to the home and to no brain, so it stands above them in a frame of its
+// own, in the ring's green, beside the ring that stands for it on the spine: numbered in the
+// order an AI reads it, a line from each file to those it brings in, and how many words that
+// is at the start of every session. Where there is none, it can be made.
 
 /** The foundation, read again whenever anything in the home changes. Null until first read. */
 export function useFoundation(notes: PartNotes): {
@@ -38,19 +40,25 @@ export function Foundation({
   files,
   load,
   current,
+  written,
   shown,
   onShown,
   onOpen,
+  onForget,
   say,
 }: {
   notes: PartNotes;
   files: FoundationFile[] | null;
   load: () => Promise<void>;
   current: string | null;
+  /** What MY.UX wrote by itself and is not accepted yet, by file. */
+  written: ReadonlyMap<string, Written>;
   /** Whether its files are listed, or folded to its one line. */
   shown: boolean;
   onShown: () => void;
   onOpen: (path: string) => void;
+  /** Takes the line that asks for a file that is not there out of the file that holds it. */
+  onForget: (file: FoundationFile) => void;
   say: (text: string) => void;
 }) {
   if (files === null) return null;
@@ -65,63 +73,119 @@ export function Foundation({
     onOpen("AGENTS.md");
   }
 
+  const there = files.filter((f) => f.inside && f.there);
+  const words = there.reduce((n, f) => n + (f.words ?? 0), 0);
   return (
     <section className="desk-foundation" aria-label="Foundation">
       <button
         type="button"
-        className="desk-sub-row desk-always"
+        className="desk-always"
         aria-expanded={shown}
+        title="Read by an AI at the start of every session, in this order"
         onClick={onShown}
       >
-        <span className="mx-label">Always read</span>
-        {files.length ? (
-          <Pill tone="good">{files.filter((f) => f.inside && f.there).length}</Pill>
-        ) : (
-          <Pill tone="now">none</Pill>
-        )}
+        <span className="desk-always-name">Always read</span>
+        <span className="desk-always-sum">
+          {there.length
+            ? `${there.length} ${there.length === 1 ? "file" : "files"} · ${words} words`
+            : "none"}
+        </span>
       </button>
       {!shown ? null : files.length === 0 ? (
         <Button onClick={() => void make()}>Make AGENTS.md and CLAUDE.md</Button>
       ) : (
-        <ul className="desk-found">
-          {files.map((f) => {
-            const indent = { paddingLeft: `${10 + f.depth * 14}px` };
-            const by = f.by && <small className="desk-by">brought in by {fileName(f.by)}</small>;
-            return (
-              <li key={f.path}>
-                {f.inside && f.there && f.words !== null ? (
-                  <button
-                    type="button"
-                    className="desk-row desk-found-row"
-                    style={indent}
-                    aria-label={f.path}
-                    aria-current={current === f.path}
-                    onClick={() => onOpen(f.path)}
-                  >
-                    <span className="desk-found-name">
-                      <span className="desk-name">{fileName(f.path)}</span>
-                      <small>{f.words} w</small>
-                    </span>
-                    {by}
-                  </button>
-                ) : (
-                  <div className="desk-row desk-found-row off" style={indent}>
-                    <span className="desk-found-name">
-                      <span className="desk-name">{f.inside ? fileName(f.path) : f.path}</span>
-                      {f.inside ? (
-                        <Pill tone="needs">{f.there ? "not a note" : "not there"}</Pill>
-                      ) : (
-                        <small>outside the home</small>
-                      )}
-                    </span>
-                    {by}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <ol className="desk-found">
+          {files.map((f, i) => (
+            <Read
+              key={f.path}
+              file={f}
+              // its place among those that are read; what is not there, or out of sight, has none
+              n={there.includes(f) ? there.indexOf(f) + 1 : null}
+              // how many rows up the file that brings it in stands
+              up={f.by === null ? 0 : i - files.findIndex((g) => g.path === f.by)}
+              current={current === f.path}
+              wrote={written.get(f.path)}
+              onOpen={onOpen}
+              onForget={onForget}
+            />
+          ))}
+        </ol>
       )}
     </section>
+  );
+}
+
+/** One file of the foundation: its place in the order, a line from the file that brings it in, its name, its words. */
+function Read({
+  file: f,
+  n,
+  up,
+  current,
+  wrote,
+  onOpen,
+  onForget,
+}: {
+  file: FoundationFile;
+  n: number | null;
+  up: number;
+  current: boolean;
+  wrote: Written | undefined;
+  onOpen: (path: string) => void;
+  onForget: (file: FoundationFile) => void;
+}) {
+  const by = f.by && `brought in by ${fileName(f.by)}`;
+  const opens = f.inside && f.there && f.words !== null;
+  const inner = (
+    <>
+      <span className={n === null ? "desk-found-n none" : "desk-found-n"}>{n}</span>
+      <span className="desk-name">{f.inside ? fileName(f.path) : f.path}</span>
+      {wrote && <WroteMark file={wrote} />}
+      {!f.inside ? (
+        <small className="desk-found-words">outside the home</small>
+      ) : opens ? (
+        <small className="desk-found-words">{f.words}</small>
+      ) : (
+        <small className="desk-found-words needs">{f.there ? "not a note" : "not there"}</small>
+      )}
+      {by && <span className="mx-quiet">{by}</span>}
+    </>
+  );
+  return (
+    <li style={{ "--depth": f.depth, "--up": up } as CSSProperties} data-in={up > 0 || undefined}>
+      {opens ? (
+        <button
+          type="button"
+          className="desk-found-row"
+          aria-label={f.path}
+          aria-current={current}
+          title={[f.path, by, wrote && wroteWords(wrote)].filter(Boolean).join(" — ")}
+          onClick={() => onOpen(f.path)}
+        >
+          {inner}
+        </button>
+      ) : (
+        <div className="desk-found-row off" title={by ? `${f.path} — ${by}` : f.path}>
+          {inner}
+          {f.inside && !f.there && f.by && (
+            <button
+              type="button"
+              className="desk-found-forget"
+              aria-label={`Take ${fileName(f.path)} out of ${fileName(f.by)}`}
+              title={`Take its line out of ${fileName(f.by)}`}
+              onClick={() => onForget(f)}
+            >
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M7 7l10 10M17 7L7 17"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          )}
+        </div>
+      )}
+    </li>
   );
 }

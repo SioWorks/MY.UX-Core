@@ -1,0 +1,542 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { dotted } from "../../src/parts/logs/read";
+import { launch, makeHome, settled } from "./launch";
+
+// THE CHECK: session logs, a module for the Desk. Added to a new home from the modules page —
+// what it writes shown before, and only that written — and taken out again, the logs staying as
+// notes. A first log made in the Desk, its opening line copied. What its AI reads first, chosen
+// beside a new log: a series' list made, changed and marked, a session's own notes in its log. A log shown as a log: its turns,
+// its empty slots, the next prompt written in its slot and saved with the Desk's Save; followed
+// as an AI writes; changed on disk while a prompt is unsaved, and the choice offered.
+
+let root: string;
+test.beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), "my-ux-logs-"));
+});
+test.afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+const prompt = (n: number) => `## Prompt ${n}:`;
+const answer = (n: number) => `### Answer ${n}:`;
+
+function log(front: string, turns: [string, string][], slots: number): string {
+  const lines = ["---", front, "---", ""];
+  for (let n = 1; n <= slots; n++) {
+    const [p, a] = turns[n - 1] ?? ["", ""];
+    lines.push(prompt(n), ...(p ? [p, ""] : [""]), answer(n), ...(a ? [a, ""] : [""]));
+  }
+  return lines.join("\n");
+}
+
+const rail = (page: Page) => page.getByRole("navigation", { name: "MY.UX" });
+const goTo = (page: Page, place: RegExp) => rail(page).getByRole("button", { name: place }).click();
+const module = (page: Page) => page.getByRole("region", { name: "Session logs", exact: true });
+
+/** A home with the logs' brain in it already, and the module added by hand. */
+async function withLogs(home: string, app: ElectronApplication, page: Page): Promise<void> {
+  await makeHome(app, page, home);
+  mkdirSync(path.join(home, "brains", "Sessions"), { recursive: true });
+  writeFileSync(path.join(home, "brains", "Sessions", "PROMPT LOGS.md"), "# Our own rules\n");
+  await goTo(page, /^Modules/);
+  await expect(module(page)).toContainText("Sessions, there already");
+  await module(page).getByRole("button", { name: "+ Add to home" }).click();
+  await expect(module(page).getByText("Added", { exact: true })).toBeVisible();
+}
+
+/** The window at a size the check names: a machine's own screen decides it otherwise — Windows' on GitHub is small. */
+async function sized(app: ElectronApplication, width: number, height: number): Promise<void> {
+  await app.evaluate(
+    ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setSize(size.width, size.height),
+    { width, height },
+  );
+}
+
+/** The clipboard, answered by the check: what the window copies is kept here, never on the computer's. */
+async function answerClipboard(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const kept = window as unknown as { copied: string | null };
+    kept.copied = null;
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      value: async (text: string) => {
+        kept.copied = text;
+      },
+    });
+  });
+}
+
+test("the module: read about, added to the home, and taken out again", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await makeHome(app, page, home);
+  await sized(app, 1280, 820);
+  const agents = path.join(home, "AGENTS.md");
+  const before = readFileSync(agents, "utf8");
+  const mark = () => JSON.parse(readFileSync(path.join(home, "my.ux.json"), "utf8"));
+
+  // Until it is added, nothing of it shows; a new brain's name has the way to it beside it.
+  await expect(page.getByRole("article", { name: "Session logs" })).toHaveCount(0);
+  await goTo(page, /^Desk/);
+  await page.getByRole("button", { name: "Or add one from Modules" }).click();
+  await expect(module(page)).toContainText("what you asked, and what it answered");
+  await expect(module(page).getByRole("region", { name: "How it works" })).toContainText("New log");
+
+  // What it will write is shown first, and follows the name given to its brain.
+  await module(page).getByRole("textbox", { name: "The brain's name" }).fill("My sessions");
+  const line =
+    "Read my rules for our session logs before you answer: @brains/My\\ sessions/PROMPT\\ LOGS.md";
+  await expect(module(page)).toContainText(line);
+  expect(existsSync(path.join(home, "brains", "My sessions"))).toBe(false);
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`modules-${process.platform}.png`) });
+
+  await module(page).getByRole("button", { name: "+ Add to home" }).click();
+  await expect(module(page).getByText("Added", { exact: true })).toBeVisible();
+  const rules = path.join(home, "brains", "My sessions", "PROMPT LOGS.md");
+  expect(readFileSync(rules, "utf8")).toContain("My rules for writing our sessions down.");
+  expect(
+    readFileSync(agents, "utf8")
+      .split("\n")
+      .filter((l) => l === line),
+  ).toHaveLength(1);
+  expect(mark().added).toEqual(["logs"]);
+
+  // In the Desk: its brain, its rules always read, and New log above the tree.
+  await module(page).getByRole("button", { name: "Open in the Desk" }).click();
+  await expect(
+    page.getByRole("navigation", { name: "Brains" }).getByRole("button", { name: "My sessions" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("region", { name: "Logs" }).getByRole("button", { name: "+ New log" }),
+  ).toBeVisible();
+
+  // What it wrote is marked: its rules as new, its line in AGENTS.md, where it stands.
+  const found = page.getByRole("region", { name: "Foundation" });
+  await expect(
+    found.getByRole("button", { name: "brains/My sessions/PROMPT LOGS.md" }).locator(".desk-wrote"),
+  ).toHaveText("new");
+  await expect(page.getByRole("region", { name: "Written by MY.UX" })).toContainText(
+    "MY.UX made this file",
+  );
+  await found.getByRole("button", { name: "AGENTS.md", exact: true }).click();
+  await expect(page.locator(".cm-wrote")).toHaveText(line);
+  await expect(page.getByRole("region", { name: "Written by MY.UX" })).toContainText(
+    "Session logs added",
+  );
+
+  // Taken out: the line goes and nothing else; its brain and its rules stay.
+  await goTo(page, /^Modules/);
+  await module(page).getByRole("button", { name: "Take it out" }).click();
+  await expect(module(page).getByRole("button", { name: "+ Add to home" })).toBeVisible();
+  expect(readFileSync(agents, "utf8")).toBe(before);
+  expect(existsSync(rules)).toBe(true);
+  expect(mark().added).toEqual([]);
+  await goTo(page, /^Desk/);
+  await expect(page.getByRole("region", { name: "Logs" })).toHaveCount(0);
+
+  // Added once more: what is there is taken as it is.
+  writeFileSync(rules, "# Changed by hand\n");
+  await goTo(page, /^Modules/);
+  await expect(module(page)).toContainText("My sessions, there already");
+  await module(page).getByRole("button", { name: "+ Add to home" }).click();
+  await expect(module(page).getByText("Added", { exact: true })).toBeVisible();
+  expect(readFileSync(rules, "utf8")).toBe("# Changed by hand\n");
+
+  // Its brain gone: it is offered anew, and the line that led nowhere makes way for the new one.
+  rmSync(path.join(home, "brains", "My sessions"), { recursive: true });
+  await goTo(page, /^Desk/);
+  await goTo(page, /^Modules/);
+  await module(page).getByRole("textbox", { name: "The brain's name" }).fill("Talks");
+  await module(page).getByRole("button", { name: "+ Add to home" }).click();
+  await expect(module(page).getByText("Added", { exact: true })).toBeVisible();
+  expect(readFileSync(agents, "utf8")).toBe(
+    before.replace(
+      "## This folder",
+      "Read my rules for our session logs before you answer: @brains/Talks/PROMPT\\ LOGS.md\n\n## This folder",
+    ),
+  );
+  await app.close();
+});
+
+test("a first log: begun in the Desk, made, and its session started", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await withLogs(home, app, page);
+  await sized(app, 1280, 820);
+  await module(page).getByRole("button", { name: "Open in the Desk" }).click();
+  await page.getByRole("button", { name: "+ New log" }).click();
+
+  // Not made yet: nothing to make until it has a series, a model and a prompt.
+  const draft = page.getByRole("region", { name: "New log" });
+  await expect(draft.getByRole("combobox", { name: "Series" })).toHaveValue("");
+  await expect(draft.getByRole("button", { name: "Make the log" })).toBeDisabled();
+  await draft.getByRole("textbox", { name: "New series' name" }).fill("Garden Notes");
+  await draft.getByRole("combobox", { name: "Model" }).fill("An AI");
+  await draft.getByRole("textbox", { name: "First prompt" }).fill("Begin the garden.");
+  await expect(draft.getByRole("textbox", { name: "The series' letters" })).toHaveValue("G.N");
+  // the first prompt alone: no answer to come, no slots
+  await expect(draft.getByRole("list", { name: "Empty slots" })).toHaveCount(0);
+  await expect(draft.getByText("Answer")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Logs" })).toContainText("not made yet");
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`newlog-${process.platform}.png`) });
+
+  // Another note opened, and back: what was written stands.
+  await page.getByRole("button", { name: "PROMPT LOGS", exact: true }).click();
+  await expect(draft).toHaveCount(0);
+  await page.getByRole("button", { name: "+ New log" }).click();
+  await expect(draft.getByRole("textbox", { name: "First prompt" })).toHaveValue(
+    "Begin the garden.",
+  );
+  await draft.getByRole("button", { name: "Make the log" }).click();
+
+  // Written by the rules, its folders made; open in the Desk as a log.
+  const date = dotted(new Date());
+  const name = `G.N.1 - Prompt Log - ${date} -- Begin the garden.md`;
+  const folder = path.join(home, "brains", "Sessions", "Garden Notes");
+  const file = path.join(folder, "Prompt Logs", name);
+  await expect.poll(() => existsSync(file)).toBe(true);
+  expect(existsSync(path.join(folder, "Summaries"))).toBe(true);
+  const text = readFileSync(file, "utf8");
+  expect(
+    text.startsWith(
+      `---\ntags: [log, g.n]\nsession: G.N.1\ndate: ${date}\ntitle: Begin the garden\nmodel: An AI\n---\n`,
+    ),
+  ).toBe(true);
+  expect(text.match(/^## Prompt \d+:$/gm)).toHaveLength(40);
+  const note = page.getByRole("region", { name: "Note" });
+  await expect(note.getByRole("heading", { name: "Begin the garden" })).toBeVisible();
+  await expect(note).toContainText("Ongoing");
+
+  // Its session to start: the AI's opening line, copied.
+  const start = note.getByRole("region", { name: "Start the session" });
+  const line = `Read AGENTS.md and what it brings in, then take up the log at "brains/Sessions/Garden Notes/Prompt Logs/${name}" and answer its first prompt.`;
+  await expect(start).toContainText(line);
+  await answerClipboard(page);
+  await start.getByRole("button", { name: "Copy the opening line" }).click();
+  await expect(start.getByText("Copied")).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe(line);
+
+  // The AI gives it its title, and with it a new name: the page goes along, nothing said gone.
+  const titled = path.join(folder, "Prompt Logs", name.replace("Begin the garden", "The beds"));
+  renameSync(file, titled);
+  await expect(start).toHaveCount(0);
+  writeFileSync(titled, text.replace("title: Begin the garden", "title: The beds"));
+  await expect(note.getByRole("heading", { name: "The beds" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(note.getByRole("textbox", { name: `Prompt ${1}` })).toBeVisible();
+
+  // The deck: the log still being worked in, opened from its tile.
+  await goTo(page, /^Deck/);
+  const tile = page.getByRole("article", { name: "Session logs" });
+  await expect(tile).toContainText("1 log in 1 series");
+  await tile.getByRole("button", { name: /The beds/ }).click();
+  await expect(note.getByRole("heading", { name: "The beds" })).toBeVisible();
+  await app.close();
+});
+
+test("a series' letters: given by its name, changed by hand, never another series'", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await withLogs(home, app, page);
+  await sized(app, 1280, 820);
+  // two series there already, one of them over
+  const pe = path.join(home, "brains", "Sessions");
+  const there = (folder: string, session: string) => {
+    mkdirSync(path.join(pe, folder, "Prompt Logs"), { recursive: true });
+    writeFileSync(
+      path.join(pe, folder, "Prompt Logs", `${session} - Prompt Log - 01.12.2026 -- Before.md`),
+      `---\nsession: ${session}\ndate: 01.12.2026\nmodel: An AI\n---\n\n## Prompt ${1}:\nBegin.\n`,
+    );
+  };
+  there("Book", "B.4");
+  there("Archive/Garden Notes", "G.N.1");
+  await module(page).getByRole("button", { name: "Open in the Desk" }).click();
+  await page.getByRole("button", { name: "+ New log" }).click();
+  const draft = page.getByRole("region", { name: "New log" });
+  const letters = draft.getByRole("textbox", { name: "The series' letters" });
+  const make = draft.getByRole("button", { name: "Make the log" });
+  const no = draft.getByRole("status");
+
+  // A series with logs keeps its letters: nothing to change there.
+  await expect(draft).toContainText("B.5");
+  await expect(letters).toHaveCount(0);
+
+  // A new one: none before it has a name; then its own, longer where another series has them.
+  await draft.getByRole("combobox", { name: "Series" }).selectOption({ label: "New series…" });
+  await expect(letters).toHaveValue("");
+  await expect(no).toHaveCount(0);
+  await expect(draft).not.toContainText("Prompt Logs");
+  await draft.getByRole("textbox", { name: "New series' name" }).fill("Green Notes");
+  await expect(letters).toHaveValue("GR.N");
+  await draft.getByRole("textbox", { name: "First prompt" }).fill("Begin the greens.");
+  await expect(make).toBeEnabled();
+
+  // Changed by hand: another series' letters declined, small ones and an archived series' too.
+  for (const [typed, whose] of [
+    ["B", "Book"],
+    ["g.n", "Garden Notes"],
+  ] as const) {
+    await letters.fill(typed);
+    await expect(no).toHaveText(
+      `${typed} already stands for the series ${whose}. Choose other letters.`,
+    );
+    await expect(make).toBeDisabled();
+  }
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`letters-${process.platform}.png`) });
+  await letters.fill("a/b");
+  await expect(no).toContainText("letters and figures");
+  await expect(make).toBeDisabled();
+  // left empty, its name gives them again
+  await letters.fill("");
+  await draft.getByRole("textbox", { name: "First prompt" }).click();
+  await expect(letters).toHaveValue("GR.N");
+  await expect(no).toHaveCount(0);
+  await letters.fill("HERBS");
+  await make.click();
+  const file = path.join(
+    pe,
+    "Green Notes/Prompt Logs",
+    `HERBS.1 - Prompt Log - ${dotted(new Date())} -- Begin the greens.md`,
+  );
+  await expect.poll(() => existsSync(file)).toBe(true);
+  expect(readFileSync(file, "utf8")).toContain("session: HERBS.1\n");
+
+  // Its next log: the letters stand.
+  await expect(page.getByRole("button", { name: /^HERBS\.1/ }).first()).toBeVisible();
+  await page.getByRole("button", { name: "+ New log" }).click();
+  await expect(draft).toContainText("HERBS.2");
+  await expect(letters).toHaveCount(0);
+  await app.close();
+});
+
+test("what is read first: chosen beside a new log, written with it, and told to the AI", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await withLogs(home, app, page);
+  await sized(app, 1280, 820);
+  const novel = path.join(home, "brains", "Novel");
+  mkdirSync(novel);
+  writeFileSync(path.join(novel, "How I write.md"), "Short sentences.");
+  writeFileSync(path.join(novel, "The characters.md"), "Ada and Finn, on the boat.");
+  writeFileSync(path.join(novel, "The harbour.md"), "Grey stone.");
+  await module(page).getByRole("button", { name: "Open in the Desk" }).click();
+  await page.getByRole("button", { name: "+ New log" }).click();
+  const draft = page.getByRole("region", { name: "New log" });
+  await draft.getByRole("textbox", { name: "New series' name" }).fill("Book");
+  await draft.getByRole("combobox", { name: "Model" }).fill("An AI");
+  await draft.getByRole("textbox", { name: "First prompt" }).fill("Begin the book.");
+
+  // What every session reads stands there already, in its order, with its words.
+  const reads = page.getByRole("region", { name: "What the AI reads first" });
+  const always = reads.getByRole("region", { name: "Always" }).getByRole("listitem");
+  await expect(always).toHaveText([/^1CLAUDE1$/, /^2AGENTS\d+$/, /^3PROMPT LOGS4$/]);
+  await expect(reads.getByRole("region", { name: "Last session" })).toHaveCount(0);
+
+  // The series' notes, found by name; one put in and taken out again; one for this session alone.
+  const series = reads.getByRole("region", { name: "Every session of Book" });
+  const put = async (to: string, words: string, note: string) => {
+    await reads.getByRole("button", { name: `Add a note to ${to}` }).click();
+    await reads.getByRole("textbox", { name: `Find a note for ${to}` }).fill(words);
+    await reads.getByRole("button", { name: new RegExp(`^${note}`) }).click();
+  };
+  await put("Book", "how", "How I write");
+  await put("Book", "char", "The characters");
+  await put("this session", "harb", "The harbour");
+  const rows = series.getByRole("listitem");
+  await expect(rows).toHaveText(["4How I write2", "5The characters6"]);
+  await expect(
+    reads.getByRole("region", { name: "Only this session" }).getByRole("listitem"),
+  ).toHaveText("6The harbour2");
+  const list = path.join(home, "brains", "Sessions", "Book", "READ FIRST.md");
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`reads-${process.platform}.png`) });
+  expect(existsSync(list)).toBe(false);
+
+  // Made: the list written in the series' folder and marked, the session's own note in its log.
+  await draft.getByRole("button", { name: "Make the log" }).click();
+  const start = page.getByRole("region", { name: "Start the session" });
+  await expect(start).toContainText(
+    'then "brains/Sessions/Book/READ FIRST.md" and the notes it names, then take up the log at',
+  );
+  await expect(start).toContainText("read the notes it names at `read:`, and answer");
+  expect(readFileSync(list, "utf8")).toBe(
+    "# Book: read first\n\nBefore you answer my first prompt in a session of this series, read these notes, in this order:\n\n1. [How I write](../../Novel/How%20I%20write.md)\n2. [The characters](../../Novel/The%20characters.md)\n",
+  );
+  const date = dotted(new Date());
+  const file = path.join(
+    home,
+    "brains/Sessions/Book/Prompt Logs",
+    `B.1 - Prompt Log - ${date} -- Begin the book.md`,
+  );
+  expect(readFileSync(file, "utf8")).toContain(
+    'model: An AI\nread: "[The harbour](../../../Novel/The%20harbour.md)"\n---\n',
+  );
+  const tree = page.getByRole("list", { name: "The brain Sessions" });
+  await expect(tree.getByRole("button", { name: /^READ FIRST/ }).locator(".desk-wrote")).toHaveText(
+    "new",
+  );
+
+  // The next session of the series: its list stands, its last summary beside it; one taken out.
+  writeFileSync(
+    path.join(
+      home,
+      "brains/Sessions/Book/Summaries",
+      `B.1 - Summary - ${date} -- Begin the book.md`,
+    ),
+    "The first, summed up.",
+  );
+  await page.getByRole("button", { name: "+ New log" }).click();
+  await expect(rows).toHaveText(["4How I write2", "5The characters6"]);
+  await expect(
+    reads.getByRole("region", { name: "Last session" }).getByRole("listitem"),
+  ).toHaveText("6B.1 · Begin the book4");
+  await rows.getByRole("button", { name: "Take How I write out of Book" }).click();
+  await expect(rows).toHaveText(["4The characters6"]);
+  await draft.getByRole("textbox", { name: "First prompt" }).fill("Go on.");
+  await draft.getByRole("button", { name: "Make the log" }).click();
+  await expect(start).toContainText("READ FIRST.md");
+  await expect(start).not.toContainText("read:");
+  expect(readFileSync(list, "utf8")).toMatch(
+    /\n\n1\. \[The characters\]\(\.\.\/\.\.\/Novel\/The%20characters\.md\)\n$/,
+  );
+  await app.close();
+});
+
+test("a log in the Desk: read, written into, and followed as an AI writes", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await withLogs(home, app, page);
+  await sized(app, 1280, 820);
+  const series = path.join(home, "brains", "Sessions", "Book");
+  mkdirSync(path.join(series, "Prompt Logs"), { recursive: true });
+  mkdirSync(path.join(series, "Summaries"));
+  writeFileSync(
+    path.join(series, "Prompt Logs", "Book.1 - Prompt Log - 01.01.2027 -- First.md"),
+    log("session: Book.1\ndate: 01.01.2027\ntitle: First", [["Begin.", "Begun."]], 3),
+  );
+  writeFileSync(
+    path.join(series, "Summaries", "Book.1 - Summary - 01.01.2027 -- First.md"),
+    "The first, summed up.",
+  );
+  const front = "session: Book.2\ndate: 03.01.2027\ntitle: Second\nmodel: An AI";
+  const second = path.join(series, "Prompt Logs", "Book.2 - Prompt Log - 03.01.2027 -- Second.md");
+  const turns: [string, string][] = [
+    ["Write the opening.", "**Written.** It begins at the harbour.\n\n- the boat\n- the rope"],
+  ];
+  writeFileSync(second, log(front, turns, 5));
+
+  // Above the tree, the one still being worked in; pressed, it opens as a log.
+  await module(page).getByRole("button", { name: "Open in the Desk" }).click();
+  const block = page.getByRole("region", { name: "Logs" });
+  await expect(block).toContainText("Ongoing1");
+  await block.getByRole("button", { name: /Second/ }).click();
+  const note = page.getByRole("region", { name: "Note" });
+  await expect(note.getByRole("heading", { name: "Second" })).toBeVisible();
+  await expect(note).toContainText("03.01.2027 · An AI");
+  await expect(note.getByRole("button", { name: "Log" })).toHaveAttribute("aria-pressed", "true");
+  const first = note.getByRole("region", { name: "Turn 1" });
+  await expect(first.locator("strong")).toHaveText("Written.");
+  await expect(first.getByRole("listitem")).toHaveCount(2);
+  await expect(note.getByRole("list", { name: "Empty slots" }).getByRole("listitem")).toHaveText([
+    "3",
+    "4",
+    "5",
+  ]);
+  // In the tree its row carries its shape, and its folders stand open.
+  const tree = page.getByRole("list", { name: "The brain Sessions" });
+  await expect(tree.getByRole("button", { name: /^Book\.2/ }).locator("svg")).toBeVisible();
+  await expect(tree.getByRole("button", { name: /^Book\.1/ })).toContainText("finished");
+
+  // The side slides up and down only, whatever stands in it.
+  const slides = () =>
+    page.locator(".desk-column-body").evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(await slides()).toBe(0);
+
+  // The next prompt, written in its slot; saved with the Desk's Save, exactly there.
+  const box = note.getByRole("textbox", { name: `Prompt ${2}` });
+  await box.fill("Shorter, please.\n\nAnd a list.");
+  await expect(note.getByText("Not saved")).toBeVisible();
+  await expect(note).toContainText("turn 2 · 5 words");
+  const index = page.getByRole("region", { name: "Turns" });
+  await expect(index.getByRole("button")).toHaveText([
+    "1Write the opening.",
+    "2Shorter, please.answer to come",
+  ]);
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`log-${process.platform}.png`) });
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(note.getByText("Saved", { exact: true })).toBeVisible();
+  turns[1] = ["Shorter, please.\n\nAnd a list.", ""];
+  expect(readFileSync(second, "utf8")).toBe(log(front, turns, 5));
+
+  // What would hide the turns after it does not go in, and that is said.
+  await box.fill("```\nleft open");
+  await expect(note.getByText(/Not in the log yet/)).toBeVisible();
+  await expect(note.getByText("Saved", { exact: true })).toBeVisible();
+  // Another note and back: it stands where it was typed.
+  await tree.getByRole("button", { name: "PROMPT LOGS", exact: true }).click();
+  await expect(box).toHaveCount(0);
+  await block.getByRole("button", { name: /Second/ }).click();
+  await expect(box).toHaveValue("```\nleft open");
+  await box.fill("Shorter, please.\n\nAnd a list.");
+  await expect(note.getByText(/Not in the log yet/)).toHaveCount(0);
+
+  // An answer from outside, as an AI writes it: there at once, and the box goes on to the next slot.
+  turns[1] = ["Shorter, please.\n\nAnd a list.", "Shortened: *one line.*"];
+  writeFileSync(second, log(front, turns, 5));
+  await expect(note.getByRole("region", { name: "Turn 2" }).locator("em")).toHaveText("one line.");
+  const next = note.getByRole("textbox", { name: `Prompt ${3}` });
+  await expect(next).toHaveValue("");
+
+  // Written here and changed on disk at once: nothing is written over, the choice is offered.
+  await next.fill("Mine, unsaved.");
+  turns[1] = ["Shorter, please.\n\nAnd a list.", "Another answer."];
+  writeFileSync(second, log(front, turns, 5));
+  await expect(page.getByRole("alert")).toContainText("Changed on disk.");
+  await expect(next).toHaveValue("Mine, unsaved.");
+  await page.getByRole("alert").getByRole("button", { name: "Load the file" }).click();
+  await expect(note.getByRole("region", { name: "Turn 2" })).toContainText("Another answer.");
+  await expect(next).toHaveValue("");
+
+  // In a small window its title keeps its room: the ways to show it go under it.
+  await sized(app, 1024, 768);
+  const title = note.getByRole("heading", { name: "Second" });
+  await expect.poll(async () => (await title.boundingBox())?.width ?? 0).toBeGreaterThan(140);
+  await sized(app, 1280, 820);
+
+  // The same file, live: one press apart.
+  await note.getByRole("button", { name: "Live" }).click();
+  await expect(note.getByRole("textbox", { name: "The note" })).toContainText("the harbour");
+  await note.getByRole("button", { name: "Log" }).click();
+
+  // Its summary written: finished, read and no longer written.
+  writeFileSync(
+    path.join(series, "Summaries", "Book.2 - Summary - 03.01.2027 -- Second.md"),
+    "The second, summed up.",
+  );
+  await expect(note).toContainText("Finished");
+  await expect(next).toHaveCount(0);
+
+  // A search's finding opens the log at its turn.
+  await page.getByRole("searchbox", { name: "Search the brains" }).fill("Begun");
+  await page.getByRole("list", { name: "Found" }).getByRole("button").first().click();
+  await expect(note.getByRole("heading", { name: "First" })).toBeVisible();
+  await expect(note.getByRole("region", { name: "Turn 1" })).toContainText("Begun.");
+
+  // A note that is no log has no such way of being shown.
+  await page.getByRole("searchbox", { name: "Search the brains" }).fill("");
+  await tree.getByRole("button", { name: "PROMPT LOGS", exact: true }).click();
+  await expect(note.getByRole("button", { name: "Log" })).toHaveCount(0);
+  await app.close();
+});

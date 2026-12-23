@@ -8,6 +8,7 @@ import "@fontsource-variable/jetbrains-mono/wght.css";
 import "./look.css";
 
 export type {
+  BrainHolds,
   Change,
   FoundationFile,
   Hit,
@@ -16,12 +17,17 @@ export type {
   Moved,
   Note,
   NoteEntry,
+  OwnFile,
+  OwnFiles,
   Pointer,
   Refusal,
   Result,
 } from "../shared/bridge";
+export { withoutImport } from "../shared/lines";
 export type { Link } from "../shared/links";
-export { linksIn, nameOf, relativeLink, resolve } from "../shared/links";
+export { linksIn, linkTo, nameOf, relativeLink, resolve } from "../shared/links";
+export type { Written, WrittenPlace } from "../shared/written";
+export { linesOf, placeOf, tallyOf } from "../shared/written";
 export { shortcutLabel, useShortcut } from "./keys";
 export { colourOfName, type NameColour, paletteFrom } from "./ladder";
 export type { Palette, Tokens } from "./palettes";
@@ -39,8 +45,20 @@ export {
   tokensOf,
   varsOf,
 } from "./palettes";
-export type { PartCard, PartContext, PartDefinition, PartNeed, PartNotes, PartPage } from "./part";
-export { definePart, PLUG, usePart } from "./part";
+export type {
+  Jump,
+  Module,
+  NoteAsked,
+  NotesAdded,
+  NotesAddition,
+  PartCard,
+  PartContext,
+  PartDefinition,
+  PartNeed,
+  PartNotes,
+  PartPage,
+} from "./part";
+export { definePart, PLUG, useNoteAsked, useNotesAdded, usePart } from "./part";
 export type { Tone } from "./pieces";
 export {
   Button,
@@ -55,3 +73,4 @@ export {
   TextArea,
   Title,
 } from "./pieces";
+export { REFUSED } from "./words";

@@ -1,0 +1,772 @@
+/* SESSION LOGS in the Desk — the kit's values, nothing invented. A series' own colour comes
+   from its name (colourOfName), laid on as --series. */
+
+/* buttons that are rows: no frame of their own */
+.logs-ongoing,
+.logs-ix,
+.logs-tile-log {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  border-radius: var(--mx-radius-small);
+  background: transparent;
+  color: var(--mx-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--mx-fast),
+    color var(--mx-fast);
+}
+
+/* ABOVE THE TREE: the logs still being worked in, and New log */
+.logs-block {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-nest);
+}
+.logs-block-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px 4px 4px;
+  font: 500 13.5px var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.logs-block-head .mx-button {
+  margin-left: auto;
+  min-height: 30px;
+  padding: 4px 13px;
+  font-size: 12.5px;
+}
+.logs-ongoing {
+  gap: 8px;
+  padding: 6px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.logs-ongoing:hover {
+  background: var(--mx-raised);
+}
+.logs-ongoing[aria-current="true"] {
+  background: var(--mx-soft);
+}
+.logs-ongoing.ghost {
+  cursor: default;
+  outline: 1.5px dashed color-mix(in srgb, var(--mx-accent-text) 60%, transparent);
+  outline-offset: -1.5px;
+  background: var(--mx-tint-accent);
+}
+.logs-ongoing.ghost small {
+  flex: none;
+  color: var(--mx-dim);
+}
+
+/* A LOG'S ROW in the tree: its session, its title over its shape, its state */
+.logs-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.logs-row-session {
+  flex: none;
+  max-width: 62px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 11.5px var(--mx-face-label);
+  color: var(--mx-dim);
+}
+.logs-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.logs-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--mx-ink);
+}
+.logs-strip {
+  display: block;
+  max-width: 100%;
+  height: 18px;
+  color: var(--mx-accent-text);
+}
+[aria-current="true"] > .logs-row .logs-row-title {
+  color: var(--mx-pill-ink);
+}
+[aria-current="true"] > .logs-row :is(.logs-row-session, .logs-strip) {
+  color: color-mix(in srgb, var(--mx-pill-ink) 70%, transparent);
+}
+.logs-row-state {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.logs-row-state.good {
+  background: var(--mx-good);
+}
+.logs-row-state.now {
+  background: var(--mx-now);
+}
+
+/* THE LOG'S NAME over it, and the page a new one is begun on */
+.desk .mx-panel.logs-open {
+  gap: 14px;
+}
+.logs-head {
+  flex: 1 1 380px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+}
+.logs-open > .logs-head {
+  flex: none;
+}
+.logs-session {
+  flex: none;
+  padding: 5px 11px;
+  border-radius: var(--mx-radius-small);
+  background: var(--series);
+  color: var(--mx-accent-ink);
+  font: 600 14px var(--mx-face-label);
+}
+/* the title keeps its room: what stands beside it goes under it first */
+.logs-head-text {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.logs-head-text h2 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 19px / 1.3 var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.logs-head-meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--mx-dim);
+}
+.logs-sheet {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 32px 24px 8px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-nest);
+}
+.logs-session.draft {
+  background: transparent;
+  color: var(--mx-ink);
+  box-shadow: inset 0 0 0 1.5px var(--series);
+}
+.logs-session.draft:has([aria-invalid="true"]) {
+  box-shadow: inset 0 0 0 1.5px var(--mx-now);
+}
+/* a new series' letters, typed in the sign itself: a line under them says so */
+.logs-letters {
+  field-sizing: content;
+  min-width: 2ch;
+  max-width: 17ch;
+  padding: 0;
+  border: 0;
+  border-bottom: 1.5px dashed var(--mx-dim);
+  outline: 0;
+  background: none;
+  font: inherit;
+  text-align: right;
+  color: inherit;
+}
+.logs-letters:hover,
+.logs-letters:focus {
+  border-bottom: 1.5px solid var(--mx-accent-text);
+}
+.logs-letters::placeholder {
+  color: var(--mx-faint);
+}
+.logs-head-text .logs-provisional {
+  color: var(--mx-dim);
+  font-weight: 500;
+}
+.logs-draft-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 13px;
+  color: var(--mx-dim);
+}
+.logs-inline {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logs-inline .mx-field,
+.logs-inline .mx-select {
+  width: 170px;
+  min-height: 32px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  font-size: 13px;
+}
+
+.logs-where {
+  font: 400 12px var(--mx-face-label);
+}
+
+/* WHERE A PROMPT IS WRITTEN: a box on the page, as tall as its words */
+.logs-write {
+  display: flex;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-card);
+  box-shadow: inset 0 0 0 1.5px var(--mx-line-strong);
+}
+.logs-write .mx-textarea {
+  min-height: 84px;
+  max-height: 46vh;
+  field-sizing: content;
+  background: none;
+  font-family: var(--mx-face-text);
+  font-size: 15px;
+}
+.logs-refused {
+  margin: 8px 0 0;
+  color: var(--mx-now);
+  font-size: 13.5px;
+}
+
+/* THE START, on the log just made: the AI's opening line, to copy */
+.logs-start {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-tint-accent);
+}
+.logs-start-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.logs-start-text b {
+  font-weight: 600;
+  color: var(--mx-ink);
+}
+.logs-start-text code {
+  font: 400 12px / 1.5 var(--mx-face-label);
+  color: var(--mx-text);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.logs-start-text > [role="status"] {
+  color: var(--mx-now);
+}
+
+/* A TURN: its number in the margin; the prompt with its bar; the answer under it */
+.logs-turn {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  padding: 22px 0;
+  border-top: 1px solid var(--mx-line);
+}
+.logs-turn:first-child {
+  border-top: 0;
+}
+.logs-turn-n {
+  padding: 2px 20px 0 0;
+  text-align: right;
+  font: 600 30px / 1 var(--mx-face-text);
+  font-variant-numeric: tabular-nums;
+  color: var(--mx-faint);
+}
+.logs-turn-body {
+  min-width: 0;
+}
+.logs-said {
+  margin-bottom: 6px;
+  font: 500 11px var(--mx-face-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mx-dim);
+}
+.logs-said.answer {
+  margin-top: 16px;
+  color: var(--mx-accent-text);
+}
+.logs-prompt {
+  padding-left: 14px;
+  border-left: 3px solid var(--mx-pill);
+  color: var(--mx-ink);
+  font-size: 15.5px;
+}
+.logs-answer {
+  color: var(--mx-text);
+  font-size: 14.5px;
+}
+.logs-empty {
+  height: 44px;
+  border: 1.5px dashed var(--mx-line-strong);
+  border-radius: var(--mx-radius-small);
+}
+.logs-slots {
+  margin: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 18px 0 4px 64px;
+  border-top: 1px solid var(--mx-line);
+}
+.logs-slots:first-child {
+  border-top: 0;
+}
+.logs-slots li {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  border: 1.5px dashed var(--mx-line-strong);
+  border-radius: 8px;
+  font: 500 10.5px var(--mx-face-label);
+  color: var(--mx-faint);
+}
+
+/* A TURN'S WORDS, as they read */
+.logs-md {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.logs-md > div > :first-child {
+  margin-top: 0;
+}
+.logs-md p {
+  margin: 0 0 0.6em;
+}
+.logs-md li > p {
+  margin-bottom: 0;
+}
+.logs-md p:last-child {
+  margin-bottom: 0;
+}
+.logs-md h1,
+.logs-md h2,
+.logs-md h3,
+.logs-md h4,
+.logs-md h5,
+.logs-md h6 {
+  margin: 0.9em 0 0.3em;
+  font: 600 16px / 1.35 var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.logs-md h1 {
+  font-size: 19px;
+}
+.logs-md h2 {
+  font-size: 17px;
+}
+.logs-md ul,
+.logs-md ol {
+  margin: 0.2em 0 0.6em;
+  padding-left: 1.3em;
+}
+.logs-md li {
+  margin: 0.2em 0;
+}
+.logs-md strong {
+  font-weight: 600;
+  color: var(--mx-ink);
+}
+.logs-md code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--mx-soft);
+  color: var(--mx-ink);
+  font: 400 0.86em var(--mx-face-label);
+}
+.logs-md pre {
+  margin: 0.4em 0 0.7em;
+  padding: 10px 14px;
+  overflow-x: auto;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-card);
+}
+.logs-md pre code {
+  padding: 0;
+  background: none;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.logs-md blockquote {
+  margin: 0.5em 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--mx-line-strong);
+  color: var(--mx-dim);
+}
+.logs-md a {
+  color: var(--mx-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.logs-md table {
+  margin: 0.5em 0 0.8em;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.logs-md th,
+.logs-md td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--mx-line);
+  text-align: left;
+  vertical-align: top;
+}
+.logs-md th {
+  font-weight: 600;
+  color: var(--mx-ink);
+}
+.logs-md hr {
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid var(--mx-line);
+}
+
+/* THE TURNS, beside a log: every one by its first words */
+.desk .mx-panel.logs-index {
+  flex: 1;
+  padding: 18px 12px;
+  gap: 6px;
+}
+.logs-index-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 6px;
+  font: 500 15px var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.logs-index-list {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.logs-ix {
+  flex: none;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 13.5px;
+}
+.logs-ix:hover {
+  background: var(--mx-nest);
+}
+.logs-ix .n {
+  font: 500 12px var(--mx-face-label);
+  color: var(--mx-dim);
+}
+.logs-ix .w {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.logs-ix.seen {
+  background: var(--mx-nest);
+}
+.logs-ix[aria-current="true"] {
+  background: var(--mx-pill);
+  color: var(--mx-pill-ink);
+}
+.logs-ix[aria-current="true"] .n {
+  color: color-mix(in srgb, var(--mx-pill-ink) 70%, transparent);
+}
+.logs-ix:disabled {
+  color: inherit;
+  cursor: default;
+}
+.logs-ix.hollow {
+  margin-top: 6px;
+  border: 1.5px dashed var(--mx-line-strong);
+  color: var(--mx-faint);
+  font: 500 12px var(--mx-face-label);
+  cursor: default;
+}
+
+/* a new log's first prompt has the page to itself */
+.logs-sheet.draft {
+  display: flex;
+  padding-right: 24px;
+}
+.logs-sheet.draft .logs-turn {
+  flex: 1;
+  min-width: 0;
+}
+.logs-sheet.draft .logs-turn-body {
+  display: flex;
+  flex-direction: column;
+}
+.logs-sheet.draft .logs-write {
+  flex: 1;
+}
+.logs-sheet.draft .mx-textarea {
+  flex: 1;
+  max-height: none;
+  field-sizing: fixed;
+}
+
+/* WHAT THE AI READS FIRST, beside a new log: each group a card in its own colour */
+.logs-reads {
+  gap: var(--mx-space-3);
+}
+.logs-reads-list {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-3);
+}
+.logs-reads-group {
+  --group: var(--mx-ink);
+  flex: none;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--group) 34%, var(--mx-card));
+  border-radius: var(--mx-radius-inner);
+  background: color-mix(in srgb, var(--group) 7%, var(--mx-card));
+}
+.logs-reads-title {
+  margin: 0 0 4px;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 13px var(--mx-face-text);
+  color: var(--group);
+}
+.logs-reads-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.logs-reads-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 0 4px;
+  color: var(--mx-ink);
+  font-size: 13.5px;
+}
+.logs-reads-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--group) 20%, var(--mx-card));
+  color: var(--group);
+  font: 600 11px var(--mx-face-text);
+  font-variant-numeric: tabular-nums;
+}
+.logs-reads-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.logs-reads-words {
+  flex: none;
+  color: var(--mx-dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.logs-reads-words.needs {
+  color: var(--mx-needs);
+}
+.logs-reads-out {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: 0 -4px 0 -5px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mx-dim);
+  cursor: pointer;
+}
+.logs-reads-out:hover {
+  background: var(--mx-soft);
+  color: var(--mx-ink);
+}
+.logs-reads-out svg {
+  width: 13px;
+  height: 13px;
+}
+.logs-reads-add {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px;
+  border: 1.5px dashed color-mix(in srgb, var(--group) 30%, var(--mx-line-strong));
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mx-dim);
+  font: 500 13px var(--mx-face-text);
+  cursor: pointer;
+}
+.logs-reads-add:hover {
+  color: var(--mx-ink);
+  background: color-mix(in srgb, var(--group) 8%, transparent);
+}
+.logs-reads-find {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+.logs-reads-find .mx-field {
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 11px;
+  font-size: 13.5px;
+}
+.logs-reads-found {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--mx-ink);
+  font: 400 13.5px var(--mx-face-text);
+  text-align: left;
+  cursor: pointer;
+}
+.logs-reads-found:hover,
+.logs-reads-found:focus-visible {
+  background: var(--mx-soft);
+}
+.logs-reads-found-name {
+  flex: none;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.logs-reads-found-where {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mx-dim);
+  font-size: 12px;
+}
+.logs-reads-sum {
+  margin: 0;
+  padding: 0 8px;
+  color: var(--mx-dim);
+  font-size: 13px;
+}
+.logs-reads-total {
+  margin-right: 4px;
+  color: var(--mx-ink);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* THE TILE */
+.logs-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+}
+.logs-tile-figure {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.logs-tile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.logs-tile-log {
+  padding: 8px 10px;
+  background: var(--mx-nest);
+}
+.logs-tile-log:hover {
+  background: var(--mx-raised);
+}
+.logs-tile-n {
+  flex: none;
+  font: 500 12px var(--mx-face-label);
+  color: var(--mx-dim);
+}
+
+/* THE MODULE'S PICTURE: a log drawn small, by its own pieces */
+.logs-example {
+  height: 100%;
+  zoom: 0.62;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 14px;
+  padding: 18px;
+  background: var(--mx-frame);
+}
+.logs-example-page,
+.logs-example-turns {
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--mx-radius);
+  background: var(--mx-card);
+  padding: 18px;
+}
+.logs-example-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.logs-example-page .logs-head {
+  flex: none;
+}
+.logs-example-page .logs-sheet {
+  overflow: hidden;
+}

@@ -1,8 +1,9 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { rename } from "node:fs/promises";
+import { type readFile, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readKept } from "../../src/main/kept";
 import { swapIn } from "../../src/main/swap";
 
 // A file written in whole: swapped in by one rename, tried again on Windows
@@ -15,6 +16,26 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const held = () => Object.assign(new Error("held"), { code: "EPERM" });
+
+describe("what this computer keeps", () => {
+  it("held for a moment, it is read again; never there, it is nothing yet", async () => {
+    const file = path.join(dir, "written.json");
+    expect(await readKept(file)).toBeNull();
+    let refused = 0;
+    const read = (async () => {
+      if (++refused < 3) throw held();
+      return '{"kept": true}';
+    }) as unknown as typeof readFile;
+    expect(await readKept(file, read)).toEqual({ kept: true });
+  });
+
+  it("there, and not to be read, it is said: never taken for empty", async () => {
+    const read = (async () => {
+      throw held();
+    }) as unknown as typeof readFile;
+    await expect(readKept(path.join(dir, "written.json"), read)).rejects.toThrow("held");
+  });
+});
 
 describe("swapIn", () => {
   it("writes the file in whole, and leaves nothing beside it", async () => {

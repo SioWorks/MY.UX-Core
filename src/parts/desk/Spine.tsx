@@ -1,9 +1,10 @@
-import { Button, colourOfName, Field, shortcutLabel } from "@myux/kit";
+import { Button, colourOfName, Field, shortcutLabel, usePart } from "@myux/kit";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 // THE SPINE: every brain a coloured spine down the side's edge — its name, its
 // notes; one press opens it. Above them, what is always read; below, a new
-// brain, and the fold. Folded, the spine is all that stays.
+// brain; at the foot MY.UX's own sign, behind which its own files stand, and the
+// fold. Folded, the spine is all that stays.
 
 const line = {
   stroke: "currentColor",
@@ -25,6 +26,8 @@ const RING = (
 const PLUS = sign("M12 5v14M5 12h14");
 const LEFT = sign("m15 6-6 6 6 6");
 const RIGHT = sign("m9 6 6 6-6 6");
+/** MY.UX's own sign, as on the top bar. */
+const MYUX = sign("M6.5 16.5v-9l5.5 5.5 5.5-5.5v9");
 
 /** The colour a brain is shown in, as a value the side's styles take. */
 export const brainStyle = (name: string, dark: boolean) =>
@@ -34,12 +37,16 @@ export function Spine({
   brains,
   brain,
   counts,
+  wrote,
   always,
   alwaysShown,
   folded,
   dark,
+  own,
   onPick,
+  onActions,
   onAlways,
+  onOwn,
   onFold,
   onMake,
 }: {
@@ -47,13 +54,20 @@ export function Spine({
   brain: string | null;
   /** How many notes each brain holds. */
   counts: Record<string, number>;
+  /** The brains MY.UX wrote in by itself, not accepted yet; "" for what stands at the home's top. */
+  wrote: ReadonlySet<string>;
   /** How many files are always read. */
   always: number;
   alwaysShown: boolean;
   folded: boolean;
   dark: boolean;
+  /** MY.UX's own files: whether they are shown, and how many an update changed; null where there are none. */
+  own: { shown: boolean; changed: number } | null;
   onPick: (brain: string) => void;
+  /** Its actions, asked for by a right-click where the pointer is. */
+  onActions: (brain: string, at: { x: number; y: number }) => void;
   onAlways: () => void;
+  onOwn: () => void;
   onFold: () => void;
   /** Makes a brain; the refusal in words, or null when it is made. */
   onMake: (name: string) => Promise<string | null>;
@@ -65,11 +79,15 @@ export function Spine({
         type="button"
         className="desk-spine-always"
         aria-label="Always read"
-        aria-pressed={alwaysShown && !folded}
+        aria-pressed={alwaysShown && !folded && !own?.shown}
+        aria-description={wrote.has("") ? "MY.UX wrote in it" : undefined}
         title={`Always read — ${always} ${always === 1 ? "file" : "files"}`}
         onClick={onAlways}
       >
         {RING}
+        {wrote.has("") && (folded || !alwaysShown || own?.shown) && (
+          <span className="desk-spine-wrote" />
+        )}
       </button>
       <span className="desk-spine-rule" />
       <div className="desk-spine-brains">
@@ -81,13 +99,21 @@ export function Spine({
               type="button"
               className="desk-spine-brain"
               aria-label={b}
-              aria-pressed={b === brain}
-              title={`${b} · ${n} ${n === 1 ? "note" : "notes"}`}
+              aria-pressed={b === brain && !own?.shown}
+              aria-description={wrote.has(b) ? "MY.UX wrote in it" : undefined}
+              title={`${b} · ${n} ${n === 1 ? "note" : "notes"}${wrote.has(b) ? " · MY.UX wrote in it" : ""}`}
               style={brainStyle(b, dark)}
               onClick={() => onPick(b)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                onActions(b, { x: e.clientX, y: e.clientY });
+              }}
             >
               <span className="desk-spine-name">{b}</span>
               <span className="desk-spine-count">{n}</span>
+              {wrote.has(b) && (folded || b !== brain || own?.shown) && (
+                <span className="desk-spine-wrote" />
+              )}
             </button>
           );
         })}
@@ -114,6 +140,19 @@ export function Spine({
           />
         )}
       </div>
+      {own && (
+        <button
+          type="button"
+          className="desk-spine-own"
+          aria-label="MY.UX's own files"
+          aria-pressed={own.shown && !folded}
+          title={`MY.UX's own files${own.changed ? " · changed by an update" : ""}`}
+          onClick={onOwn}
+        >
+          {MYUX}
+          {own.changed > 0 && <span className="desk-spine-wrote" />}
+        </button>
+      )}
       <button
         type="button"
         className="desk-spine-fold"
@@ -136,6 +175,7 @@ export function NewBrain({
   /** Given, it is a card that closes on Esc or a press outside it. */
   onClose?: () => void;
 }) {
+  const { modules } = usePart();
   const [name, setName] = useState("");
   const [refused, setRefused] = useState<string | null>(null);
   const card = useRef<HTMLFormElement>(null);
@@ -176,6 +216,11 @@ export function NewBrain({
         <Button type="submit">New brain</Button>
       </div>
       {refused && <p className="desk-said">{refused}</p>}
+      {modules && (
+        <button type="button" className="desk-to-modules" onClick={modules}>
+          Or add one from Modules
+        </button>
+      )}
     </form>
   );
 }

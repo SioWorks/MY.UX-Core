@@ -1,0 +1,172 @@
+import { GFM, parser } from "@lezer/markdown";
+import { createElement, type ReactNode } from "react";
+
+// A TURN, AS IT READS: markdown drawn as the page's own elements — paragraphs, headings, lists,
+// quotes, code, tables, bold, italic, links' words. Read with the parser the Desk's editor reads
+// with (@lezer/markdown), with GitHub's tables, so a log reads here as it reads there. Nothing is
+// taken as HTML: what a log holds is only ever shown as text, never run.
+
+const read = parser.configure(GFM);
+type Node = ReturnType<typeof read.parse>["topNode"];
+
+/** Marks the reader sees and the page leaves out: the `**`, the `#`, the `-`, a link's address. */
+const MARKS = new Set([
+  "EmphasisMark",
+  "HeaderMark",
+  "ListMark",
+  "QuoteMark",
+  "CodeMark",
+  "CodeInfo",
+  "LinkMark",
+  "URL",
+  "LinkTitle",
+  "LinkLabel",
+  "TableDelimiter",
+  "StrikethroughMark",
+]);
+
+/** Blocks: their children are blocks, and the space between them is not text. */
+const BLOCKS: Record<string, string> = {
+  Document: "div",
+  BulletList: "ul",
+  OrderedList: "ol",
+  ListItem: "li",
+  Blockquote: "blockquote",
+};
+
+/** Inline wrappers: their children are text and marks. */
+const INLINE: Record<string, string> = {
+  Paragraph: "p",
+  ATXHeading1: "h1",
+  ATXHeading2: "h2",
+  ATXHeading3: "h3",
+  ATXHeading4: "h4",
+  ATXHeading5: "h5",
+  ATXHeading6: "h6",
+  SetextHeading1: "h1",
+  SetextHeading2: "h2",
+  Emphasis: "em",
+  StrongEmphasis: "strong",
+  InlineCode: "code",
+  Strikethrough: "s",
+  Link: "a",
+  Image: "span",
+  Task: "p",
+  TableCell: "span",
+};
+
+function children(node: Node): Node[] {
+  const all: Node[] = [];
+  for (let child = node.firstChild; child; child = child.nextSibling) all.push(child);
+  return all;
+}
+
+/** The node's words: its source between its children, its children drawn, its marks left out. */
+function inline(node: Node, src: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  let at = node.from;
+  for (const child of children(node)) {
+    if (child.from > at) out.push(src.slice(at, child.from));
+    if (!MARKS.has(child.name)) out.push(draw(child, src, out.length));
+    at = child.to;
+  }
+  if (node.to > at) out.push(src.slice(at, node.to));
+  return out;
+}
+
+function draw(node: Node, src: string, key: number): ReactNode {
+  const name = node.name;
+  const block = BLOCKS[name];
+  if (block) {
+    const props: Record<string, unknown> = { key };
+    if (name === "OrderedList") {
+      const first = node.getChild("ListItem")?.getChild("ListMark");
+      const start = first ? Number.parseInt(src.slice(first.from, first.to), 10) : 1;
+      if (start !== 1) props.start = start;
+    }
+    return createElement(
+      block,
+      props,
+      children(node)
+        .filter((c) => !MARKS.has(c.name))
+        .map((c, i) => draw(c, src, i)),
+    );
+  }
+  switch (name) {
+    case "FencedCode":
+    case "CodeBlock": {
+      const text = node
+        .getChildren("CodeText")
+        .map((c) => src.slice(c.from, c.to))
+        .join("\n");
+      return createElement(
+        "pre",
+        { key },
+        createElement(
+          "code",
+          null,
+          name === "CodeBlock" ? dedent(src.slice(node.from, node.to)) : text,
+        ),
+      );
+    }
+    case "HorizontalRule":
+      return createElement("hr", { key });
+    case "HTMLBlock":
+    case "CommentBlock":
+      return createElement("p", { key }, src.slice(node.from, node.to));
+    case "Table":
+      return createElement(
+        "table",
+        { key },
+        createElement(
+          "tbody",
+          null,
+          children(node)
+            .filter((c) => c.name === "TableHeader" || c.name === "TableRow")
+            .map((row, i) =>
+              createElement(
+                "tr",
+                { key: i },
+                row
+                  .getChildren("TableCell")
+                  .map((cell, j) =>
+                    createElement(
+                      row.name === "TableHeader" ? "th" : "td",
+                      { key: j },
+                      inline(cell, src),
+                    ),
+                  ),
+              ),
+            ),
+        ),
+      );
+    case "HardBreak":
+      return createElement("br", { key });
+    case "Escape":
+      return src.slice(node.from + 1, node.to);
+    case "Entity":
+    case "Autolink":
+    case "HTMLTag":
+    case "Comment":
+      return src.slice(node.from, node.to);
+  }
+  const tag = INLINE[name];
+  if (tag) {
+    const props: Record<string, unknown> = { key };
+    if (name === "Link") {
+      const url = node.getChild("URL");
+      if (url) props.title = src.slice(url.from, url.to);
+    }
+    return createElement(tag, props, inline(node, src));
+  }
+  return src.slice(node.from, node.to);
+}
+
+/** An indented code block, its four spaces taken off. */
+const dedent = (text: string): string => text.replace(/^( {4}|\t)/gm, "");
+
+/** A turn's markdown, drawn. */
+export function markdown(text: string): ReactNode {
+  const tree = read.parse(text);
+  return draw(tree.topNode, text, 0);
+}

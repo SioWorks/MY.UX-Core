@@ -1,0 +1,19 @@
+{
+  "name": "@myux/logs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Session logs: every session with an AI written down, prompt by prompt, shown as logs in the Desk.",
+  "myux": {
+    "id": "logs",
+    "name": "Session logs",
+    "plug": 1,
+    "needs": [
+      "notes"
+    ],
+    "runs": [
+      "desktop",
+      "web"
+    ]
+  }
+}

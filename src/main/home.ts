@@ -5,6 +5,7 @@ import { app, type BrowserWindow, dialog } from "electron";
 import type { Choices, HomeResult, HomeState, Look, Mode } from "../shared/bridge";
 import { makeFoundation } from "./foundation";
 import { isSafeName, Refused } from "./guard";
+import { readKept } from "./kept";
 import { BRAINS } from "./notes";
 import { swapIn } from "./swap";
 
@@ -26,13 +27,10 @@ function computerFile(): string {
 }
 
 async function readComputer(): Promise<Computer> {
-  try {
-    const raw = JSON.parse(await readFile(computerFile(), "utf8")) as unknown;
-    if (raw && typeof raw === "object" && "home" in raw && typeof raw.home === "string") {
-      return { home: raw.home };
-    }
-  } catch {
-    // none yet, or unreadable: this computer knows no home
+  // none yet, or unreadable: this computer knows no home
+  const raw = await readKept(computerFile()).catch(() => null);
+  if (raw && typeof raw === "object" && "home" in raw && typeof raw.home === "string") {
+    return { home: raw.home };
   }
   return {};
 }
@@ -176,25 +174,27 @@ export function isPicturePath(relative: string): boolean {
   );
 }
 
-/** The person's choices that travel with the home: which parts are switched off, and the look. */
+const idsIn = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+
+/** The person's choices that travel with the home: which parts are switched off, which modules are added, and the look. */
 export async function readChoices(home: string): Promise<Choices> {
   const mark = await readMark(home);
-  const off = Array.isArray(mark.off)
-    ? mark.off.filter((id): id is string => typeof id === "string")
-    : [];
-  return { off, look: lookOf(mark.look) ?? FIRST_LOOK };
+  return { off: idsIn(mark.off), added: idsIn(mark.added), look: lookOf(mark.look) ?? FIRST_LOOK };
 }
 
 /** The writes to `my.ux.json`, one after another in the order they were asked: two at once could each read the file before the other wrote it, and the earlier one could land last. */
 let writing: Promise<unknown> = Promise.resolve();
 
-/** Writes `my.ux.json` with one thing changed, keeping everything else it holds; swapped in whole, after every write asked before it. */
-function writeMark(home: string, change: Record<string, unknown>): Promise<void> {
+type Mark = Record<string, unknown>;
+
+/** Writes `my.ux.json` with one thing changed — worked out from what it holds when its turn comes — keeping everything else; swapped in whole, after every write asked before it. */
+function writeMark(home: string, change: (mark: Mark) => Mark): Promise<void> {
   const run = writing.then(async () => {
     const mark = await readMark(home);
     const file = path.join(home, MARK);
     const aside = `${file}.${randomUUID()}.myux-tmp`;
-    await swapIn(aside, file, `${JSON.stringify({ ...mark, ...change }, null, 2)}\n`);
+    await swapIn(aside, file, `${JSON.stringify({ ...mark, ...change(mark) }, null, 2)}\n`);
   });
   writing = run.catch(() => undefined);
   return run;
@@ -204,15 +204,26 @@ function writeMark(home: string, change: Record<string, unknown>): Promise<void>
 export async function setLook(home: string, look: unknown): Promise<Choices> {
   const checked = lookOf(look);
   if (!checked) throw new Refused("name");
-  await writeMark(home, { look: checked });
+  await writeMark(home, () => ({ look: checked }));
   return readChoices(home);
 }
+
+/** A list of names with this one in it, or without. */
+const withId = (ids: string[], id: string, there: boolean): string[] => {
+  const rest = ids.filter((other) => other !== id);
+  return there ? [...rest, id].sort() : rest;
+};
 
 /** Switches a part on or off in `my.ux.json`, keeping everything else it holds. */
 export async function switchPart(home: string, id: string, on: boolean): Promise<Choices> {
   if (!isSafeName(id)) throw new Refused("name");
-  const { off } = await readChoices(home);
-  const next = on ? off.filter((other) => other !== id) : [...new Set([...off, id])].sort();
-  await writeMark(home, { off: next });
+  await writeMark(home, (mark) => ({ off: withId(idsIn(mark.off), id, !on) }));
+  return readChoices(home);
+}
+
+/** Notes a module as added to the home, or taken out, in `my.ux.json`. */
+export async function addModule(home: string, id: string, on: boolean): Promise<Choices> {
+  if (!isSafeName(id)) throw new Refused("name");
+  await writeMark(home, (mark) => ({ added: withId(idsIn(mark.added), id, on) }));
   return readChoices(home);
 }

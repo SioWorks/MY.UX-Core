@@ -23,7 +23,7 @@ export function Shell() {
   return (
     <main id="shell" className="shell" data-home={home.state}>
       {home.state === "ready" ? (
-        <Workbench key={home.path} home={home.name} />
+        <Workbench key={home.path} home={home.name} path={home.path} />
       ) : (
         <FirstRun home={home} onReady={setHome} />
       )}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   importPath,
   linksIn,
+  linkTo,
   mendLinks,
   nameOf,
   normalise,
@@ -93,6 +94,54 @@ describe("writing a link", () => {
     expect(normalise("brains/Work/./Ideas/../plan.md")).toBe("brains/Work/plan.md");
     expect(normalise("../x")).toBeNull();
     expect(nameOf("brains/Work/Ideas/colours.md")).toBe("colours");
+  });
+});
+
+describe("names with brackets, a bar or a hash", () => {
+  const from = "brains/Work/plan.md";
+  it("the link written to one is read as leading there", () => {
+    for (const note of [
+      "brains/Work/Notes (old).md",
+      "brains/Work/Notes [1].md",
+      "brains/Work/a) b (c.md",
+      "brains/Work/C# | notes.md",
+    ]) {
+      const [link, ...more] = linksIn(`See ${linkTo(from, note)} too.`);
+      expect(more).toEqual([]);
+      expect(link && resolve(from, link, [note])).toBe(note);
+    }
+    expect(linkTo(from, "brains/Work/Notes (old) [1].md")).toBe(
+      "[Notes (old) 1](Notes%20%28old%29%20%5B1%5D.md)",
+    );
+  });
+
+  it("a path written by hand is read whole, in angle brackets or with its brackets in pairs", () => {
+    const said = (text: string) => linksIn(text).map((l) => [l.target, l.to]);
+    for (const [text, target] of [
+      ["[x](<Notes (G.N).md>)", "Notes (G.N).md"],
+      ['[x](<Notes (old).md> "its title")', "Notes (old).md"],
+      ["[x](Notes_(old).md)", "Notes_(old).md"],
+      ["[x](Notes_(old.md)", "Notes_(old.md"],
+      ["[x](<../a) b (c.md>)", "../a) b (c.md"],
+    ] as const)
+      expect(said(`${text} (and more) [y](b.md).`)).toEqual([
+        [target, text.length],
+        ["b.md", `${text} (and more) [y](b.md)`.length],
+      ]);
+    const two = "[x](<a (1).md>) [y](<b (2).md>)";
+    const moved = (n: string) => n.replace("/a (1)", "/c (3)");
+    const before = ["brains/Work/a (1).md", "brains/Work/b (2).md", from];
+    expect(mendLinks(two, from, from, before, before.map(moved), moved).text).toBe(
+      "[x](c%20%283%29.md) [y](<b (2).md>)",
+    );
+  });
+
+  it("a name link to a note renamed to one becomes a path, its place and its words kept", () => {
+    const now = "brains/Work/Today #2.md";
+    const moved = (n: string) => (n === "brains/Work/today.md" ? now : n);
+    const after = NOTES.map(moved);
+    const { text } = mendLinks("[[today]] [[today#Noon|midday]]", from, from, NOTES, after, moved);
+    expect(text).toBe("[Today #2](Today%20%232.md) [midday](Today%20%232.md#Noon)");
   });
 });
 

@@ -1,22 +1,24 @@
-import type { Look, PartContext } from "@myux/kit";
+import type { Look, NoteAsked, NotesAdded, PartContext } from "@myux/kit";
 import { applyLook, Count, hueOfPicture, onSystemMode, Panel } from "@myux/kit";
 import { parts as listed } from "@myux/parts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { PartReact } from "../../kit/part";
+import { NoteAskedReact, NotesAddedReact, PartReact } from "../../kit/part";
 import type { Choices } from "../../shared/bridge";
 import { LookMenu, type Pictured } from "./LookMenu";
+import { Modules } from "./Modules";
 import { myux } from "./myux";
+import { addedBy } from "./plug/added";
 import { type Part, partsOf } from "./plug/cards";
 import { PartFrame, Quiet } from "./plug/PartFrame";
 import { PageHead, TopBar, useGreeting } from "./TopBar";
 
 // THE SHELL, with a home: the top bar with a tab for the deck, for every part
-// that is on, and for the parts page; the rail with the look; the deck with a
-// greeting and a tile for every part that is on; each part's pages; the parts
-// page with their switches.
+// that is on and has pages, and for the modules page, and the look at its end; the
+// deck with a greeting and a tile for every part that is on; each part's pages; the
+// modules page, where parts are switched and modules added to the home.
 
-type Where = { to: "deck" } | { to: "parts" } | { to: "part"; id: string; page: string };
+type Where = { to: "deck" } | { to: "modules" } | { to: "part"; id: string; page: string };
 type Fitting = Extract<Part, { fits: true }>;
 
 const line = {
@@ -32,7 +34,7 @@ const ICONS = {
       <path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" {...line} />
     </svg>
   ),
-  parts: (
+  modules: (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <rect x="4" y="4" width="7" height="7" rx="2" {...line} />
       <rect x="13" y="13" width="7" height="7" rx="2" {...line} />
@@ -43,19 +45,51 @@ const ICONS = {
 
 const PARTS = partsOf(listed);
 const FITTING = PARTS.filter((p): p is Fitting => p.fits);
+const MODULES = FITTING.some((p) => p.definition.module);
 
-function contextOf(part: Fitting, home: string, go: (where: Where) => void): PartContext {
-  const { card, definition } = part;
-  const first = definition.pages[0]?.id ?? "";
+const NOTHING: NotesAdded[] = [];
+const firstPage = (part: Fitting) => part.definition.pages[0]?.id ?? "";
+
+function contextOf(
+  part: Fitting,
+  home: PartContext["home"],
+  go: (where: Where) => void,
+  shows: Fitting | undefined,
+  ask: (asked: NoteAsked) => void,
+): PartContext {
+  const { card } = part;
+  const notes = card.needs.includes("notes");
   return {
     card,
-    home: { name: home },
-    notes: card.needs.includes("notes")
-      ? { ...myux.notes, brains: myux.brains, onChange: myux.onChange }
+    home,
+    notes: notes
+      ? { ...myux.notes, brains: myux.brains, own: myux.own, onChange: myux.onChange }
       : undefined,
-    open: (page) => go({ to: "part", id: card.id, page: page ?? first }),
+    open: (page) => {
+      const own = part.definition.pages.length ? part : shows;
+      if (own) go({ to: "part", id: own.card.id, page: page ?? firstPage(own) });
+    },
+    modules: MODULES ? () => go({ to: "modules" }) : undefined,
     leave: () => go({ to: "deck" }),
+    // a note shown in the part that shows notes: never offered to that part itself
+    showNote:
+      notes && shows && shows.card.id !== card.id
+        ? {
+            where: shows.card.name,
+            open: (path, line) => {
+              ask({ path, line, at: Date.now() });
+              go({ to: "part", id: shows.card.id, page: firstPage(shows) });
+            },
+          }
+        : undefined,
   };
+}
+
+/** The same list as before while it holds the same names: another look makes no part anew, and nothing open in one is lost. */
+function useSame(names: string[] | undefined): string[] | undefined {
+  const last = useRef(names);
+  if (last.current?.join("\n") !== names?.join("\n")) last.current = names;
+  return last.current;
 }
 
 /** Where the pointer last pressed: a new look washes out from there. */
@@ -77,7 +111,7 @@ function moving(change: () => void): void {
   else change();
 }
 
-export function Workbench({ home }: { home: string }) {
+export function Workbench({ home, path }: { home: string; path: string }) {
   const [choices, setChoices] = useState<Choices | null>(null);
   const [where, setWhere] = useState<Where>({ to: "deck" });
   const go = useCallback((next: Where) => moving(() => setWhere(next)), []);
@@ -160,10 +194,56 @@ export function Workbench({ home }: { home: string }) {
     else void myux.choices.read().then((back) => back.ok && setChoices(back.value));
   }, []);
 
-  const on = useMemo(() => FITTING.filter((p) => !choices?.off.includes(p.card.id)), [choices]);
+  /** A module is on once it is added to the home; any other part, unless it is switched off. */
+  const addModule = useCallback(async (id: string, added: boolean) => {
+    const r = await myux.choices.addModule(id, added);
+    if (r.ok) setChoices(r.value);
+    return r;
+  }, []);
+  const switchOff = useCallback(
+    (part: Fitting) =>
+      part.definition.module ? addModule(part.card.id, false) : switchPart(part.card.id, false),
+    [addModule, switchPart],
+  );
+
+  const off = useSame(choices?.off);
+  const chosen = useSame(choices?.added);
+  const on = useMemo(
+    () =>
+      FITTING.filter(({ card, definition }) =>
+        definition.module ? chosen?.includes(card.id) : !off?.includes(card.id),
+      ),
+    [off, chosen],
+  );
+  // the part that shows notes when another asks, and the note asked — held while its page is open
+  const shows = useMemo(() => on.find((p) => p.definition.showsNotes), [on]);
+  const [noteAsked, setNoteAsked] = useState<NoteAsked | null>(null);
+  const showing = where.to === "part" && where.id === shows?.card.id;
+  useEffect(() => {
+    if (!showing) setNoteAsked(null);
+  }, [showing]);
   const contexts = useMemo(
-    () => new Map(on.map((p) => [p.card.id, contextOf(p, home, go)])),
-    [on, home, go],
+    () =>
+      new Map(
+        on.map((p) => [
+          p.card.id,
+          contextOf(p, { name: home, key: path }, go, shows, setNoteAsked),
+        ]),
+      ),
+    [on, home, path, go, shows],
+  );
+
+  // what the other parts add where notes are shown
+  const added = useMemo(
+    () =>
+      on.flatMap((p): NotesAdded[] => {
+        const context = contexts.get(p.card.id);
+        const { forNotes } = p.definition;
+        return context && forNotes && p !== shows
+          ? [addedBy(forNotes, context, () => void switchOff(p))]
+          : [];
+      }),
+    [on, contexts, shows, switchOff],
   );
 
   if (!choices) return null;
@@ -182,27 +262,29 @@ export function Workbench({ home }: { home: string }) {
       current: where.to === "deck",
       open: () => go({ to: "deck" }),
     },
-    ...on.map(({ card, definition }) => ({
-      id: card.id,
-      name: card.name,
-      icon: definition.icon,
-      current: where.to === "part" && where.id === card.id,
-      open: () => go({ to: "part", id: card.id, page: definition.pages[0]?.id ?? "" }),
-      count: definition.Badge && (
-        <Quiet>
-          <PartReact.Provider value={contexts.get(card.id) ?? null}>
-            <definition.Badge />
-          </PartReact.Provider>
-        </Quiet>
-      ),
-    })),
+    ...on
+      .filter((p) => p.definition.pages.length)
+      .map(({ card, definition }) => ({
+        id: card.id,
+        name: card.name,
+        icon: definition.icon,
+        current: where.to === "part" && where.id === card.id,
+        open: () => go({ to: "part", id: card.id, page: definition.pages[0]?.id ?? "" }),
+        count: definition.Badge && (
+          <Quiet>
+            <PartReact.Provider value={contexts.get(card.id) ?? null}>
+              <definition.Badge />
+            </PartReact.Provider>
+          </Quiet>
+        ),
+      })),
     {
-      id: "parts",
-      name: "Parts",
-      icon: ICONS.parts,
-      current: where.to === "parts",
-      open: () => go({ to: "parts" }),
-      count: <Count>{FITTING.length}</Count>,
+      id: "modules",
+      name: "Modules",
+      icon: ICONS.modules,
+      current: where.to === "modules",
+      open: () => go({ to: "modules" }),
+      count: <Count>{on.length}</Count>,
     },
   ];
 
@@ -246,26 +328,32 @@ export function Workbench({ home }: { home: string }) {
           {where.to === "deck" && (
             <>
               <PageHead title={greeting}>
-                {home} · {on.length} {on.length === 1 ? "part" : "parts"} on
+                {home} · {on.length} {on.length === 1 ? "module" : "modules"} on
               </PageHead>
               <section className="shell-deck" aria-label="Deck">
-                {on.map(({ card, definition: { Tile, wide } }, i) => (
-                  <Panel
-                    key={card.id}
-                    as="article"
-                    aria-label={card.name}
-                    data-part={card.id}
-                    className={wide ? "wide" : undefined}
-                    title={card.name}
-                    order={i}
-                  >
-                    <PartFrame name={card.name} onSwitchOff={() => switchPart(card.id, false)}>
-                      <PartReact.Provider value={contexts.get(card.id) ?? null}>
-                        <Tile />
-                      </PartReact.Provider>
-                    </PartFrame>
-                  </Panel>
-                ))}
+                {on.map((part, i) => {
+                  const {
+                    card,
+                    definition: { Tile, wide },
+                  } = part;
+                  return (
+                    <Panel
+                      key={card.id}
+                      as="article"
+                      aria-label={card.name}
+                      data-part={card.id}
+                      className={wide ? "wide" : undefined}
+                      title={card.name}
+                      order={i}
+                    >
+                      <PartFrame name={card.name} onSwitchOff={() => void switchOff(part)}>
+                        <PartReact.Provider value={contexts.get(card.id) ?? null}>
+                          <Tile />
+                        </PartReact.Provider>
+                      </PartFrame>
+                    </Panel>
+                  );
+                })}
               </section>
             </>
           )}
@@ -283,62 +371,36 @@ export function Workbench({ home }: { home: string }) {
                   name={current.card.name}
                   onSwitchOff={() => {
                     go({ to: "deck" });
-                    void switchPart(current.card.id, false);
+                    void switchOff(current);
                   }}
                 >
                   <PartReact.Provider value={contexts.get(current.card.id) ?? null}>
-                    <page.Page />
+                    <NoteAskedReact.Provider value={showing ? noteAsked : null}>
+                      <NotesAddedReact.Provider value={showing ? added : NOTHING}>
+                        <page.Page />
+                      </NotesAddedReact.Provider>
+                    </NoteAskedReact.Provider>
                   </PartReact.Provider>
                 </PartFrame>
               </section>
             </>
           )}
 
-          {where.to === "parts" && (
-            <>
-              <PageHead label="Parts" title="What this MY.UX holds">
-                What is switched off is written into my.ux.json, and travels with the home.
-              </PageHead>
-              <Panel
-                aria-label="Parts"
-                label="Every part"
-                title={`${PARTS.length} found, ${FITTING.length} fit`}
-              >
-                <ul className="shell-parts">
-                  {PARTS.map((part) =>
-                    part.fits ? (
-                      <li key={part.card.id} data-part={part.card.id}>
-                        <label className="shell-switch">
-                          <input
-                            type="checkbox"
-                            checked={!choices.off.includes(part.card.id)}
-                            onChange={(e) => switchPart(part.card.id, e.target.checked)}
-                          />
-                          {part.card.name}
-                        </label>
-                        <span className="version">{part.card.version}</span>
-                        <span className="why">
-                          needs {part.card.needs.join(", ") || "nothing"} · runs on{" "}
-                          {part.card.runs.join(" and ")}
-                        </span>
-                        <span
-                          className={`mx-pill ${choices.off.includes(part.card.id) ? "" : "good"}`}
-                        >
-                          {choices.off.includes(part.card.id) ? "off" : "on"}
-                        </span>
-                      </li>
-                    ) : (
-                      <li key={part.name}>
-                        <span style={{ gridColumn: "1 / 4" }}>
-                          {part.name} does not fit: {part.why}
-                        </span>
-                        <span className="mx-pill needs">not loaded</span>
-                      </li>
-                    ),
-                  )}
-                </ul>
-              </Panel>
-            </>
+          {where.to === "modules" && (
+            <Modules
+              parts={PARTS}
+              choices={choices}
+              onSwitch={(id, to) => void switchPart(id, to)}
+              onAdded={addModule}
+              onShow={
+                shows
+                  ? (path) => {
+                      setNoteAsked({ path, at: Date.now() });
+                      go({ to: "part", id: shows.card.id, page: firstPage(shows) });
+                    }
+                  : undefined
+              }
+            />
           )}
         </div>
       </div>

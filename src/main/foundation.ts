@@ -1,4 +1,5 @@
 import { lstat } from "node:fs/promises";
+import path from "node:path";
 import type { FoundationFile } from "../shared/bridge";
 import { importPath, linksIn } from "../shared/links";
 import { Refused, within } from "./guard";
@@ -15,23 +16,23 @@ export const ROOTS = ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"];
 /** How deep Claude Code follows `@` imports. */
 const DEPTH = 4;
 
-/** What a new foundation holds: the rules in AGENTS.md, for every AI; CLAUDE.md brings them to Claude. */
+/** What a new foundation holds: the rules in AGENTS.md, for every AI, in the person's own voice — they are the person's from the start; CLAUDE.md brings them to Claude. */
 export const AGENTS = `# AGENTS.md
 
-The rules for any AI that works in this folder. Claude Code reads them through \`CLAUDE.md\`.
+My rules for any AI that works in this folder. Claude Code reads them through \`CLAUDE.md\`.
 
 ## This folder
 
-A MY.UX home, made of plain files.
+My home in MY.UX, made of plain files.
 
-- \`brains/\` — the notes, a folder for each brain. A note is a markdown file.
-- \`parts/\` — the parts added to MY.UX.
-- \`my.ux.json\` — MY.UX's choices for this home.
+- \`brains/\` — my notes, a folder for each brain. A note is a markdown file.
+- \`parts/\` — what the parts of MY.UX keep for themselves, a folder for each.
+- \`my.ux.json\` — what I chose in MY.UX for this home.
 
 ## Notes
 
-- A link between notes is a path from the note it stands in: \`[colours](Ideas/colours.md)\`.
-- Names every system can hold: none of \`: ? * " < > | / \\\`, and no dot at the start.
+- Link notes by their path, from the note the link stands in: \`[colours](Ideas/colours.md)\`.
+- Give files names every system can hold: none of \`: ? * " < > | / \\\`, and no dot at the start.
 `;
 export const CLAUDE = "@AGENTS.md\n";
 
@@ -55,18 +56,20 @@ async function isThere(full: string): Promise<boolean> {
 export async function readFoundation(home: string): Promise<FoundationFile[]> {
   const out: FoundationFile[] = [];
   const seen = new Set<string>();
-  const outside = (path: string, by: string, depth: number) => {
+  /** One that cannot be read: outside the home, or its folder gone with all in it. */
+  const named = (path: string, by: string | null, depth: number, inside = false) => {
     if (seen.has(path)) return;
     seen.add(path);
-    out.push({ path, inside: false, there: false, words: null, by, depth });
+    out.push({ path, inside, there: false, words: null, by, depth });
   };
   async function visit(path: string, by: string | null, depth: number): Promise<void> {
     if (seen.has(path)) return;
     let full: string;
     try {
       full = await within(home, path);
-    } catch {
-      if (by) outside(path, by, depth);
+    } catch (error) {
+      const gone = error instanceof Refused && error.reason === "missing";
+      named(path, by, depth, gone);
       return;
     }
     seen.add(path);
@@ -84,13 +87,11 @@ export async function readFoundation(home: string): Promise<FoundationFile[]> {
     for (const link of linksIn(text, true)) {
       if (link.kind !== "import") continue;
       const target = importPath(path, link.target);
-      if (target === null) outside(link.target, path, depth + 1);
+      if (target === null) named(link.target, path, depth + 1);
       else await visit(target, path, depth + 1);
     }
   }
-  for (const root of ROOTS) {
-    if (await isThere(await within(home, root))) await visit(root, null, 0);
-  }
+  for (const root of ROOTS) if (await isThere(path.join(home, root))) await visit(root, null, 0);
   return out;
 }
 
@@ -100,10 +101,10 @@ export async function foundationSet(home: string): Promise<Set<string>> {
   return new Set(files.filter((f) => f.inside && f.there).map((f) => f.path));
 }
 
-/** Makes a foundation where there is none: AGENTS.md with the home's own rules, CLAUDE.md bringing them in. */
+/** Makes a foundation where there is none: AGENTS.md with the home's own rules, CLAUDE.md bringing them in. A CLAUDE.local.md of the person's own stands beside it as it is. */
 export async function makeFoundation(home: string): Promise<string[]> {
-  for (const root of ROOTS) {
-    if (await isThere(await within(home, root))) throw new Refused("exists");
+  for (const root of ["AGENTS.md", "CLAUDE.md"]) {
+    if (await isThere(path.join(home, root))) throw new Refused("exists");
   }
   await saveNote(home, "AGENTS.md", AGENTS, null);
   await saveNote(home, "CLAUDE.md", CLAUDE, null);

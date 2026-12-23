@@ -16,7 +16,7 @@ const RUNS = new Set(["desktop", "web"]);
 
 function cardOf(pkg: unknown): PartCard | string {
   if (!pkg || typeof pkg !== "object") return "no package.json";
-  const { version, myux } = pkg as { version?: unknown; myux?: unknown };
+  const { version, description, myux } = pkg as Record<string, unknown>;
   if (typeof version !== "string") return "no version";
   if (!myux || typeof myux !== "object") return "no card (the myux section of package.json)";
   const c = myux as Record<string, unknown>;
@@ -28,7 +28,8 @@ function cardOf(pkg: unknown): PartCard | string {
   const runs = Array.isArray(c.runs) ? c.runs : [];
   if (!needs.every((n) => NEEDS.has(n))) return "it needs something this MY.UX does not offer";
   if (!runs.every((r) => RUNS.has(r))) return "it runs somewhere unknown";
-  return { id: c.id, name: c.name, version, plug: PLUG, needs, runs } as PartCard;
+  const what = typeof description === "string" ? description : "";
+  return { id: c.id, name: c.name, version, what, plug: PLUG, needs, runs } as PartCard;
 }
 
 export function partsOf(listed: readonly Listed[]): Part[] {

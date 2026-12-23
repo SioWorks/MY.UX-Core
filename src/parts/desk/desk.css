@@ -99,6 +99,7 @@
   height: 19px;
 }
 .desk-spine-always {
+  position: relative;
   background: var(--mx-nest);
 }
 .desk-spine-always[aria-pressed="true"] {
@@ -160,6 +161,17 @@
   font: 500 10.5px var(--mx-face-label);
   color: var(--mx-dim);
 }
+/* MY.UX wrote in it: a dot at its corner, until that is accepted */
+.desk-spine-wrote {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mx-accent-text);
+  box-shadow: 0 0 0 2px var(--mx-card);
+}
 .desk-spine-brain[aria-pressed="true"] {
   background: var(--brain);
   color: var(--mx-accent-ink);
@@ -200,6 +212,41 @@
 .desk-spine-brain:active {
   transform: scale(0.94);
 }
+/* MY.UX's own sign at the spine's foot: behind it, its own files */
+.desk-spine-own {
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  margin-top: auto;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mx-gradient);
+  color: var(--mx-accent-ink);
+  cursor: pointer;
+  transition:
+    box-shadow var(--mx-fast),
+    transform var(--mx-fast);
+}
+.desk-spine-own + .desk-spine-fold {
+  margin-top: 0;
+}
+.desk-spine-own .desk-spine-wrote {
+  top: -1px;
+  right: -1px;
+}
+.desk-spine-own:hover,
+.desk-spine-own[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--mx-card),
+    0 0 0 4px var(--mx-accent-text);
+}
+.desk-spine-own:active {
+  transform: scale(0.94);
+}
 /* a new brain, named in a small card beside the + */
 .desk-pop {
   position: absolute;
@@ -222,6 +269,69 @@
 .desk-new-brain .mx-field {
   flex: 1;
   min-width: 0;
+}
+
+/* MY.UX's own files, in a frame of the look's own colour */
+.desk-own {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--mx-accent-text) 34%, var(--mx-card));
+  border-radius: var(--mx-radius-inner);
+  background: color-mix(in srgb, var(--mx-accent-text) 7%, var(--mx-card));
+}
+.desk-own-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 5px 9px 6px;
+  font: 600 13.5px var(--mx-face-text);
+  color: var(--mx-accent-text);
+}
+.desk-own-what,
+.desk-own-version {
+  font: 400 12px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.desk-own-row {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: var(--mx-radius-small);
+  background: none;
+  font: 500 13.5px var(--mx-face-text);
+  color: var(--mx-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.desk-own-row:hover {
+  background: var(--mx-tint-accent);
+}
+.desk-own-name {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.desk-own-row[aria-current="true"] {
+  background: var(--mx-pill);
+  color: var(--mx-pill-ink);
+}
+.desk-own-row[aria-current="true"] .desk-own-what {
+  color: color-mix(in srgb, var(--mx-pill-ink) 70%, transparent);
+}
+.desk-own-said {
+  margin: 0;
+  padding: 0 10px;
+  font-size: 12.5px;
+  color: var(--mx-dim);
 }
 
 /* the brain's column: its name and its new note and folder; search; what is always read; the tree */
@@ -331,13 +441,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--mx-space-3);
-  overflow-y: auto;
+  overflow: hidden auto;
   scrollbar-width: thin;
-}
-.desk-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 .desk-make {
   display: flex;
@@ -348,7 +453,7 @@
 }
 .desk-tree {
   list-style: none;
-  margin: 0 -4px;
+  margin: 0;
   padding: 0;
   border-radius: var(--mx-radius-small);
   flex: 1 0 auto;
@@ -383,6 +488,17 @@
   color: var(--mx-now);
   font-size: 13px;
 }
+.desk-said-undo {
+  appearance: none;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--mx-soft);
+  color: var(--mx-ink);
+  font: 500 12.5px var(--mx-face-text);
+  cursor: pointer;
+}
 .desk-said.good {
   color: var(--mx-good);
 }
@@ -390,66 +506,187 @@
   animation: mx-rise var(--mx-fast) var(--mx-spring) both;
 }
 
-/* THE FOUNDATION, above the brain */
+/* ALWAYS READ: a frame of its own above the brain, in the ring's green — these files are the
+   home's, and no brain's. Numbered as an AI reads them; a line runs from each to those it brings in. */
 .desk-foundation {
+  --found: color-mix(in srgb, var(--mx-good) 42%, var(--mx-card));
+  --row: 32px;
+  flex: none;
+  max-height: 45%;
   display: flex;
   flex-direction: column;
-  gap: var(--mx-space-2);
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--mx-good) 34%, var(--mx-card));
+  border-radius: var(--mx-radius-inner);
+  background: color-mix(in srgb, var(--mx-good) 7%, var(--mx-card));
 }
-.desk-sub-row {
+.desk-foundation > .mx-button {
+  margin: 4px;
+}
+.desk-always {
+  appearance: none;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-/* "Always read": its line folds and shows the files */
-.desk-always {
-  appearance: none;
-  width: 100%;
-  padding: 0;
+  gap: var(--mx-space-2);
+  min-height: var(--row);
+  padding: 0 9px;
   border: 0;
+  border-radius: var(--mx-radius-small);
   background: none;
   cursor: pointer;
 }
-.desk-always:hover .mx-label {
-  color: var(--mx-ink);
+.desk-always:hover {
+  background: var(--mx-tint-good);
+}
+.desk-always-name {
+  font: 600 13.5px var(--mx-face-text);
+  color: var(--mx-good);
+}
+.desk-always-sum {
+  font: 400 12px var(--mx-face-text);
+  color: var(--mx-dim);
+  font-variant-numeric: tabular-nums;
 }
 .desk-found {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  overflow: hidden auto;
 }
-/* a resting foundation row stands on the nest; hovered or open, the tree's own colours win */
-.desk-found :where(.desk-row) {
-  background: var(--mx-nest);
+.desk-found li {
+  position: relative;
+  padding-left: calc(var(--depth) * 16px);
+}
+/* the line: down from the number of the file that brings it in, and into its own */
+.desk-found li[data-in]::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--depth) * 16px + 2px);
+  bottom: calc(var(--row) / 2);
+  width: 7px;
+  height: calc(var(--up) * var(--row) - 9px);
+  border: solid var(--found);
+  border-width: 0 0 1.5px 1.5px;
+  border-bottom-left-radius: 6px;
+  pointer-events: none;
 }
 .desk-found-row {
+  appearance: none;
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: var(--row);
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--mx-radius-small);
+  background: none;
+  font: 500 13.5px var(--mx-face-text);
+  color: var(--mx-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.desk-found-row:hover {
+  background: var(--mx-tint-good);
+}
+.desk-found-words {
+  flex: none;
+  margin-left: auto;
+  font: 400 12px var(--mx-face-text);
+  color: var(--mx-dim);
+  font-variant-numeric: tabular-nums;
+}
+.desk-wrote + .desk-found-words {
+  margin-left: 0;
+}
+.desk-found-words.needs {
+  color: var(--mx-needs);
+}
+/* a file that is not there: its line taken out of the file that asks for it */
+.desk-found-forget {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 0 -4px 0 -3px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--mx-dim);
+  cursor: pointer;
+}
+.desk-found-forget:hover {
+  background: var(--mx-tint-needs);
+  color: var(--mx-needs);
+}
+.desk-found-forget svg {
+  width: 16px;
+  height: 16px;
+}
+.desk-found-n {
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--found);
+  color: var(--mx-ink);
+  font: 600 10.5px var(--mx-face-text);
+}
+.desk-found-n.none {
+  background: var(--mx-card);
+  box-shadow: inset 0 0 0 1.5px var(--found);
 }
 .desk-found-row.off {
   cursor: default;
   color: var(--mx-dim);
 }
-.desk-found-name {
+.desk-found-row[aria-current="true"] {
+  background: var(--mx-pill);
+  color: var(--mx-pill-ink);
+}
+.desk-found-row[aria-current="true"] .desk-found-words {
+  color: color-mix(in srgb, var(--mx-pill-ink) 70%, transparent);
+}
+
+/* under a new brain's name: the way to what may be added ready made */
+.desk-to-modules {
+  appearance: none;
+  align-self: flex-start;
+  margin: var(--mx-space-2) 0 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--mx-accent-text);
+  font: 500 13px var(--mx-face-text);
+  cursor: pointer;
+}
+.desk-to-modules:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* THE RIGHT: the links; above them, what another part adds beside its notes */
+.desk-right {
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: var(--mx-space-2);
+  flex-direction: column;
+  gap: var(--mx-space-4);
 }
-.desk-found-name small,
-.desk-by {
-  font: 400 12px var(--mx-face-text);
-  color: var(--mx-faint);
+.desk-right > .desk-links {
+  flex: 1;
 }
-.desk-found-name small {
-  margin-left: auto;
-}
-:where([aria-current="true"]) :is(.desk-found-name small, .desk-by) {
-  color: inherit;
-  opacity: 0.75;
+.desk-right.with > .desk-links {
+  flex: none;
+  max-height: 42%;
 }
 
 /* THE TREE: rows, folders with their caret, the dot, the ⋯ of each row */
@@ -507,6 +744,21 @@
   margin-left: auto;
   border-radius: 50%;
   background: var(--mx-accent-text);
+}
+/* what MY.UX wrote by itself, not accepted yet: how many lines, or new */
+.desk-wrote {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: var(--mx-round);
+  background: color-mix(in srgb, var(--mx-accent-text) 20%, transparent);
+  color: var(--mx-accent-text);
+  font: 600 11px / 16px var(--mx-face-text);
+  font-variant-numeric: tabular-nums;
+}
+[aria-current="true"] > .desk-wrote {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
 }
 .desk-more {
   appearance: none;
@@ -585,19 +837,24 @@
   border-radius: var(--mx-radius-inner);
   background: var(--mx-tint-needs);
 }
+.desk-column > .desk-confirm {
+  flex: none;
+}
 .desk-confirm p {
   margin: 0;
   color: var(--mx-ink);
   font-size: 13.5px;
 }
+/* where the name would have no room beside the ways it is shown, they go under it */
 .desk-note-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--mx-space-3);
+  gap: var(--mx-space-2) var(--mx-space-3);
 }
 .desk-note-name {
-  flex: 1;
+  flex: 1 1 220px;
   min-width: 0;
   display: flex;
   align-items: baseline;
@@ -729,6 +986,32 @@
   text-decoration-style: dashed;
   text-decoration-color: color-mix(in srgb, var(--mx-needs) 60%, transparent);
 }
+/* what MY.UX wrote: a line down its side; what stood there before, struck through */
+.desk-editor .cm-line.cm-wrote {
+  margin-left: -13px;
+  padding-left: 10px;
+  border-left: 3px solid var(--mx-accent-text);
+  border-radius: 3px 8px 8px 3px;
+  background: color-mix(in srgb, var(--mx-accent-text) 12%, transparent);
+}
+.desk-editor .cm-wrote-now {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--mx-accent-text) 20%, transparent);
+}
+.desk-editor .cm-wrote-out {
+  margin-left: -13px;
+  padding-bottom: 1.2em;
+  color: var(--mx-dim);
+}
+.desk-editor .cm-wrote-out del {
+  display: block;
+  padding-left: 10px;
+  border-left: 3px dashed var(--mx-faint);
+}
+.desk-editor .cm-wrote-was {
+  margin-right: 0.4em;
+  color: var(--mx-dim);
+}
 .desk-editor.source .cm-content {
   font-family: var(--mx-face-label);
   font-size: calc(var(--desk-size, 15px) - 1px);
@@ -823,6 +1106,41 @@
 .desk-alert p {
   margin: 0;
   color: var(--mx-ink);
+}
+/* over a file MY.UX wrote in: what it did, why, and the person's yes */
+.desk-wrote-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mx-space-2);
+  padding: var(--mx-space-2) var(--mx-space-2) var(--mx-space-2) var(--mx-space-4);
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-tint-accent);
+}
+.desk-wrote-said {
+  flex: 1 1 150px;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  color: var(--mx-ink);
+}
+.desk-wrote-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mx-space-2);
+  margin-left: auto;
+}
+.desk-wrote-said b {
+  font-weight: 600;
+}
+.desk-wrote-why {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mx-dim);
 }
 .desk-foot {
   display: flex;

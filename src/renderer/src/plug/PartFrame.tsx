@@ -32,8 +32,11 @@ export class PartFrame extends Component<Props, { error: Error | null }> {
   }
 }
 
-/** For the smallest things a part draws — its count on a tab: broken, it simply shows nothing. */
-export class Quiet extends Component<{ children: ReactNode }, { broken: boolean }> {
+/** For the smallest things a part draws — its count on a tab, a note's row: broken, it shows nothing, or what is given instead. */
+export class Quiet extends Component<
+  { children: ReactNode; otherwise?: ReactNode },
+  { broken: boolean }
+> {
   override state = { broken: false };
 
   static getDerivedStateFromError() {
@@ -41,6 +44,6 @@ export class Quiet extends Component<{ children: ReactNode }, { broken: boolean 
   }
 
   override render() {
-    return this.state.broken ? null : this.props.children;
+    return this.state.broken ? (this.props.otherwise ?? null) : this.props.children;
   }
 }

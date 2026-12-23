@@ -1,8 +1,10 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { type BrowserWindow, dialog, nativeImage } from "electron";
 import { isSafeName, Refused, within } from "./guard";
 import { isPicturePath, LOOK } from "./home";
+import { swapIn } from "./swap";
 
 // THE PICTURE BEHIND: chosen through the computer's own file window, scaled
 // once to 2880 px wide and kept as a JPEG in the home's `look/` — in the
@@ -53,7 +55,8 @@ export async function choosePicture(
     }
     throw error;
   });
-  await writeFile(full, image.toJPEG(QUALITY));
+  const aside = path.join(path.dirname(full), `.${path.basename(full)}.${randomUUID()}.myux-tmp`);
+  await swapIn(aside, full, image.toJPEG(QUALITY));
   return relative;
 }
 

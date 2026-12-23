@@ -54,10 +54,13 @@ async function look(notes: PartNotes, home: string): Promise<Glance | null> {
   }
   const seen = readSeen(seenKey(home));
   const foundation = await notes.foundation();
+  // what MY.UX wrote itself did not come from outside
+  const written = await notes.written();
+  const own = new Set(written.ok ? written.value.map((w) => w.path) : []);
   return {
     brains: each,
     notes: all.length,
-    outside: all.filter((e) => changedSince(e, seen)).length,
+    outside: all.filter((e) => !own.has(e.path) && changedSince(e, seen)).length,
     week: weekOf(all),
     foundation: foundation.ok ? foundation.value : [],
   };

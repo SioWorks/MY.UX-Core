@@ -44,15 +44,19 @@ test("parts are found, shown, opened, switched off — and a part that breaks is
   const mark = () => JSON.parse(readFileSync(path.join(home, "my.ux.json"), "utf8"));
   await expect.poll(mark).toEqual({ format: 1, off: ["breaks"] });
 
-  // The parts page: every part, its card, its switch; the one that does not fit, and why.
-  await rail.getByRole("button", { name: "Parts" }).click();
-  const list = page.getByRole("region", { name: "Parts" });
+  // The modules page: every part, its switch; the one that does not fit, and why.
+  await rail.getByRole("button", { name: /^Modules/ }).click();
+  const list = page.getByRole("region", { name: "Modules" });
   await expect(list).toContainText("Old does not fit: it fits plug 0; this MY.UX offers plug 1");
-  await expect(list.getByRole("checkbox", { name: "Desk" })).toBeChecked();
-  await expect(list.getByRole("checkbox", { name: "Breaks" })).not.toBeChecked();
-  await list.getByRole("checkbox", { name: "Example" }).uncheck();
+  const partOf = async (name: string) => {
+    await list.getByRole("button", { name }).click();
+    return page.getByRole("checkbox", { name });
+  };
+  await expect(await partOf("Desk")).toBeChecked();
+  await expect(await partOf("Breaks")).not.toBeChecked();
+  await (await partOf("Example")).uncheck();
   await settled(page);
-  await page.screenshot({ path: test.info().outputPath(`parts-${process.platform}.png`) });
+  await page.screenshot({ path: test.info().outputPath(`modules-${process.platform}.png`) });
   await expect.poll(mark).toEqual({ format: 1, off: ["breaks", "example"] });
   await expect(rail.getByRole("button", { name: "Example" })).toHaveCount(0);
   await app.close();

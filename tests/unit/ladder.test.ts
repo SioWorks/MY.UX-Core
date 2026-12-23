@@ -57,12 +57,12 @@ describe("a palette from any hue", () => {
 
 describe("a name's own colour — a brain's", () => {
   const names = [
-    "P.E",
+    "Sessions",
     "Work",
     "Ideas",
     "Rules",
     "Trading",
-    "Winter arc",
+    "Winter wheat",
     "日記",
     "a",
     "Ä long name of a brain",

@@ -24,18 +24,20 @@ export type Link = {
   to: number;
 };
 
-const PATH_LINK = /(!?)\[([^\]\n]*)\]\(([^)\n]+)\)/g;
+/** Its path: in angle brackets, whatever it holds; or with its brackets in pairs, as `Notes_(old).md`; else to the first that closes. */
+const PATH_LINK =
+  /(!?)\[([^\]\n]*)\]\(([ \t]*<[^<>\n]+>[^)\n]*|(?:[^()\n]|\([^()\n]*\))+|[^)\n]+)\)/g;
 const NAME_LINK = /\[\[([^\]\n|#]+)(?:#[^\]\n|]*)?(?:\|([^\]\n]*))?\]\]/g;
 const OUTSIDE = /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i;
-/** An import: `@` after a line's start, a space or a bracket — never inside a word, as in an address — then a path, its spaces written `\ `. */
-const IMPORT = /(^|[\s([])@((?:\\ |[^\s`"'\\])+)/g;
+/** An import: `@` after a line's start, a space or a bracket — never inside a word, as in an address — then a path, its spaces written `\ `. A quote or an apostrophe is part of a name, as Claude Code reads it. */
+const IMPORT = /(^|[\s([])@((?:\\ |[^\s`\\])+)/g;
 /** Where an import leads out of the home: the person's home, the disk's top, a drive. */
 const ABSOLUTE = /^(?:~|\/|[a-z]:)/i;
 
 /** The stretches of a text that are code — fenced blocks and inline code — where no link counts. */
-function codeIn(text: string): [number, number][] {
+export function codeIn(text: string): [number, number][] {
   const spans: [number, number][] = [];
-  const fence = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))/gm;
+  const fence = /^ {0,3}(`{3,}(?!.*`)|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm;
   for (const m of text.matchAll(fence)) spans.push([m.index, m.index + m[0].length]);
   const inline = /`[^`\n]+`/g;
   for (const m of text.matchAll(inline)) spans.push([m.index, m.index + m[0].length]);
@@ -58,8 +60,8 @@ export function linksIn(text: string, imports = false): Link[] {
     if (bang || inCode(m.index)) continue;
     const target = (raw ?? "")
       .trim()
-      .replace(/^<(.*)>$/, "$1")
-      .replace(/\s+"[^"]*"$/, "");
+      .replace(/\s+"[^"]*"$/, "")
+      .replace(/^<(.*)>$/, "$1");
     if (!target || OUTSIDE.test(target)) continue;
     found.push({
       kind: "path",
@@ -87,7 +89,7 @@ export function linksIn(text: string, imports = false): Link[] {
     for (const m of text.matchAll(IMPORT)) {
       const at = m.index + (m[1] ?? "").length;
       if (inCode(at)) continue;
-      const raw = (m[2] ?? "").replace(/[.,;:!?)\]]+$/, "");
+      const raw = (m[2] ?? "").replace(/[.,;:!?)\]"']+$/, "");
       if (!raw) continue;
       const target = raw.replace(/\\ /g, " ");
       found.push({
@@ -166,9 +168,19 @@ function wayTo(from: string, to: string): string[] {
   return [...a.slice(same).map(() => ".."), ...b.slice(same)];
 }
 
-/** The path to write in a link from one note to another: relative, each name encoded. */
+/** The path to write in a link from one note to another: relative, each name encoded — its brackets too, which would end the link. */
 export function relativeLink(from: string, to: string): string {
-  return wayTo(from, to).map(encodeURIComponent).join("/");
+  return wayTo(from, to)
+    .map((name) => encodeURIComponent(name).replace(/\(/g, "%28").replace(/\)/g, "%29"))
+    .join("/");
+}
+
+/** A note's name as a link's words: without the square brackets, which would end them. */
+const wordsFor = (path: string) => stem(path).replace(/[[\]]/g, "") || "note";
+
+/** The link to write from one note to another: its name, and the path to it. */
+export function linkTo(from: string, to: string): string {
+  return `[${wordsFor(to)}](${relativeLink(from, to)})`;
 }
 
 /** The path to write in an import: relative, its spaces written `\ `, as Claude Code reads them. */
@@ -231,12 +243,18 @@ export function mendLinks(
       const anchor = link.target.includes("#")
         ? `#${link.target.split("#").slice(1).join("#")}`
         : "";
-      const shown = link.text === nameOf(target) ? nameOf(now) : link.text;
+      const shown =
+        link.text === nameOf(target) || link.text === wordsFor(target) ? wordsFor(now) : link.text;
       written = `[${shown}](${relativeLink(to, now)}${anchor})`;
     } else {
       const raw = text.slice(link.from, link.to);
       const rest = /^\[\[[^\]|#]+((?:#[^\]|]*)?(?:\|[^\]]*)?)\]\]$/.exec(raw)?.[1] ?? "";
-      written = `[[${nameFor(to, now, after)}${rest}]]`;
+      const name = nameFor(to, now, after);
+      if (/[[\]|#]/.test(name)) {
+        // a name such a link cannot hold: the path instead, its place and its words kept
+        const [, anchor = "", words] = /^(#[^|]*)?(?:\|(.*))?$/.exec(rest) ?? [];
+        written = `[${words || wordsFor(now)}](${relativeLink(to, now)}${anchor})`;
+      } else written = `[[${name}${rest}]]`;
     }
     out += text.slice(last, link.from) + written;
     last = link.to;

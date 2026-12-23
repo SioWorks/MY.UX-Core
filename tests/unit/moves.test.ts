@@ -1,9 +1,18 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Refused } from "../../src/main/guard";
-import { makeFolder, moveEntry, trashEntry } from "../../src/main/moves";
+import { brainHolds, makeFolder, moveEntry, trashBrain, trashEntry } from "../../src/main/moves";
+import { listNotes } from "../../src/main/notes";
 
 let home: string;
 const at = (relative: string) => path.join(home, ...relative.split("/"));
@@ -64,6 +73,27 @@ describe("renaming a note", () => {
     await moveEntry(home, "brains/Work/today.md", "brains/Work/Today.md");
     expect(read("brains/Work/Today.md")).toBe("Today.\n");
     expect(read("brains/Work/plan.md")).toContain("[[today]]");
+  });
+});
+
+describe("a name changed in its capitals alone", () => {
+  it("is changed, and nothing hidden is left", async () => {
+    await moveEntry(home, "brains/Work/today.md", "brains/Work/Today.md");
+    const names = readdirSync(at("brains/Work"));
+    expect(names).toContain("Today.md");
+    expect(names).not.toContain("today.md");
+    expect(names.filter((n) => n.startsWith("."))).toEqual([]);
+  });
+
+  it("where the disk holds both, neither is written over", async () => {
+    writeFileSync(at("brains/Work/Today.md"), "Another.\n");
+    // a disk that does not tell capitals apart has one of them only: nothing to refuse there
+    if (readdirSync(at("brains/Work")).filter((n) => /^today\.md$/i.test(n)).length < 2) return;
+    expect(
+      await reasonOf(() => moveEntry(home, "brains/Work/today.md", "brains/Work/Today.md")),
+    ).toBe("exists");
+    expect(read("brains/Work/Today.md")).toBe("Another.\n");
+    expect(read("brains/Work/today.md")).toBe("Today.\n");
   });
 });
 
@@ -147,5 +177,32 @@ describe("folders and the bin", () => {
     expect(binned).toEqual([at("brains/Work/today.md"), at("brains/Work/Ideas")]);
     expect(await reasonOf(() => trashEntry(home, "brains/Work", toBin))).toBe("outside");
     expect(await reasonOf(() => trashEntry(home, "brains/Work/none.md", toBin))).toBe("missing");
+  });
+
+  it("a brain, whole: what goes along is counted first, and only a brain goes", async () => {
+    const binned: string[] = [];
+    const toBin = async (full: string) => {
+      binned.push(full);
+    };
+    mkdirSync(at("brains/Work/.git/objects"), { recursive: true });
+    writeFileSync(at("brains/Work/.git/objects/ab"), "x");
+    writeFileSync(at("brains/Work/Ideas/sketch.png"), "x");
+    writeFileSync(at("brains/Logs/one.md"), "On [the plan](../Work/plan.md), and [[colours]].\n");
+    writeFileSync(at("brains/Logs/two.md"), "Alone.\n");
+    writeFileSync(at("AGENTS.md"), "Always: @brains/Work/today.md\n");
+    expect(await brainHolds(home, "Work")).toEqual({
+      notes: 3,
+      others: 1,
+      git: true,
+      pointing: 2,
+    });
+    expect(await trashBrain(home, "Work", toBin)).toBe("Work");
+    expect(binned).toEqual([at("brains/Work")]);
+    for (const name of ["None", "", "..", ".", "Work/Ideas", "../brains"]) {
+      expect(await reasonOf(() => trashBrain(home, name, toBin))).toBe("missing");
+    }
+    expect(binned).toHaveLength(1);
+    // gone, a brain is missing: said, never a failure of the engine
+    expect(await reasonOf(() => listNotes(home, "None"))).toBe("missing");
   });
 });

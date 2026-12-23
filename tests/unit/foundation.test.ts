@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -57,6 +57,36 @@ describe("making a foundation", () => {
   });
 });
 
+describe("a foundation of the person's own shape", () => {
+  it("a CLAUDE.local.md alone is no foundation yet: one is made beside it", async () => {
+    writeFileSync(at("CLAUDE.local.md"), "Mine.\n");
+    await makeFoundation(home);
+    expect(readFileSync(at("CLAUDE.local.md"), "utf8")).toBe("Mine.\n");
+    expect((await readFoundation(home)).map((f) => f.path)).toEqual([
+      "CLAUDE.md",
+      "AGENTS.md",
+      "CLAUDE.local.md",
+    ]);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "a CLAUDE.md that leads out of the home is named, never opened, and stops nothing",
+    async () => {
+      writeFileSync(at("AGENTS.md"), AGENTS);
+      const outside = mkdtempSync(path.join(tmpdir(), "my-ux-outside-"));
+      writeFileSync(path.join(outside, "CLAUDE.md"), "Not here.\n");
+      symlinkSync(path.join(outside, "CLAUDE.md"), at("CLAUDE.md"));
+      const files = await readFoundation(home);
+      expect(files.map((f) => [f.path, f.inside, f.words === null])).toEqual([
+        ["CLAUDE.md", false, true],
+        ["AGENTS.md", true, false],
+      ]);
+      expect([...(await foundationSet(home))]).toEqual(["AGENTS.md"]);
+      rmSync(outside, { recursive: true, force: true });
+    },
+  );
+});
+
 describe("reading the foundation", () => {
   it("follows imports four deep, each file once, naming what is missing and what lies outside", async () => {
     writeFileSync(at("CLAUDE.md"), "@AGENTS.md\n@~/.claude/mine.md\n");
@@ -87,6 +117,15 @@ describe("reading the foundation", () => {
       "brains/Rules/how we work.md",
       "brains/Rules/a.md",
       "brains/Rules/b.md",
+    ]);
+  });
+
+  it("a file whose brain is gone is missing from the home, not outside it", async () => {
+    writeFileSync(at("AGENTS.md"), "@brains/Gone/deep/rules.md @../elsewhere.md\n");
+    expect((await readFoundation(home)).map((f) => [f.path, f.there, f.inside])).toEqual([
+      ["AGENTS.md", true, true],
+      ["brains/Gone/deep/rules.md", false, true],
+      ["../elsewhere.md", false, false],
     ]);
   });
 

@@ -1,4 +1,13 @@
-import { Button, Field, type Moved, type NoteEntry, nameOf, type PartNotes } from "@myux/kit";
+import {
+  Button,
+  Field,
+  type Moved,
+  type NoteEntry,
+  nameOf,
+  type PartNotes,
+  REFUSED,
+  type Written,
+} from "@myux/kit";
 import {
   type DragEvent,
   type KeyboardEvent,
@@ -8,18 +17,22 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
-import { REFUSED } from "./words";
+import { ActionsMenu } from "./ActionsMenu";
+import { WroteMark, wroteWords } from "./Wrote";
 
 // THE TREE of a brain: folders, opened and closed — kept on this computer —
 // notes and folders made, renamed and moved by dragging, every link to them
 // mended by the engine; put in the system's bin after a question. A dot marks
-// a note changed outside MY.UX since it was last looked at.
+// a note changed outside MY.UX since it was last looked at; a count, one MY.UX
+// wrote in by itself and nobody has accepted yet.
 
 type Kind = NoteEntry["kind"];
 type Menu = { entry: NoteEntry; x: number; y: number };
 type Making = { parent: string; kind: Kind };
 type Binning = { entry: NoteEntry; said: string };
+
+const OUTSIDE = "Changed outside since you last looked";
+const WROTE_IN = "MY.UX wrote in it";
 
 const parentOf = (p: string) => p.slice(0, p.lastIndexOf("/"));
 const baseOf = (p: string) => p.slice(p.lastIndexOf("/") + 1);
@@ -46,6 +59,10 @@ export type TreeProps = {
   entries: NoteEntry[];
   current: string | null;
   isMarked: (entry: NoteEntry) => boolean;
+  /** What MY.UX wrote by itself and is not accepted yet, by note. */
+  written: ReadonlyMap<string, Written>;
+  /** A note's row as another part draws it; nothing for its name. */
+  rowOf: (path: string) => ReactNode;
   /** False — and said — while typing is unsaved. */
   mayChange: () => boolean;
   onOpen: (path: string) => void;
@@ -56,7 +73,8 @@ export type TreeProps = {
 };
 
 export function Tree(props: TreeProps) {
-  const { notes, brain, storeKey, entries, current, isMarked, mayChange, say } = props;
+  const { notes, brain, storeKey, entries, current, isMarked, written, rowOf, mayChange, say } =
+    props;
   const top = `brains/${brain}`;
   const [opened, setOpened] = useState<Set<string>>(() => {
     try {
@@ -101,15 +119,18 @@ export function Tree(props: TreeProps) {
     return map;
   }, [entries]);
 
-  // a closed folder shows the dot of a marked note inside it
+  // a closed folder shows the dot of a marked note inside it, or of one MY.UX wrote in — and says which
   const markedFolders = useMemo(() => {
-    const set = new Set<string>();
+    const said = new Map<string, string>();
     for (const e of entries) {
-      if (e.kind !== "note" || !isMarked(e)) continue;
-      for (let p = parentOf(e.path); p.length > top.length; p = parentOf(p)) set.add(p);
+      if (e.kind !== "note") continue;
+      const own = written.has(e.path);
+      if (!own && !isMarked(e)) continue;
+      for (let p = parentOf(e.path); p.length > top.length; p = parentOf(p))
+        if (!own || !said.has(p)) said.set(p, own ? WROTE_IN : OUTSIDE);
     }
-    return set;
-  }, [entries, isMarked, top]);
+    return said;
+  }, [entries, isMarked, written, top]);
 
   async function move(from: string, to: string, word: string) {
     const r = await notes.move(from, to);
@@ -233,8 +254,12 @@ export function Tree(props: TreeProps) {
           const name = shown(entry);
           const folder = entry.kind === "folder";
           const isOpen = folder && opened.has(entry.path);
-          const marked = folder ? !isOpen && markedFolders.has(entry.path) : isMarked(entry);
+          const wrote = folder ? undefined : written.get(entry.path);
+          const marked = folder
+            ? !isOpen && markedFolders.get(entry.path)
+            : !wrote && isMarked(entry) && OUTSIDE;
           const target = targetOf(entry);
+          const own = folder ? null : rowOf(entry.path);
           return (
             <li key={entry.path}>
               {renaming === entry.path ? (
@@ -255,7 +280,7 @@ export function Tree(props: TreeProps) {
                     style={{ paddingLeft: `${10 + depth * 14}px` }}
                     aria-current={!folder && current === entry.path}
                     aria-expanded={folder ? isOpen : undefined}
-                    title={marked ? "Changed outside since you last looked" : undefined}
+                    title={wrote ? wroteWords(wrote) : marked || undefined}
                     draggable
                     onDragOver={(e) => dragOver(e, target)}
                     onDragLeave={() => setOver((o) => (o === target ? null : o))}
@@ -277,7 +302,8 @@ export function Tree(props: TreeProps) {
                     onKeyDown={(e) => rowKeys(e, entry)}
                   >
                     {folder && <span className="desk-caret" aria-hidden="true" />}
-                    <span className="desk-name">{name}</span>
+                    {own || <span className="desk-name">{name}</span>}
+                    {wrote && <WroteMark file={wrote} />}
                     {marked && <span className="desk-dot" aria-hidden="true" />}
                   </button>
                   <button
@@ -315,8 +341,10 @@ export function Tree(props: TreeProps) {
         {render(top, 0)}
       </ul>
       {menu && (
-        <TreeMenu
-          menu={menu}
+        <ActionsMenu
+          of={shown(menu.entry)}
+          at={menu}
+          items={actionsOf(menu.entry)}
           close={() => setMenu(null)}
           act={(what) => {
             const { entry } = menu;
@@ -349,76 +377,17 @@ export function Tree(props: TreeProps) {
 
 type Act = "note" | "folder" | "rename" | "bin";
 
-/** The actions of one note or folder, where it was asked for: right-click, or its ⋯. */
-function TreeMenu({
-  menu,
-  close,
-  act,
-}: {
-  menu: Menu;
-  close: () => void;
-  act: (what: Act) => void;
-}) {
-  const box = useRef<HTMLDivElement>(null);
-  const items: { act: Act; name: string }[] = [
-    ...(menu.entry.kind === "folder"
-      ? [
-          { act: "note" as const, name: "New note here" },
-          { act: "folder" as const, name: "New folder here" },
-        ]
-      : []),
-    { act: "rename", name: "Rename" },
-    { act: "bin", name: "Move to bin" },
-  ];
-
-  useEffect(() => {
-    box.current?.querySelector("button")?.focus();
-    const away = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) close();
-    };
-    window.addEventListener("mousedown", away);
-    return () => window.removeEventListener("mousedown", away);
-  }, [close]);
-
-  function keys(event: KeyboardEvent) {
-    const buttons = [...(box.current?.querySelectorAll("button") ?? [])];
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if (event.key === "Escape" || event.key === "Tab") {
-      event.preventDefault();
-      close();
-    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      buttons[(at + step + buttons.length) % buttons.length]?.focus();
-    }
-  }
-
-  // drawn at the page's top: a panel that moves in would otherwise carry it off the pointer
-  return createPortal(
-    <div
-      ref={box}
-      className="desk-menu"
-      role="menu"
-      aria-label={`Actions for ${shown(menu.entry)}`}
-      style={{ left: menu.x, top: menu.y }}
-      onKeyDown={keys}
-      tabIndex={-1}
-    >
-      {items.map((item) => (
-        <button
-          key={item.act}
-          type="button"
-          role="menuitem"
-          className="desk-menu-item"
-          onClick={() => act(item.act)}
-        >
-          {item.name}
-        </button>
-      ))}
-    </div>,
-    document.body,
-  );
-}
+/** What may be done with a note, or with a folder. */
+const actionsOf = (entry: NoteEntry): { act: Act; name: string }[] => [
+  ...(entry.kind === "folder"
+    ? [
+        { act: "note" as const, name: "New note here" },
+        { act: "folder" as const, name: "New folder here" },
+      ]
+    : []),
+  { act: "rename", name: "Rename" },
+  { act: "bin", name: "Move to bin" },
+];
 
 /** A name typed in place: Enter or leaving it keeps it, Esc lets it go — answered once. */
 function NameField({

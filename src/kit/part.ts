@@ -12,31 +12,112 @@ export type PartCard = {
   id: string;
   name: string;
   version: string;
+  /** What it is, in a few words: its package's description. */
+  what: string;
   plug: number;
   needs: PartNeed[];
   runs: ("desktop" | "web")[];
 };
 
 /** The notes, as a part that names "notes" is given them. */
-export type PartNotes = Pick<Bridge, "brains" | "onChange"> & Bridge["notes"];
+export type PartNotes = Pick<Bridge, "brains" | "onChange" | "own"> & Bridge["notes"];
 
 /** What the core hands a part. */
 export type PartContext = {
   card: PartCard;
-  home: { name: string };
+  /** The home open; `key` tells it from another of the same name: for what a part keeps on this computer. */
+  home: { name: string; key: string };
   /** Given only to a part whose card names "notes". */
   notes?: PartNotes;
-  /** Opens one of the part's pages; its first, when none is named. */
+  /** Opens one of the part's pages; its first, when none is named. A part without pages opens the part that shows notes. */
   open(page?: string): void;
-  /** Back to the dashboard. */
+  /**
+   * Shows a note in the part that shows notes — the Desk — opening its page, at a line if one
+   * is named; `where` is that part's name, for a button's words. Given to a part whose card
+   * names "notes" while another part that is on shows notes; absent otherwise.
+   */
+  showNote?: { where: string; open(path: string, line?: number): void };
+  /** Opens the modules page: what may be added to the home. Absent while there is nothing to add. */
+  modules?(): void;
+  /** Back to the deck. */
   leave(): void;
 };
 
 export type PartPage = { id: string; title: string; Page: ComponentType };
 
+/** A place asked for in a note: its line; `key` tells two asks for the same line apart. */
+export type Jump = { line: number; key: number };
+
 /**
- * What a part gives the core: its tile for the deck, its pages — the first opens from its tab —
- * and, if it has one, a short count for its tab.
+ * What a part adds where notes are shown — the Desk: its own way of showing certain notes, a
+ * block above a brain's tree, a page of its own in the note's place. The Desk keeps the note:
+ * its text, whether it is saved, what changed on disk. Everything drawn here stands inside the
+ * adding part, so `usePart()` gives that part's own context; what breaks is held, as everywhere.
+ */
+export type NotesAddition = {
+  /** The notes it shows its own way. */
+  fits(path: string): boolean;
+  /** That way's name, beside Live and Source: "Log". */
+  name: string;
+  /** Whether the note at `now` is the one that stood at `was`, renamed from outside: open, it is followed. */
+  same?(was: string, now: string): boolean;
+  /** The note, shown its own way. `onText` is typing: the Desk's Save keeps it. */
+  View: ComponentType<{
+    path: string;
+    text: string;
+    jump?: Jump;
+    onText(text: string): void;
+    /** A few words for the note's foot: where the person is. */
+    onWhere(words: string): void;
+  }>;
+  /** The note's name, over it. */
+  Head?: ComponentType<{ path: string; text: string }>;
+  /** Beside the note, above its links. */
+  Side?: ComponentType<{ path: string; text: string }>;
+  /** Such a note's row in the tree. */
+  Row?: ComponentType<{ path: string }>;
+  /** Above a brain's tree; nothing for a brain it has nothing to say about. `page`: its page is open. */
+  Block?: ComponentType<{
+    brain: string;
+    open: string | null;
+    page: boolean;
+    onOpen(path: string): void;
+    onPage(): void;
+  }>;
+  /** A page of its own, in the note's place, and what stands beside it. */
+  Page?: ComponentType<{ onOpen(path: string): void; onClose(): void }>;
+  PageSide?: ComponentType;
+};
+
+/** An addition as the part that shows notes is given it: whose it is, its pieces held. */
+export type NotesAdded = NotesAddition & { id: string };
+
+/**
+ * A module: a part a person adds to their home when they want it. The modules page shows what
+ * it is, what it writes into the home and how it is used, before anything is written.
+ */
+export type Module = {
+  /** What it is, in one line. */
+  what: string;
+  /** The name its brain is offered. */
+  brain: string;
+  /** What its brain is for. */
+  brainFor: string;
+  /** Its rules for an AI: a note at its brain's top. A brain already holding it is taken as it is. */
+  rules: { name: string; text: string; what: string };
+  /** The line AGENTS.md is given, with the import that brings the rules in. */
+  line(rules: string): string;
+  /** How it is used, step by step. */
+  guide: { title: string; text: string }[];
+  /** What stays when it is taken out again. */
+  stays: string;
+  /** A picture of it, drawn small. */
+  Picture?: ComponentType;
+};
+
+/**
+ * What a part gives the core: its tile for the deck, its pages — the first opens from its tab;
+ * without a page it has no tab — and, if it has one, a short count for its tab.
  */
 export type PartDefinition = {
   Tile: ComponentType;
@@ -46,6 +127,15 @@ export type PartDefinition = {
   wide?: boolean;
   /** Its icon on the top bar, 24 by 24, drawn in currentColor. */
   icon?: ReactNode;
+  /** What it adds where notes are shown. */
+  forNotes?: NotesAddition;
+  /** Given, the part is a module: off until the person adds it to their home. */
+  module?: Module;
+  /**
+   * It shows a note when another part asks — on its first page, reading the ask with
+   * `useNoteAsked()`. The first part that is on and says so is the one asked.
+   */
+  showsNotes?: boolean;
 };
 
 export function definePart(definition: PartDefinition): PartDefinition {
@@ -53,6 +143,23 @@ export function definePart(definition: PartDefinition): PartDefinition {
 }
 
 export const PartReact = createContext<PartContext | null>(null);
+
+/** A note another part asked to be shown; `at` tells two asks for the same note apart. */
+export type NoteAsked = { path: string; line?: number; at: number };
+
+export const NoteAskedReact = createContext<NoteAsked | null>(null);
+
+/** Inside the part that shows notes: the note another part asked it to show, while its page is open. */
+export function useNoteAsked(): NoteAsked | null {
+  return useContext(NoteAskedReact);
+}
+
+export const NotesAddedReact = createContext<NotesAdded[]>([]);
+
+/** Inside the part that shows notes: what the other parts that are on add there. */
+export function useNotesAdded(): NotesAdded[] {
+  return useContext(NotesAddedReact);
+}
 
 /** Inside a part: what the core handed it. */
 export function usePart(): PartContext {

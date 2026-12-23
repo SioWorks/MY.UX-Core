@@ -8,7 +8,7 @@ import {
   type ViewUpdate,
   WidgetType,
 } from "@codemirror/view";
-import { linksIn, resolve } from "@myux/kit";
+import { type Link, linksIn, resolve } from "@myux/kit";
 
 // THE LIVE VIEW: the note as it reads. Headings, bold, quotes and links show as
 // what they are; their marks — #, **, >, [ ](…), [[ ]] — are hidden on every line
@@ -16,9 +16,17 @@ import { linksIn, resolve } from "@myux/kit";
 // Away from the editor, every line reads clean.
 // The text in the file is never changed by it: only how it is shown.
 
-/** What the editor knows about the notes around it: which note it is, and every other. */
-/** What the editor knows about the notes around it: which note it is, every other, and whether it is of the foundation, where `@` imports count. */
-export type LinkContext = { path: string; notes: readonly string[]; imports?: boolean };
+/**
+ * What the editor knows about the notes around it: which note it is, every other, and whether it
+ * is of the foundation, where `@` imports count. `partly`: there are more files than these, so a
+ * link leading to none of them is not called missing.
+ */
+export type LinkContext = {
+  path: string;
+  notes: readonly string[];
+  imports?: boolean;
+  partly?: boolean;
+};
 
 export const linkContext = Facet.define<LinkContext, LinkContext>({
   combine: (values) => values[values.length - 1] ?? { path: "", notes: [] },
@@ -55,6 +63,8 @@ function decorate(view: EditorView): DecorationSet {
     for (let n = a; n <= b; n++) writing.add(n);
   }
   const out: Range<Decoration>[] = [];
+  const leads = (link: Link) =>
+    context.partly || resolve(context.path, link, context.notes) !== null;
   const hide = (from: number, to: number) => {
     if (to > from) out.push(hidden.range(from, to));
   };
@@ -102,8 +112,7 @@ function decorate(view: EditorView): DecorationSet {
             const close = node.from + 1 + link.text.length;
             hide(node.from, open);
             if (close > open) {
-              const found = resolve(context.path, link, context.notes) !== null;
-              out.push(linkMark("path", found).range(open, close));
+              out.push(linkMark("path", leads(link)).range(open, close));
             }
             hide(close, node.to);
             return false;
@@ -116,8 +125,7 @@ function decorate(view: EditorView): DecorationSet {
       const line = state.doc.lineAt(pos);
       for (const link of linksIn(line.text, context.imports)) {
         if (link.kind !== "import") continue;
-        const found = resolve(context.path, link, context.notes) !== null;
-        out.push(linkMark("import", found).range(line.from + link.from, line.from + link.to));
+        out.push(linkMark("import", leads(link)).range(line.from + link.from, line.from + link.to));
       }
       if (!writing.has(line.number)) {
         for (const link of linksIn(line.text)) {
@@ -127,9 +135,8 @@ function decorate(view: EditorView): DecorationSet {
           const raw = line.text.slice(link.from, link.to);
           const bar = raw.indexOf("|");
           const shownFrom = bar >= 0 ? start + bar + 1 : start + 2;
-          const found = resolve(context.path, link, context.notes) !== null;
           hide(start, shownFrom);
-          out.push(linkMark("name", found).range(shownFrom, end - 2));
+          out.push(linkMark("name", leads(link)).range(shownFrom, end - 2));
           hide(end - 2, end);
         }
       }
@@ -152,6 +159,8 @@ export const liveView = ViewPlugin.fromClass(
         update.selectionSet ||
         update.viewportChanged ||
         update.focusChanged ||
+        // a long note is read on in the background: its marks further down are known only then
+        syntaxTree(update.startState) !== syntaxTree(update.state) ||
         update.startState.facet(linkContext) !== update.state.facet(linkContext)
       ) {
         this.decorations = decorate(update.view);

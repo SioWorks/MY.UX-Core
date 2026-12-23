@@ -13,11 +13,16 @@ const myux: Bridge = {
   brains: {
     list: () => ipcRenderer.invoke(CHANNEL.brainsList),
     make: (name) => ipcRenderer.invoke(CHANNEL.brainsMake, name),
+    holds: (name) => ipcRenderer.invoke(CHANNEL.brainsHolds, name),
+    trash: (name) => ipcRenderer.invoke(CHANNEL.brainsTrash, name),
   },
   notes: {
     list: (brain) => ipcRenderer.invoke(CHANNEL.notesList, brain),
     read: (path) => ipcRenderer.invoke(CHANNEL.notesRead, path),
-    save: (path, text, basedOn) => ipcRenderer.invoke(CHANNEL.notesSave, path, text, basedOn),
+    save: (path, text, basedOn, why) =>
+      ipcRenderer.invoke(CHANNEL.notesSave, path, text, basedOn, why),
+    written: () => ipcRenderer.invoke(CHANNEL.notesWritten),
+    accept: (paths) => ipcRenderer.invoke(CHANNEL.notesAccept, paths),
     all: () => ipcRenderer.invoke(CHANNEL.notesAll),
     search: (query) => ipcRenderer.invoke(CHANNEL.notesSearch, query),
     pointedFrom: (path) => ipcRenderer.invoke(CHANNEL.notesPointedFrom, path),
@@ -25,7 +30,11 @@ const myux: Bridge = {
     move: (from, to) => ipcRenderer.invoke(CHANNEL.notesMove, from, to),
     trash: (path) => ipcRenderer.invoke(CHANNEL.notesTrash, path),
     foundation: () => ipcRenderer.invoke(CHANNEL.notesFoundation),
-    makeFoundation: () => ipcRenderer.invoke(CHANNEL.notesMakeFoundation),
+    makeFoundation: (why) => ipcRenderer.invoke(CHANNEL.notesMakeFoundation, why),
+  },
+  own: {
+    read: () => ipcRenderer.invoke(CHANNEL.ownRead),
+    seen: (names) => ipcRenderer.invoke(CHANNEL.ownSeen, names),
   },
   look: {
     choosePicture: () => ipcRenderer.invoke(CHANNEL.lookChoose),
@@ -34,6 +43,7 @@ const myux: Bridge = {
   choices: {
     read: () => ipcRenderer.invoke(CHANNEL.choicesRead),
     switchPart: (id, on) => ipcRenderer.invoke(CHANNEL.choicesSwitch, id, on),
+    addModule: (id, added) => ipcRenderer.invoke(CHANNEL.choicesAdd, id, added),
     setLook: (look) => ipcRenderer.invoke(CHANNEL.choicesLook, look),
   },
   onChange: (listener) => {

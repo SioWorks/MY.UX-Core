@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The Desk: your brains — folders of notes, read and written.",
+  "description": "Your brains: folders of notes, read and written.",
   "myux": {
     "id": "desk",
     "name": "Desk",

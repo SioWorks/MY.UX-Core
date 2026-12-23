@@ -9,14 +9,24 @@ export const HEADINGS = /^#{1,6} /;
 export const LISTS = /^(?:[-*+]|\d+\.) /;
 export const QUOTE = /^> /;
 
+/** Whether a mark stands on both sides. Bold and cursive share the asterisk: one is cursive, two are bold, three are both. */
+export function stands(mark: string, before: string, after: string): boolean {
+  if (!mark.startsWith("*")) return before.endsWith(mark) && after.startsWith(mark);
+  const stars = Math.min(
+    /\*{0,3}$/.exec(before)?.[0].length ?? 0,
+    /^\*{0,3}/.exec(after)?.[0].length ?? 0,
+  );
+  return mark === "**" ? stars >= 2 : stars % 2 === 1;
+}
+
 /** Wraps each selection in a mark — **, *, ~~, ` — or takes it off where it is. */
 export function wrap(view: EditorView, mark: string): void {
   const { state } = view;
   view.dispatch(
     state.changeByRange((range) => {
-      const before = state.sliceDoc(Math.max(0, range.from - mark.length), range.from);
-      const after = state.sliceDoc(range.to, range.to + mark.length);
-      if (before === mark && after === mark) {
+      const before = state.sliceDoc(Math.max(0, range.from - 3), range.from);
+      const after = state.sliceDoc(range.to, range.to + 3);
+      if (stands(mark, before, after)) {
         return {
           changes: [
             { from: range.from - mark.length, to: range.from },

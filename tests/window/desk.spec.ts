@@ -332,14 +332,17 @@ test("the foundation: made with a home, read in order, its imports followed and 
 
   // A new home has one: the rules in AGENTS.md, for every AI; CLAUDE.md brings them to Claude.
   expect(read("CLAUDE.md")).toBe("@AGENTS.md\n");
-  expect(read("AGENTS.md")).toContain("The rules for any AI that works in this folder.");
+  expect(read("AGENTS.md")).toContain("My rules for any AI that works in this folder.");
   await openDesk(page);
   const found = page.getByRole("region", { name: "Foundation" });
   await expect(found).toContainText("Always read");
   await expect(found.getByRole("list").getByRole("button")).toHaveText([
-    /^CLAUDE\.md1 w$/,
-    /^AGENTS\.md\d+ wbrought in by CLAUDE\.md$/,
+    /^1CLAUDE\.md1$/,
+    /^2AGENTS\.md\d+brought in by CLAUDE\.md$/,
   ]);
+  await expect(found.getByRole("button", { name: /^Always read/ })).toContainText(
+    /2 files · \d+ words/,
+  );
 
   // A rules note brought in from outside: listed beneath what brings it in.
   mkdirSync(path.join(home, "brains", "Rules"), { recursive: true });
@@ -349,9 +352,9 @@ test("the foundation: made with a home, read in order, its imports followed and 
     "# Rules\n\nAlways: @brains/Rules/how\\ we\\ work.md\n",
   );
   await expect(found.getByRole("list").getByRole("button")).toHaveText([
-    /^CLAUDE\.md/,
-    /^AGENTS\.md/,
-    /^how we work\.md5 wbrought in by AGENTS\.md$/,
+    /^1CLAUDE\.md/,
+    /^2AGENTS\.md/,
+    /^3how we work\.md5brought in by AGENTS\.md$/,
   ]);
 
   // Opened from the foundation: its import is a link — listed, followed, and pointing back.
@@ -379,9 +382,9 @@ test("the foundation: made with a home, read in order, its imports followed and 
   await expect(page.getByRole("status")).toHaveText("Renamed. 1 link in 1 note written anew.");
   expect(read("AGENTS.md")).toBe("# Rules\n\nAlways: @brains/Rules/the\\ rules.md\n");
   await expect(found.getByRole("list").getByRole("button")).toHaveText([
-    /^CLAUDE/,
-    /^AGENTS/,
-    /^the rules\.md/,
+    /^1CLAUDE/,
+    /^2AGENTS/,
+    /^3the rules\.md/,
   ]);
 
   // What leads nowhere, or out of the home, is named.
@@ -529,6 +532,11 @@ test("the spine: brains made and opened, their colours and counts; always read f
   await expect(spine(page, "Ideas")).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".desk-column").getByText("today", { exact: true })).toBeVisible();
 
+  // Always read stands above the brain, in a frame of its own.
+  const top = async (selector: string) =>
+    (await page.locator(selector).first().boundingBox())?.y ?? Number.NaN;
+  expect(await top(".desk-foundation")).toBeLessThan(await top(".desk-column-head"));
+
   // Always read: folded to its one line by the ring, shown again by its own line.
   const found = page.getByRole("region", { name: "Foundation" });
   await expect(found.getByRole("button", { name: "CLAUDE.md" })).toBeVisible();
@@ -550,5 +558,280 @@ test("the spine: brains made and opened, their colours and counts; always read f
   await spine(page, "Ideas").click();
   await expect(page.getByRole("searchbox", { name: "Search the brains" })).toBeVisible();
   await expect(spine(page, "Ideas")).toHaveAttribute("aria-pressed", "true");
+  await app.close();
+});
+
+test("a brain deleted: asked first, with what goes along; put in the bin, whole", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await makeHome(app, page, home);
+  const brains = path.join(home, "brains");
+  mkdirSync(path.join(brains, "Rules"), { recursive: true });
+  mkdirSync(path.join(brains, "Work", ".git"), { recursive: true });
+  writeFileSync(path.join(brains, "Rules", "ours.md"), "See [the plan](../Work/plan.md).\n");
+  writeFileSync(path.join(brains, "Work", "plan.md"), "The harbour.\n");
+  writeFileSync(path.join(brains, "Work", "sketch.png"), "x");
+  writeFileSync(path.join(home, "AGENTS.md"), "# Rules\n\nAlways: @brains/Rules/ours.md\n");
+  // The check's bin is a scratch one, never the computer's; the first time, the computer refuses.
+  await app.evaluate(({ shell }) => {
+    const fs = process.getBuiltinModule("node:fs");
+    const kept = globalThis as { binned?: string[] };
+    let refused = false;
+    shell.trashItem = async (full: string) => {
+      if (!refused) {
+        refused = true;
+        throw new Error("in use");
+      }
+      kept.binned = [...(kept.binned ?? []), full];
+      fs.rmSync(full, { recursive: true });
+    };
+  });
+  await openDesk(page);
+  await spine(page, "Work").click();
+  await page.getByRole("button", { name: "plan", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "The note" })).toHaveText("The harbour.");
+
+  // From the brain's ⋯: what it holds, all of it, and what points into it. Kept, nothing happens.
+  await page.getByRole("button", { name: "Actions for the brain Work" }).click();
+  await page.getByRole("menuitem", { name: "Delete brain…" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Delete Work" });
+  await expect(ask).toContainText(
+    "It holds 1 note, 1 file MY.UX does not show and its git history.",
+  );
+  await expect(ask).toContainText("1 note elsewhere points into it.");
+  await expect(ask).toContainText("It goes to the bin, where it can be taken back.");
+  await expect(ask.getByRole("button", { name: "Keep" })).toBeFocused();
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`desk-delete-${process.platform}.png`) });
+  await ask.getByRole("button", { name: "Keep" }).click();
+  await expect(ask).toHaveCount(0);
+  expect(existsSync(path.join(brains, "Work", "plan.md"))).toBe(true);
+
+  // From the spine, by a right-click. Not while typing is unsaved; a refusal of the computer is said.
+  const start = async (name: string) => {
+    await spine(page, name).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete brain…" }).click();
+    await page
+      .getByRole("alertdialog", { name: `Delete ${name}` })
+      .getByRole("button", { name: "Delete brain" })
+      .click();
+  };
+  const said = page.locator(".desk-column").getByRole("status");
+  await page.getByRole("textbox", { name: "The note" }).fill("Unsaved.");
+  await start("Work");
+  await expect(said).toHaveText("Save first.");
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await start("Work");
+  await expect(said).toHaveText("The computer did not take it into the bin.");
+  expect(existsSync(path.join(brains, "Work", "plan.md"))).toBe(true);
+  await start("Work");
+  await expect(said).toHaveText("“Work” is in the bin.");
+  expect(await app.evaluate(() => (globalThis as { binned?: string[] }).binned)).toEqual([
+    path.join(brains, "Work"),
+  ]);
+  await expect(spine(page, "Work")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "The note" })).toHaveCount(0);
+  await expect(spine(page, "Rules")).toHaveAttribute("aria-pressed", "true");
+
+  // What an AI always reads from a brain is named before; afterwards its place says it is not there.
+  await page.getByRole("button", { name: "Actions for the brain Rules" }).click();
+  await page.getByRole("menuitem", { name: "Delete brain…" }).click();
+  const rules = page.getByRole("alertdialog", { name: "Delete Rules" });
+  await expect(rules).toContainText(
+    "An AI always reads ours from it, and would no longer find it.",
+  );
+  await rules.getByRole("button", { name: "Delete brain" }).click();
+  await expect(page.getByRole("region", { name: "Foundation" })).toContainText("ours.mdnot there");
+  await expect(page.getByRole("textbox", { name: "New brain's name" })).toBeVisible();
+
+  // Its ×: the line goes out of the file that asks for it, whole; undone, it is back as it was.
+  const agents = path.join(home, "AGENTS.md");
+  const found = page.getByRole("region", { name: "Foundation" });
+  const forget = found.getByRole("button", { name: "Take ours.md out of AGENTS.md" });
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`desk-forget-${process.platform}.png`) });
+  await forget.click();
+  await expect(said).toContainText("AGENTS.md no longer asks for ours.md.");
+  await expect(forget).toHaveCount(0);
+  expect(readFileSync(agents, "utf8")).toBe("# Rules\n");
+  await said.getByRole("button", { name: "Undo" }).click();
+  await expect(forget).toBeVisible();
+  expect(readFileSync(agents, "utf8")).toBe("# Rules\n\nAlways: @brains/Rules/ours.md\n");
+  await forget.click();
+  await expect(found.getByRole("list").getByRole("listitem")).toHaveCount(2);
+  await app.close();
+});
+
+test("what MY.UX writes by itself: marked in the lists and in the file, until it is accepted", async () => {
+  const home = path.join(root, "home");
+  let { app, page } = await launch(path.join(root, "user"));
+  await makeHome(app, page, home);
+  const at = (...names: string[]) => path.join(home, "brains", ...names);
+  mkdirSync(at("Garden", "Beds"), { recursive: true });
+  mkdirSync(at("House"), { recursive: true });
+  writeFileSync(at("Garden", "Beds", "roses.md"), "Red.\n");
+  writeFileSync(at("House", "vase.md"), "For [roses](../Garden/Beds/roses.md).\n");
+  writeFileSync(
+    at("Garden", "plan.md"),
+    "# The plan\n\nFirst the [roses](Beds/roses.md), then the hedge.\n\nThe last word.\n",
+  );
+  const agents = path.join(home, "AGENTS.md");
+  writeFileSync(agents, "# Rules\n\nAlways: @brains/House/gone.md\n\nBe kind.\n");
+  await openDesk(page);
+  await spine(page, "Garden").click();
+  const note = page.getByRole("textbox", { name: "The note" });
+  const bar = page.getByRole("region", { name: "Written by MY.UX" });
+  const row = (name: string) => page.locator(".desk-tree .desk-row", { hasText: name });
+  const mark = (name: string) => row(name).locator(".desk-wrote");
+  const marked = note.locator(".cm-wrote");
+
+  // What the person writes is never marked.
+  await row("plan").click();
+  await note.press("ControlOrMeta+End");
+  await page.keyboard.type("Mine.");
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(bar).toHaveCount(0);
+
+  // A rename: the link mended in it is marked in the tree, on the other brain's spine, and in the file.
+  await row("Beds").click();
+  await row("roses").press("F2");
+  await page.getByRole("textbox", { name: "New name for roses" }).fill("tulips");
+  await page.keyboard.press("Enter");
+  await expect(mark("plan")).toHaveText("±1");
+  await expect(row("plan")).toHaveAttribute("title", "MY.UX changed 1 line");
+  await expect(spine(page, "House").locator(".desk-spine-wrote")).toBeVisible();
+  await expect(bar).toContainText("MY.UX changed 1 line");
+  await expect(bar).toContainText("roses is now tulips");
+  await expect(marked).toHaveCount(1);
+  await expect(marked.locator("del")).toHaveText("[roses](Beds/roses.md)");
+  await expect(marked.locator(".cm-wrote-now")).toHaveText("tulips");
+  const mended = "First the [tulips](Beds/tulips.md), then the hedge.";
+  expect(readFileSync(at("Garden", "plan.md"), "utf8")).toContain(`\n${mended}\n`);
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`desk-wrote-${process.platform}.png`) });
+
+  // Typed into, saved, started again: the mark stays on its line.
+  await marked.click({ position: { x: 14, y: 10 } });
+  await page.keyboard.type("Soon: ");
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(marked).toHaveCount(1);
+  await app.close();
+  ({ app, page } = await launch(path.join(root, "user")));
+  await openDesk(page);
+  await spine(page, "Garden").click();
+  await page.locator(".desk-tree .desk-row", { hasText: "plan" }).click();
+  await expect(page.locator(".cm-wrote")).toHaveCount(1);
+  await expect(page.locator(".cm-wrote")).toContainText("Soon: First the");
+
+  // Something taken out: struck through where it stood; what an AI always reads is marked in its frame.
+  const found = page.getByRole("region", { name: "Foundation" });
+  await found.getByRole("button", { name: "Take gone.md out of AGENTS.md" }).click();
+  const rules = found.getByRole("button", { name: "AGENTS.md", exact: true });
+  await expect(rules.locator(".desk-wrote")).toHaveText("−1");
+  await rules.click();
+  const now = page.getByRole("region", { name: "Written by MY.UX" });
+  await expect(now).toContainText("MY.UX took out 1 line");
+  await expect(page.locator(".cm-wrote-out del")).toHaveText("Always: @brains/House/gone.md");
+  expect(readFileSync(agents, "utf8")).toBe("# Rules\n\nBe kind.\n");
+
+  // Accepted: the marks of this file go, and the file stays letter for letter; then all the others.
+  await now.getByRole("button", { name: "Accept changes" }).click();
+  await expect(now).toHaveCount(0);
+  await expect(page.locator(".cm-wrote-out")).toHaveCount(0);
+  await expect(rules.locator(".desk-wrote")).toHaveCount(0);
+  expect(readFileSync(agents, "utf8")).toBe("# Rules\n\nBe kind.\n");
+  await page.locator(".desk-tree .desk-row", { hasText: "plan" }).click();
+  const before = readFileSync(at("House", "vase.md"), "utf8");
+  await now.getByRole("button", { name: "Accept all 2 files" }).click();
+  await expect(now).toHaveCount(0);
+  await expect(page.locator(".desk-wrote")).toHaveCount(0);
+  await expect(page.locator(".desk-spine-wrote")).toHaveCount(0);
+  expect(readFileSync(at("House", "vase.md"), "utf8")).toBe(before);
+  await app.close();
+});
+
+test("MY.UX's own files: read, never written; what an update changed marked until seen", async () => {
+  const home = path.join(root, "home");
+  const user = path.join(root, "user");
+  // as an earlier version was seen: the rules without their last line, and one line in other words
+  const rules = readFileSync("AGENTS.md", "utf8");
+  const lines = rules.trimEnd().split("\n");
+  const last = lines.at(-1) ?? "";
+  const earlier = lines.slice(0, -1).map((l) => (l === "## Laws" ? "## Our laws" : l));
+  mkdirSync(user, { recursive: true });
+  writeFileSync(
+    path.join(user, "own-seen.json"),
+    JSON.stringify({ "AGENTS.md": { version: "0.0.9", text: `${earlier.join("\n")}\n` } }),
+  );
+  const { app, page } = await launch(user);
+  await makeHome(app, page, home);
+  mkdirSync(path.join(home, "brains", "Work"));
+  writeFileSync(path.join(home, "brains", "Work", "today.md"), "Today.\n");
+  await openDesk(page);
+  const note = page.getByRole("textbox", { name: "The note" });
+  await page.getByRole("button", { name: "today", exact: true }).click();
+  await note.fill("mine, unsaved");
+
+  // Behind MY.UX's own sign, which says that something changed; the home's own files stand apart.
+  const sign = page.getByRole("button", { name: "MY.UX's own files" });
+  await expect(sign.locator(".desk-spine-wrote")).toBeVisible();
+  await sign.click();
+  const own = page.getByRole("region", { name: "MY.UX's own files" });
+  await expect(own.getByRole("button")).toHaveCount(3);
+  await expect(page.getByRole("region", { name: "Foundation" })).toHaveCount(0);
+  await expect(own.getByRole("button", { name: "README.md" }).locator(".desk-wrote")).toHaveCount(
+    0,
+  );
+  await own.getByRole("button", { name: "AGENTS.md" }).click();
+  const file = page.getByRole("region", { name: "MY.UX's own file", exact: true });
+  await expect(file).toContainText("Read only");
+  const bar = file.getByRole("region", { name: "Changed by an update" });
+  await expect(bar).toContainText("MY.UX added 1 line and changed 1 line");
+  await expect(bar).toContainText("since 0.0.9");
+  await expect(file.locator(".cm-wrote").first()).toContainText("Laws");
+  // far down a long file, Live hides the marks there too
+  await expect(note).not.toContainText("**");
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`own-${process.platform}.png`) });
+
+  // Typed into, nothing changes: here and on disk.
+  await note.click();
+  await page.keyboard.type("typed");
+  await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("ControlOrMeta+b");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(note).not.toContainText("typed");
+  await file.getByRole("button", { name: "Source" }).click();
+  await expect(note).toContainText(
+    "Every change keeps these. A change that cannot is discussed first.",
+  );
+  await expect(note).not.toContainText("****");
+  await file.getByRole("button", { name: "Live" }).click();
+  expect(readFileSync("AGENTS.md", "utf8")).toBe(rules);
+
+  // README leads to the licence too, which is there though it is not among the three.
+  await own.getByRole("button", { name: "README.md" }).click();
+  await note.press("ControlOrMeta+End");
+  await expect(note.locator(".cm-md-link", { hasText: "LICENSE" })).toHaveCount(1);
+  await expect(note.locator(".cm-md-link.missing")).toHaveCount(0);
+  await own.getByRole("button", { name: "AGENTS.md" }).click();
+
+  // Seen: no mark any more, and none after MY.UX is opened again.
+  await bar.getByRole("button", { name: "Mark as seen" }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(sign.locator(".desk-spine-wrote")).toHaveCount(0);
+  const kept = JSON.parse(readFileSync(path.join(user, "own-seen.json"), "utf8"));
+  expect(kept["AGENTS.md"].text).toBe(rules);
+  expect(kept["AGENTS.md"].text).toContain(last);
+
+  // Back to the brain: the note stands as it was left, its typing unsaved.
+  await spine(page, "Work").click();
+  await expect(own).toHaveCount(0);
+  await expect(note).toHaveText("mine, unsaved");
+  expect(readFileSync(path.join(home, "brains", "Work", "today.md"), "utf8")).toBe("Today.\n");
   await app.close();
 });

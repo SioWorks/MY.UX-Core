@@ -1,10 +1,11 @@
-import { lstat, mkdir, readdir, rename } from "node:fs/promises";
+import { lstat, mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
-import type { Moved } from "../shared/bridge";
-import { mendLinks } from "../shared/links";
+import type { BrainHolds, Moved } from "../shared/bridge";
+import { linksIn, mendLinks, resolve } from "../shared/links";
 import { foundationSet } from "./foundation";
 import { clashes, namesOf, PATH_LIMIT, Refused, within } from "./guard";
-import { allNotes, BRAINS, readNote, saveNote } from "./notes";
+import { allNotes, BRAINS, listBrains, readNote, saveNote } from "./notes";
+import { moveHeld } from "./swap";
 
 // THE TREE'S CHANGES: a folder made, a note or folder moved or renamed — every
 // link that led to it mended — and either put in the system's bin. Only inside
@@ -40,6 +41,12 @@ async function taken(full: string): Promise<boolean> {
   }
 }
 
+/** Whether two names on the disk are one and the same thing: a disk that does not tell capitals apart sees one. */
+async function isSame(a: string, b: string): Promise<boolean> {
+  const [one, other] = await Promise.all([lstat(a), lstat(b)]);
+  return one.dev === other.dev && one.ino === other.ino;
+}
+
 /** Makes an empty folder inside a brain — never over anything, or beside one differing only in capitals. */
 export async function makeFolder(home: string, relative: string): Promise<string> {
   const names = insideBrain(relative);
@@ -56,9 +63,15 @@ export async function makeFolder(home: string, relative: string): Promise<string
  * Moves or renames a note or a folder inside the brains. Every note whose
  * links led to what moved — and every moved note whose own paths no longer
  * lead where they led — is written anew, over the version it was read at; a
- * note changed in the meantime is left alone.
+ * note changed in the meantime is left alone. `wrote` is told of each, with
+ * what it held before.
  */
-export async function moveEntry(home: string, from: string, to: string): Promise<Moved> {
+export async function moveEntry(
+  home: string,
+  from: string,
+  to: string,
+  wrote?: (path: string, before: string, after: string) => Promise<void>,
+): Promise<Moved> {
   insideBrain(from);
   const toNames = insideBrain(to);
   const fromFull = await within(home, from);
@@ -74,6 +87,9 @@ export async function moveEntry(home: string, from: string, to: string): Promise
     if (clashes(toNames[toNames.length - 1] ?? "", await readdir(path.dirname(toFull)))) {
       throw new Refused("same-name");
     }
+  } else if ((await taken(toFull)) && !(await isSame(fromFull, toFull))) {
+    // a disk that tells capitals apart may hold both: neither is written over
+    throw new Refused("exists");
   }
 
   const moved = (p: string) =>
@@ -84,7 +100,13 @@ export async function moveEntry(home: string, from: string, to: string): Promise
   if (after.some((p) => p.length > PATH_LIMIT)) throw new Refused("too-long");
 
   // what is to be written, worked out before anything moves
-  const writes: { path: string; text: string; version: string; mended: number }[] = [];
+  const writes: {
+    path: string;
+    before: string;
+    text: string;
+    version: string;
+    mended: number;
+  }[] = [];
   for (const note of before) {
     let read: Awaited<ReturnType<typeof readNote>>;
     try {
@@ -104,6 +126,7 @@ export async function moveEntry(home: string, from: string, to: string): Promise
     if (mended.mended > 0) {
       writes.push({
         path: moved(note),
+        before: read.text,
         text: mended.text,
         version: read.version,
         mended: mended.mended,
@@ -114,10 +137,15 @@ export async function moveEntry(home: string, from: string, to: string): Promise
   if (onlyCapitals) {
     // a case-insensitive disk sees one name: step aside first
     const aside = path.join(path.dirname(fromFull), `.${path.basename(fromFull)}.myux-moving`);
-    await rename(fromFull, aside);
-    await rename(aside, toFull);
+    await moveHeld(fromFull, aside);
+    try {
+      await moveHeld(aside, toFull);
+    } catch (error) {
+      await moveHeld(aside, fromFull); // back where it stood: never left hidden
+      throw error;
+    }
   } else {
-    await rename(fromFull, toFull);
+    await moveHeld(fromFull, toFull);
   }
 
   const notes: string[] = [];
@@ -128,8 +156,9 @@ export async function moveEntry(home: string, from: string, to: string): Promise
       notes.push(w.path);
       links += w.mended;
     } catch {
-      // changed by someone else in the meantime: theirs stands
+      continue; // changed by someone else in the meantime: theirs stands
     }
+    await wrote?.(w.path, w.before, w.text);
   }
   return { path: to, links, notes };
 }
@@ -145,4 +174,54 @@ export async function trashEntry(
   await kindOf(full);
   await toBin(full);
   return relative;
+}
+
+/** A brain's folder, whole: one name, right under `brains/`, a real folder and no shortcut. */
+async function brainFolder(home: string, name: string): Promise<string> {
+  if (!(await listBrains(home)).includes(name)) throw new Refused("missing");
+  return within(home, `${BRAINS}/${name}`);
+}
+
+/** What goes along with a brain: its notes, the files MY.UX does not show, its git history; and how many notes elsewhere point into it. */
+export async function brainHolds(home: string, name: string): Promise<BrainHolds> {
+  const top = await brainFolder(home, name);
+  const held: BrainHolds = { notes: 0, others: 0, git: false, pointing: 0 };
+  const all = await allNotes(home);
+  const inside = `${BRAINS}/${name}/`;
+  held.notes = all.filter((p) => p.startsWith(inside)).length;
+  let files = 0;
+  async function count(dir: string): Promise<void> {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      if (e.name === ".git") held.git = true;
+      else if (e.isDirectory()) await count(path.join(dir, e.name));
+      else if (e.name !== ".DS_Store" && e.name !== "Thumbs.db") files++;
+    }
+  }
+  await count(top);
+  held.others = Math.max(0, files - held.notes);
+  const foundation = await foundationSet(home);
+  for (const note of all) {
+    if (note.startsWith(inside)) continue;
+    let text: string;
+    try {
+      ({ text } = await readNote(home, note));
+    } catch {
+      continue; // not a note MY.UX could read: it points nowhere
+    }
+    const points = linksIn(text, foundation.has(note)).some((link) =>
+      resolve(note, link, all)?.startsWith(inside),
+    );
+    if (points) held.pointing++;
+  }
+  return held;
+}
+
+/** Puts a brain into the system's bin, its whole folder, through `toBin`. Never `brains/` itself, never a folder inside a brain. */
+export async function trashBrain(
+  home: string,
+  name: string,
+  toBin: (full: string) => Promise<void>,
+): Promise<string> {
+  await toBin(await brainFolder(home, name));
+  return name;
 }

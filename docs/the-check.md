@@ -22,8 +22,10 @@
 - nothing goes wrong in the window while it loads — the page is loaded again once listening, so an error while loading is caught too;
 - **the window has no Node:** `require` and `process` do not exist in it;
 - **the window's process is sandboxed by the system** — read from Electron on macOS and Windows. Electron does not report it on Linux, where the line above is the proof;
-- **the window is given the bridge and nothing more:** `window.myux` holds its five names;
+- **the window is given the bridge and nothing more:** `window.myux` holds the requests of the list (`docs/the-bridge.md`), and no other name;
 - **"reduce motion" stops the motion:** with it asked for, a panel's arrival is `none`.
+
+`tests/window/kept.spec.ts`: **what was typed is not lost** — a note's unsaved words, a new log's (`docs/the-desk.md`, `docs/the-logs.md`).
 
 `tests/unit/look.test.ts`: **every ink against every ground, 4.5 : 1 at least**, and every value of the look present.
 

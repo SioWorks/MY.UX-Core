@@ -4,18 +4,18 @@
 
 ```
 Your home/
-  AGENTS.md     the rules for any AI working here — the foundation (docs/the-desk.md)
+  AGENTS.md     my rules for any AI working here — the foundation (docs/the-desk.md)
   CLAUDE.md     one line, @AGENTS.md: Claude Code reads CLAUDE.md by itself
   brains/       folders of notes — a brain each; a brain may be a git repository of its own
   parts/        each part's own data, in a folder of that part
   look/         the pictures chosen to lie behind the frame (docs/the-look.md)
   my.ux.json    marks the folder as a home, and holds the person's choices:
-                { "format": 1, "off": [the parts switched off], "look": { "palette": "iris", "mode": "system", "picture": null, "soft": 0.25, "quiet": 0.45 } }
+                { "format": 1, "off": [the parts switched off], "added": [the modules added], "look": { "palette": "iris", "mode": "system", "picture": null, "soft": 0.25, "quiet": 0.45 } }
 ```
 
 **`my.ux.json` is written one change at a time,** in the order the changes were asked, each swapped in whole: ten quick choices on the look keep the last one, on every system. *(A window check on Windows found the earlier one landing last.)*
 
-**This computer remembers only where the home is** — `computer.json` in the program's own place (Electron's `userData`). Everything else is in the home. **Code:** `src/main/home.ts`; the window's side, `src/renderer/src/FirstRun.tsx` and `Shell.tsx`.
+**This computer remembers where the home is** — `computer.json` in the program's own place (Electron's `userData`) — **what MY.UX wrote by itself and nobody has accepted yet,** `written.json` beside it, **MY.UX's own files as they were last seen,** `own-seen.json`; and, in the window's own store, **how this computer shows things and what was typed and not saved** (`docs/the-desk.md`, `docs/the-logs.md`). Everything else is in the home. **Code:** `src/main/home.ts`; the window's side, `src/renderer/src/FirstRun.tsx` and `Shell.tsx`.
 
 ## The first run
 
@@ -28,7 +28,7 @@ It asks one thing: where your work lives.
 
 **One home at a time.** Opening another one switches to it. The window's title names the home: *MY.UX — Mine*.
 
-**Not yet:** the look (step 4); git — a home works without it, and MY.UX's own Hand over brings it.
+**Not yet:** git — a home works without it, and may be a repository of its own already.
 
 ## How it is checked
 

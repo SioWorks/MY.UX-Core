@@ -1,0 +1,268 @@
+/* THE MODULES PAGE: the list, and beside it the one chosen */
+.shell-modules {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--mx-space-4);
+}
+.shell-modules .mx-panel {
+  min-height: 0;
+  overflow-y: auto;
+}
+.shell-modules .shell-modules-list {
+  padding: var(--mx-space-4) var(--mx-space-3);
+}
+.shell-modules-list ul,
+.shell-module-adds,
+.shell-module-guide {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.shell-modules-title {
+  margin: 4px 10px 0;
+  font: 600 20px / 1.3 var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.shell-modules-group {
+  margin: var(--mx-space-4) 10px 6px;
+  font: 500 14px var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.shell-modules .shell-modules-others {
+  margin: var(--mx-space-4) 10px 0;
+  color: var(--mx-dim);
+  font-size: 13px;
+}
+.shell-module {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--mx-space-3);
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--mx-fast);
+}
+.shell-module:hover {
+  background: var(--mx-nest);
+}
+.shell-module[aria-pressed="true"] {
+  background: var(--mx-pill);
+}
+.shell-module-sign {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-nest);
+  color: var(--mx-accent-text);
+  font-weight: 600;
+}
+.shell-module-sign svg {
+  width: 20px;
+  height: 20px;
+}
+.shell-module-name {
+  flex: 1;
+  min-width: 0;
+}
+.shell-module-title,
+.shell-module-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-module-title {
+  font: 500 14.5px / 1.4 var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.shell-module-line {
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+.shell-module[aria-pressed="true"] .shell-module-title {
+  color: var(--mx-pill-ink);
+}
+.shell-module[aria-pressed="true"] .shell-module-line {
+  color: color-mix(in srgb, var(--mx-pill-ink) 70%, transparent);
+}
+.shell-module-on {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mx-good);
+}
+
+/* one module: what it is, what it adds, how it works */
+.shell-modules .shell-module-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-5);
+  padding: 28px 30px;
+}
+.shell-module-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.shell-module-big {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: var(--mx-gradient);
+  color: var(--mx-accent-ink);
+  font: 600 24px var(--mx-face-text);
+}
+.shell-module-big svg {
+  width: 30px;
+  height: 30px;
+}
+.shell-module-top h1 {
+  margin: 0;
+  font: 600 28px / 1.2 var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.shell-module-top p {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--mx-dim);
+}
+.shell-module-do {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.shell-module-page h2 {
+  margin: 0 0 10px;
+  font: 600 15px var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.shell-module-refused {
+  margin: 0;
+  color: var(--mx-now);
+}
+.shell-module-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 26px;
+}
+.shell-module-adds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-2);
+}
+.shell-module-adds li {
+  display: flex;
+  gap: 13px;
+  padding: 13px 14px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-nest);
+}
+.shell-module-adds li > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--mx-card);
+  color: var(--mx-accent-text);
+}
+.shell-module-adds svg {
+  width: 17px;
+  height: 17px;
+}
+.shell-module-adds li > div {
+  flex: 1;
+  min-width: 0;
+}
+.shell-module-adds b {
+  display: block;
+  font-weight: 500;
+  color: var(--mx-ink);
+}
+.shell-module-adds small {
+  font-size: 13px;
+  color: var(--mx-dim);
+}
+.shell-module-adds .mx-field,
+.shell-module-adds code {
+  margin-top: 8px;
+}
+.shell-module-adds .mx-field {
+  background-color: var(--mx-card);
+}
+.shell-module-adds code {
+  display: block;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--mx-card);
+  color: var(--mx-text);
+  font: 400 11.5px / 1.55 var(--mx-face-label);
+  overflow-wrap: anywhere;
+}
+.shell-module-picture {
+  height: 344px;
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px var(--mx-line-strong);
+  user-select: none;
+}
+.shell-module-guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--mx-space-3);
+}
+.shell-module-guide li {
+  padding: 15px 16px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-nest);
+}
+.shell-module-guide i {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-bottom: 10px;
+  border-radius: 50%;
+  background: var(--mx-pill);
+  color: var(--mx-pill-ink);
+  font: 600 13px var(--mx-face-text);
+}
+.shell-module-step {
+  font-weight: 600;
+  color: var(--mx-ink);
+}
+.shell-module-said,
+.shell-module-stays {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: var(--mx-dim);
+}
+.shell-module-guide + .shell-module-stays {
+  margin: var(--mx-space-3) 2px 0;
+}
+@media (max-width: 900px) {
+  .shell-modules {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .shell-module-top {
+    flex-wrap: wrap;
+  }
+}
