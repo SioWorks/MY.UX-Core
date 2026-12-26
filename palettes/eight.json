@@ -1,0 +1,87 @@
+{
+  "why": "The eight colours a person gives a file or a folder, the same in every palette. Eight hues round the wheel on the ladder's steps: a background soft enough that every one of the eight text colours, and the look's own writing, reads on it; the full colour, under white writing, for the one that is open.",
+  "light": {
+    "red": {
+      "background": "#ffd4cf",
+      "text": "#b42e30",
+      "full": "#cb4644"
+    },
+    "orange": {
+      "background": "#ffd7bc",
+      "text": "#984d02",
+      "full": "#b55d05"
+    },
+    "yellow": {
+      "background": "#efe0a7",
+      "text": "#725e01",
+      "full": "#8a7304"
+    },
+    "green": {
+      "background": "#bfeec4",
+      "text": "#04702b",
+      "full": "#058735"
+    },
+    "teal": {
+      "background": "#a4f0ef",
+      "text": "#086b6c",
+      "full": "#088182"
+    },
+    "blue": {
+      "background": "#c9e3fe",
+      "text": "#0363ab",
+      "full": "#0177cc"
+    },
+    "violet": {
+      "background": "#e1daff",
+      "text": "#6f4aba",
+      "full": "#835fd1"
+    },
+    "pink": {
+      "background": "#fed1e5",
+      "text": "#a83074",
+      "full": "#c14789"
+    }
+  },
+  "dark": {
+    "red": {
+      "background": "#5d2a27",
+      "text": "#f58b83",
+      "full": "#cb4644"
+    },
+    "orange": {
+      "background": "#59300f",
+      "text": "#eb9456",
+      "full": "#b55d05"
+    },
+    "yellow": {
+      "background": "#483b00",
+      "text": "#c2a738",
+      "full": "#8a7304"
+    },
+    "green": {
+      "background": "#1c4624",
+      "text": "#67bb75",
+      "full": "#058735"
+    },
+    "teal": {
+      "background": "#044545",
+      "text": "#08bcbc",
+      "full": "#088182"
+    },
+    "blue": {
+      "background": "#193e61",
+      "text": "#65aff8",
+      "full": "#0177cc"
+    },
+    "violet": {
+      "background": "#3f335f",
+      "text": "#b29bf5",
+      "full": "#835fd1"
+    },
+    "pink": {
+      "background": "#582a41",
+      "text": "#ec8bba",
+      "full": "#c14789"
+    }
+  }
+}

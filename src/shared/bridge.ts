@@ -5,6 +5,35 @@
 // Paths here are always inside the home folder, written with "/" whatever the
 // system: "brains/Work/today.md".
 
+import type { AiChoice, AiId, AiResult, AiState, AiUse } from "./ai";
+import type { Coloured, Colours } from "./colours";
+import type {
+  AboutGitHub,
+  Checks,
+  FileLines,
+  GitHubResult,
+  GitHubRoom,
+  History,
+  InCommit,
+  Inside,
+  Loose,
+  NewRepository,
+  Offers,
+  PageOf,
+  Proposals,
+  Releases,
+  Repositories,
+  Sent,
+  SignedIn,
+  Standing,
+  TakenBack,
+  ToCommit,
+  ToPublish,
+  ToPush,
+  Who,
+  WhyFailed,
+  Year,
+} from "./github";
 import type { Written, WrittenPlace } from "./written";
 
 /** Where this computer's home folder stands. */
@@ -99,8 +128,14 @@ export type Look = {
   quiet: number;
 };
 
-/** The person's choices that travel with the home, kept in `my.ux.json`: the parts switched off, the modules added, and the look. */
-export type Choices = { off: string[]; added: string[]; look: Look };
+/** The person's choices that travel with the home, kept in `my.ux.json`: the parts switched off, the modules added, the look, the model each use of an AI asks, and the colours given to files and folders. */
+export type Choices = {
+  off: string[];
+  added: string[];
+  look: Look;
+  ai: AiChoice;
+  colours: Colours;
+};
 
 /** Something in the home's brains was made, changed or removed. */
 export type Change = { path: string; exists: boolean };
@@ -175,6 +210,145 @@ export interface Bridge {
     addModule(id: string, added: boolean): Promise<Result<Choices>>;
     /** Keeps the look in `my.ux.json`. */
     setLook(look: Look): Promise<Result<Choices>>;
+    /** Gives a use of an AI — "correct" — its model. */
+    setModel(use: AiUse, model: string): Promise<Result<Choices>>;
+    /** Gives a note, or a folder inside a brain, its colours; `{}` takes them away. A move, a new name and the bin take them along by themselves. */
+    setColour(path: string, given: Coloured): Promise<Result<Choices>>;
+    /** A note renamed outside MY.UX and known again: its colours go along, once it is gone from `from` and there at `to`. */
+    followColour(from: string, to: string): Promise<Result<Choices>>;
+  };
+  /** The AIs, asked with the person's own keys. A key goes in and never comes back out. */
+  ai: {
+    /** The keys on this computer, as they may be shown, and where it locks them. */
+    state(): Promise<AiState>;
+    /** Tries a key with one tiny question to its AI, and keeps it when it is taken. */
+    addKey(ai: AiId, key: string): Promise<AiResult<AiState>>;
+    removeKey(ai: AiId): Promise<AiResult<AiState>>;
+    /** Opens the page where a key for this AI is made, in the computer's own browser. */
+    keysPage(ai: AiId): Promise<null>;
+    /** This text with its spelling and grammar right; only the text is sent. */
+    correct(text: string): Promise<AiResult<{ text: string }>>;
+    /** The words for a commit of these files of a repository; what they change is sent, and nothing where it looks like a key is in it. */
+    describe(repository: string, files: string[]): Promise<AiResult<{ text: string }>>;
+    /** The words for a version of a repository, from the commits that came since the last one; the same holds for what is sent. */
+    release(repository: string): Promise<AiResult<{ text: string }>>;
+  };
+  /** The repositories, each a git repository of its own, in the home's `github/`; git is asked by the engine alone. */
+  github: {
+    /** Their room in the home: the folder for them, their list, and the line that keeps them out of the home's own git. */
+    room(): Promise<Result<GitHubRoom>>;
+    /** Makes what is missing of it; what is there stays as it is. */
+    makeRoom(): Promise<Result<GitHubRoom>>;
+    /** The list, the repository on its way, and the last that did not come. */
+    all(): Promise<GitHubResult<Repositories>>;
+    /** Fetches the repository a GitHub link names into the home, and puts it on the list; answers when it is there, or why it is not. */
+    fetch(link: string): Promise<GitHubResult<Repositories>>;
+    /** Puts a repository on the page without its files: what GitHub knows of it is shown there. */
+    follow(link: string): Promise<GitHubResult<Repositories>>;
+    /** What the person has on GitHub to choose from: their own, those they forked, those they gave a star. Nothing of it comes into the home by it. */
+    offers(): Promise<GitHubResult<Offers>>;
+    /** How many commits are new in the originals of the forks last listed there, by the fork's link. */
+    news(): Promise<GitHubResult<Record<string, number>>>;
+    /** Stops the one on its way, nothing of it left behind; one that did not come is let go of. */
+    stop(): Promise<null>;
+    /** Takes a repository off the list whose folder is not here. */
+    forget(name: string): Promise<GitHubResult<Repositories>>;
+    /** Takes one out of the home: its folder goes into the computer's bin. On GitHub nothing changes. */
+    takeOut(name: string): Promise<GitHubResult<Repositories>>;
+    /** How a repository stands, as far as this computer knows; what GitHub said last is in it. */
+    stand(name: string): Promise<GitHubResult<Standing>>;
+    /** The same, GitHub asked first where its branch stands. Nothing is written into the repository. */
+    ask(name: string): Promise<GitHubResult<Standing>>;
+    /** What is in it: its last commits, what an AI reads that starts there, its README. */
+    inside(name: string): Promise<GitHubResult<Inside>>;
+    /** Gets what is new on GitHub into it, where nothing of the person's own is in the way. */
+    newest(name: string): Promise<GitHubResult<Standing>>;
+    /** What waits in it to be committed, file by file. */
+    changes(name: string): Promise<GitHubResult<ToCommit>>;
+    /**
+     * Commits these files under these words. Held back, with where, when something in them looks
+     * like a key; handed its mark, `seen`, what the person has seen of that goes through.
+     */
+    commit(
+      name: string,
+      files: string[],
+      words: string,
+      seen?: string,
+    ): Promise<GitHubResult<Sent>>;
+    /** What changed in a file that waits, line by line; with a commit named, what that one did to it. */
+    lines(name: string, file: string, commit?: string): Promise<GitHubResult<FileLines>>;
+    /** Puts a file back as the last commit has it; what stands there now goes into the computer's bin. */
+    undo(name: string, file: string): Promise<GitHubResult<Standing>>;
+    /** Takes the last commit back, while GitHub does not have it: its files wait again, and its words are handed back. */
+    takeBack(name: string, id: string): Promise<GitHubResult<TakenBack>>;
+    /** The history, the last commit first; the next page, from where the first began. */
+    history(name: string, from?: string, after?: number): Promise<GitHubResult<History>>;
+    /** What one commit did: all its words, and its files. */
+    inCommit(name: string, id: string): Promise<GitHubResult<InCommit>>;
+    /** What a push would take along, and where to. */
+    outgoing(name: string): Promise<GitHubResult<ToPush>>;
+    /** Pushes what stands up to this commit, never by force. Held back as a commit is. */
+    push(name: string, upTo: string, seen?: string): Promise<GitHubResult<Sent>>;
+    /** Opens its folder in the computer's own file window. */
+    showFolder(name: string): Promise<GitHubResult<null>>;
+    /**
+     * What GitHub knows of it beside its commits: its checks, the version that is live, its
+     * releases. GitHub is asked at most every few minutes; `again`, at once.
+     */
+    about(name: string, again?: boolean): Promise<GitHubResult<AboutGitHub>>;
+    /** Opens its page on GitHub, or one GitHub named, in the computer's own browser. */
+    showPage(name: string, of: PageOf): Promise<GitHubResult<null>>;
+    /** The checks of the version GitHub shows first, one by one, asked now. */
+    checks(name: string): Promise<GitHubResult<Checks>>;
+    /** Of one of those that failed: the lines that say why. */
+    whyFailed(name: string, check: string): Promise<GitHubResult<WhyFailed>>;
+    /** Has GitHub run one of them again. */
+    runAgain(name: string, check: string): Promise<GitHubResult<null>>;
+    /** Opens the page of one of them, as GitHub or whoever runs it named it. */
+    showCheck(name: string, check: string): Promise<GitHubResult<null>>;
+    /** What an AI or a person proposes for it on GitHub, asked now. */
+    proposals(name: string): Promise<GitHubResult<Proposals>>;
+    /** What one of them would change in a file, line by line. */
+    proposedLines(name: string, number: number, file: string): Promise<GitHubResult<FileLines>>;
+    /** Takes one in on GitHub, as it was told and nothing added since; answers how the repository stands here then. */
+    takeIn(name: string, number: number): Promise<GitHubResult<Standing>>;
+    /** Turns one down; with `back`, takes that back. */
+    turnDown(name: string, number: number, back?: boolean): Promise<GitHubResult<null>>;
+    /** Opens its page on GitHub. */
+    showProposal(name: string, number: number): Promise<GitHubResult<null>>;
+    /** Has GitHub bring what is new in its original into the person's copy there; answers how the repository stands here then. */
+    fromOriginal(name: string): Promise<GitHubResult<Standing>>;
+    /** Its versions, and what a next one would be, asked now. */
+    releases(name: string): Promise<GitHubResult<Releases>>;
+    /** Publishes a version of what GitHub shows first, as it was told; or lays it ready as a draft. */
+    publish(name: string, wanted: ToPublish): Promise<GitHubResult<null>>;
+    /** Opens the page of one of them. */
+    showRelease(name: string, id: number): Promise<GitHubResult<null>>;
+    /** The person's last twelve months on GitHub, day by day. */
+    year(): Promise<GitHubResult<Year>>;
+    /** Whoever is signed in to GitHub in gh, as GitHub calls them; or what is missing for it. */
+    who(): Promise<GitHubResult<Who>>;
+    /** Begins to sign in: answers with the one-time code GitHub will ask for. MY.UX sees no password. */
+    signIn(): Promise<GitHubResult<string>>;
+    /** Puts the code on the clipboard, and opens GitHub's page that asks for it. */
+    signInPage(): Promise<null>;
+    /** Answers when it is done, or why it is not. */
+    signedIn(): Promise<GitHubResult<SignedIn>>;
+    stopSignIn(): Promise<null>;
+    /** Signs out, on this computer: git and a terminal lose the sign-in too. */
+    signOut(): Promise<GitHubResult<null>>;
+    /** Tells git on this computer whose commits these are, as GitHub knows the person; only what git does not know yet. */
+    nameMe(): Promise<GitHubResult<null>>;
+    /** The folders among the repositories that are on no list. */
+    loose(): Promise<GitHubResult<Loose[]>>;
+    /** Makes a repository on the person's GitHub, and has it in the home; answers how they stand. */
+    create(wanted: NewRepository): Promise<GitHubResult<Repositories>>;
+    /** Opens the page where git is had, in the computer's own browser. */
+    gitPage(): Promise<null>;
+    /** The same for gh, GitHub's own program. */
+    ghPage(): Promise<null>;
+    /** Tells the window how they stand, at every step of one on its way. Returns the way to stop. */
+    onChange(listener: (now: Repositories) => void): () => void;
   };
   /** Tells the window of every change in the brains. Returns the way to stop. */
   onChange(listener: (change: Change) => void): () => void;
@@ -207,6 +381,68 @@ export const CHANNEL = {
   choicesSwitch: "myux:choices:switch",
   choicesAdd: "myux:choices:add",
   choicesLook: "myux:choices:look",
+  choicesModel: "myux:choices:model",
+  choicesColour: "myux:choices:colour",
+  choicesFollow: "myux:choices:follow",
+  aiState: "myux:ai:state",
+  aiAddKey: "myux:ai:add-key",
+  aiRemoveKey: "myux:ai:remove-key",
+  aiKeysPage: "myux:ai:keys-page",
+  aiCorrect: "myux:ai:correct",
+  aiDescribe: "myux:ai:describe",
+  aiRelease: "myux:ai:release",
+  githubRoom: "myux:github:room",
+  githubMakeRoom: "myux:github:make-room",
+  githubAll: "myux:github:all",
+  githubFetch: "myux:github:fetch",
+  githubFollow: "myux:github:follow",
+  githubOffers: "myux:github:offers",
+  githubNews: "myux:github:news",
+  githubStop: "myux:github:stop",
+  githubForget: "myux:github:forget",
+  githubStand: "myux:github:stand",
+  githubAsk: "myux:github:ask",
+  githubInside: "myux:github:inside",
+  githubNewest: "myux:github:newest",
+  githubChanges: "myux:github:changes",
+  githubCommit: "myux:github:commit",
+  githubLines: "myux:github:lines",
+  githubUndo: "myux:github:undo",
+  githubTakeBack: "myux:github:take-back",
+  githubHistory: "myux:github:history",
+  githubInCommit: "myux:github:in-commit",
+  githubOutgoing: "myux:github:outgoing",
+  githubPush: "myux:github:push",
+  githubShowFolder: "myux:github:show-folder",
+  githubShowPage: "myux:github:show-page",
+  githubAbout: "myux:github:about",
+  githubWho: "myux:github:who",
+  githubSignIn: "myux:github:sign-in",
+  githubSignInPage: "myux:github:sign-in-page",
+  githubSignedIn: "myux:github:signed-in",
+  githubStopSignIn: "myux:github:stop-sign-in",
+  githubNameMe: "myux:github:name-me",
+  githubChecks: "myux:github:checks",
+  githubWhyFailed: "myux:github:why-failed",
+  githubRunAgain: "myux:github:run-again",
+  githubShowCheck: "myux:github:show-check",
+  githubProposals: "myux:github:proposals",
+  githubProposedLines: "myux:github:proposed-lines",
+  githubTakeIn: "myux:github:take-in",
+  githubTurnDown: "myux:github:turn-down",
+  githubShowProposal: "myux:github:show-proposal",
+  githubFromOriginal: "myux:github:from-original",
+  githubReleases: "myux:github:releases",
+  githubPublish: "myux:github:publish",
+  githubShowRelease: "myux:github:show-release",
+  githubYear: "myux:github:year",
+  githubTakeOut: "myux:github:take-out",
+  githubSignOut: "myux:github:sign-out",
+  githubLoose: "myux:github:loose",
+  githubCreate: "myux:github:create",
+  githubGitPage: "myux:github:git-page",
+  githubGhPage: "myux:github:gh-page",
+  githubChanged: "myux:github:changed",
   lookChoose: "myux:look:choose",
   lookPicture: "myux:look:picture",
   changed: "myux:changed",

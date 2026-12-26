@@ -1,10 +1,11 @@
 import { GFM, parser } from "@lezer/markdown";
 import { createElement, type ReactNode } from "react";
 
-// A TURN, AS IT READS: markdown drawn as the page's own elements — paragraphs, headings, lists,
-// quotes, code, tables, bold, italic, links' words. Read with the parser the Desk's editor reads
-// with (@lezer/markdown), with GitHub's tables, so a log reads here as it reads there. Nothing is
-// taken as HTML: what a log holds is only ever shown as text, never run.
+// MARKDOWN, AS IT READS, drawn as the page's own elements — paragraphs, headings, lists, quotes,
+// code, tables, bold, italic, links' words: a turn of a log, a project's README. Read with the
+// parser the Desk's editor reads with (@lezer/markdown), with GitHub's tables, so a text reads the
+// same everywhere. Nothing is taken as HTML: what a text holds is only ever shown as text, never
+// run. It stands in a place of the class `mx-md`, which gives it its look.
 
 const read = parser.configure(GFM);
 type Node = ReturnType<typeof read.parse>["topNode"];
@@ -54,6 +55,9 @@ const INLINE: Record<string, string> = {
   Task: "p",
   TableCell: "span",
 };
+
+/** What a text holds beside its words: HTML and pictures. */
+const DRESS = new Set(["HTMLBlock", "CommentBlock", "HTMLTag", "Comment", "Image"]);
 
 function children(node: Node): Node[] {
   const all: Node[] = [];
@@ -165,8 +169,34 @@ function draw(node: Node, src: string, key: number): ReactNode {
 /** An indented code block, its four spaces taken off. */
 const dedent = (text: string): string => text.replace(/^( {4}|\t)/gm, "");
 
-/** A turn's markdown, drawn. */
+/** A markdown text, drawn. HTML in it is shown as it is written. */
 export function markdown(text: string): ReactNode {
-  const tree = read.parse(text);
-  return draw(tree.topNode, text, 0);
+  return draw(read.parse(text).topNode, text, 0);
+}
+
+/** A markdown text without its HTML and its pictures: a README made for GitHub's own page, its words alone. */
+export function markdownWords(text: string): string {
+  const cut: [number, number][] = [];
+  read.parse(text).iterate({
+    enter: (node) => {
+      if (!DRESS.has(node.name)) return true;
+      cut.push([node.from, node.to]);
+      return false;
+    },
+  });
+  let out = "";
+  let at = 0;
+  for (const [from, to] of cut) {
+    out += text.slice(at, from);
+    // what stands between a block's tags is words
+    out += text
+      .slice(from, to)
+      .replace(/^!\[[\s\S]*$/, "")
+      .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
+      .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "")
+      .replace(/<[^>]*>/g, "");
+    at = to;
+  }
+  // a link that held only a picture holds nothing now
+  return (out + text.slice(at)).replace(/\[\s*\]\([^)\n]*\)/g, "").replace(/^[ \t]+$/gm, "");
 }

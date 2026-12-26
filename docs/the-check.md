@@ -10,9 +10,20 @@
 | `npm test` | the guards' own tests alone (`docs/the-bridge.md`) |
 | `npm run check:window` | the window alone, on the last build |
 
-**Where it runs:** on this computer; on GitHub at every push, on Linux (`ubuntu-24.04`, on a pretend screen) and Windows — and on macOS where the repository is public, since GitHub's minutes are free there (`.github/workflows/check.yml`). A private copy checks macOS on its own Macs.
+**Where it runs:** on this computer; on GitHub at every push, on Linux (`ubuntu-24.04`, on a pretend screen) and Windows, whose window checks are done on two machines, half on each, for it is the slowest by far — and on macOS where the repository is public, since GitHub's minutes are free there (`.github/workflows/check.yml`). A private copy checks macOS on its own Macs.
 
 **On GitHub a window check that fails tries once more** before it counts (`playwright.config.ts`): a slower machine's timing then costs a second try, not a failed run and an email. A real fault fails twice and still fails the run. A check that passes only on its second try is reported *flaky*, its trace kept with the run, and is fixed — every run is read, not only the failed ones. On this computer there is no second try.
+
+## Out of the person's way
+
+**A check never takes the screen of whoever works at the computer.** Two things did:
+
+- **The windows the checks open.** `launch()` (`tests/window/launch.ts`) has Electron load `tests/window/aside.cjs` before the program's own code. When the program shows its window, it is shown without being woken, behind every other, wholly seen through and deaf to the computer's own pointer; on a Mac the copy is not in the Dock either. **The program itself is not changed for it:** it still asks to be shown, and the check still waits until it is. The check presses and types inside the page and takes its pictures there, so it needs none of that. Two of Chromium's switches keep a window behind others drawing and its clocks running. On GitHub nobody looks, and the window comes up as it does for a person — so both ways are checked. **`MYUX_SEEN=1 npm run check:window`** shows the windows here too, to watch one.
+- **The person's own MY.UX,** where it runs with `npm run dev` from the repository's folder: a change to the engine's code starts it again. So work goes on in a copy beside it: `node scripts/beside.mjs <folder>` makes one, a git worktree with everything as it stands, not committed too; `--bring` brings over what changed there since, whole or not at all, not committed. That MY.UX then starts again once for each finished piece — **and comes back as it stood** (`src/main/again.ts`, only while it is worked on): as large, in its place, in front if it was in front, else behind, waking nobody. The builds go into the copy's own `out/` as well.
+
+**They come second.** The window's checks run at a lower priority (`playwright.config.ts`), so the computer is the person's first; and they wait long before they call a thing broken, since a right one costs nothing by it: with the Mac at full load by other work, five seconds had not been enough for git to answer.
+
+**Measured on a Mac, 24.12.2026,** what is in front looked at about 22 times a second through the whole run: 45 copies of MY.UX started, the person's program stayed in front from beginning to end, no copy's window was over another program's or to be seen at all. **What is left:** each copy's sign stands in the Dock for about a fifth of a second, until the first script runs. The start again was tried by hand, with the tools themselves and a scratch home, as a program of the Dock like any other: five times in a row it came back in its place, and what was in front stayed there. **Not tried:** any of it on somebody's own Windows or Linux.
 
 ## What it proves now
 
@@ -27,6 +38,18 @@
 
 `tests/window/kept.spec.ts`: **what was typed is not lost** — a note's unsaved words, a new log's (`docs/the-desk.md`, `docs/the-logs.md`).
 
+`tests/window/ai.spec.ts`: **the API and Correct** (`docs/the-ai.md`, `docs/the-logs.md`), with the AIs, the system's lock, the browser and the clipboard stood in for.
+
+`tests/window/colours.spec.ts`: **the colours of files and folders** (`docs/the-desk.md`).
+
+`tests/window/github.spec.ts`: **GitHub** — its room, its page, its tile; a repository fetched from a made-up GitHub on this computer (`docs/the-github.md`).
+
+`tests/window/sending.spec.ts`: **commit and push** on a repository's way, to that made-up GitHub; a look inside, a file undone, the history, a commit taken back; what looks like a key held back; the words an AI writes for a commit. What stands in for the AIs, the lock and the browser is shared with the API's check (`stand-in.ts`).
+
+`tests/unit/watch.test.ts`: **the watch** — what it tells, and that it leaves the repositories out. One of its checks runs on Linux alone, where a watch is taken for each folder.
+
+`tests/unit/beside.test.ts`: **the copy beside** — made with what is not committed, brought over in turn, refused whole where both changed.
+
 `tests/unit/look.test.ts`: **every ink against every ground, 4.5 : 1 at least**, and every value of the look present.
 
 `tests/window/home.spec.ts`, step 2: the home folder and the bridge — `docs/the-home.md` and `docs/the-bridge.md` say what each proves.
@@ -39,6 +62,8 @@
 
 **Proven in step 1:** macOS on our Mac; Linux in 34 seconds and Windows in 57 on GitHub (run 50490252704). The window's picture on Windows' machine is 1008 × 655, smaller than asked for: its screen is small.
 
+**The README's pictures** (`docs/pictures/`) are taken anew for a release by a script and never by hand, in a made-up home: `MYUX_PICTURES=1 npx playwright test readme`, after `npm run build`. Not asked for, it is passed over.
+
 ## Learned
 
 - **Electron 45 has no `webContents.getLastWebPreferences()`** any more, so the window's settings are proven by what they do, not read back.
@@ -50,4 +75,16 @@
 - **A picture waits until the page has arrived** — every panel's entrance finished, the endless breaths aside (`settled` in `tests/window/launch.ts`).
 - **An empty element is never *visible* to Playwright** — it has no size. The shell is waited for as *attached*.
 - **A check is written for the slowest machine it runs on.** Every failed run on GitHub so far was a check too tight for it — a window shown later, a cold start, a file not yet written, the `[[` picker's first moments — never the program. A check waits for what it asked for to land (`expect.poll` for a file), and picks as a hand would.
+- **A note is written over with the keys, not with Playwright's `fill`:** `fill` chooses the text in the page, and the editor hears of that a moment later; on GitHub's Linux the words came first, once, and landed in the middle of the old ones.
+- **With several windows open at once on a desk, the computer's own pointer may land in one** and take over from the check's: what shows only while it is pointed at is pointed at again until it says so. Out of the way the windows no longer hear it; with `MYUX_SEEN=1` they do.
+- **A menu asked for low in a small window stands higher than the pointer.** GitHub's Windows is 655 points high, so a check that measures a place reckons with the window it has.
+- **What Electron gives the engine can be stood in for while it runs** — `net.fetch`, the methods of `safeStorage`, `shell.openExternal`, set anew through `app.evaluate` — so a check reaches neither the net nor the keychain. It holds as long as the engine calls them on the object, `net.fetch(…)`, and keeps no copy. A second start needs them set again.
+- **A program the engine starts can be led elsewhere by its own settings:** git reads its settings from where `GIT_CONFIG_GLOBAL` says, and there `insteadOf` sends github.com to this computer. So the engine's own way is checked, with no way round it built in for the check.
+- **A program the engine starts can be stood in for:** `withGh` (`tests/window/launch.ts`) changes `spawn` in the running engine, so that a script of ours starts where gh would. It needs `syncBuiltinESMExports`, or the engine keeps the old one.
+- **A check that ends MY.UX in the middle of something waits for its end,** then looks at the disk: `app.quit()` for a person's closing. For a power cut its whole group is killed, and the check waits for `exit`: on Linux the window's helpers outlive the one that is killed, and Playwright's `close` never comes. On Windows `app.process()` is only the shell MY.UX was started from: killed, it leaves MY.UX running, and the next start makes way for it. The check asks MY.UX for its own number and ends that.
+- **Windows has a short name for a folder too,** `RUNNER~1`: Node's own `realpathSync` leaves it, `realpathSync.native` and the promise's `realpath` write it out. A check that compares places uses the same as the program.
+- **The smallest window is lower on Windows:** of 640 × 400 the frame and the menu bar leave the page about 624 × 335. A page that just fits here is cut there; `setContentSize` shows it on any system.
+- **A window given a new size tells its page a moment later.** What is scrolled into view before that is out of view again: `sized` waits until the page has the window's size.
+- **What comes late moves what was scrolled to.** The changed lines of a file arrive after the rest; on GitHub's Windows they pushed a button out of the low window that the check had just scrolled into view. A check waits for what stands over a thing before it looks for the thing.
+- **What goes wrong in a stand-in is told by the check** (`went-wrong`, `tests/github/github.ts`), or it looks like an answer of GitHub's nobody can read. The one for gh made its repository through a folder it then deleted, and that failed on Windows in Electron alone; it makes it in place now, with nothing to delete.
 - **Biome 2.6 formats Markdown as well,** padding every table to its widest row. Notes are left out of it (`biome.json`).

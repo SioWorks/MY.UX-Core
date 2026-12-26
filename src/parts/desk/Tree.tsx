@@ -6,11 +6,13 @@ import {
   nameOf,
   type PartNotes,
   REFUSED,
+  useColoured,
   type Written,
 } from "@myux/kit";
 import {
   type DragEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   useEffect,
   useMemo,
@@ -18,6 +20,7 @@ import {
   useState,
 } from "react";
 import { ActionsMenu } from "./ActionsMenu";
+import { ColourRows } from "./ColourRows";
 import { WroteMark, wroteWords } from "./Wrote";
 
 // THE TREE of a brain: folders, opened and closed — kept on this computer —
@@ -76,6 +79,7 @@ export function Tree(props: TreeProps) {
   const { notes, brain, storeKey, entries, current, isMarked, written, rowOf, mayChange, say } =
     props;
   const top = `brains/${brain}`;
+  const coloured = useColoured();
   const [opened, setOpened] = useState<Set<string>>(() => {
     try {
       return new Set(JSON.parse(localStorage.getItem(storeKey) ?? "[]") as string[]);
@@ -223,6 +227,13 @@ export function Tree(props: TreeProps) {
     void move(from, `${target}/${baseOf(from)}`, "Moved.");
   };
 
+  /** The whole menu, here; elsewhere on the Desk a right-click on a file gives its colours. */
+  function askMenu(event: MouseEvent, entry: NoteEntry) {
+    event.preventDefault();
+    event.stopPropagation();
+    setMenu({ entry, x: event.clientX, y: event.clientY });
+  }
+
   function rowKeys(event: KeyboardEvent, entry: NoteEntry) {
     if (event.key === "F2") {
       event.preventDefault();
@@ -273,7 +284,10 @@ export function Tree(props: TreeProps) {
                   />
                 </div>
               ) : (
-                <div className={`desk-item${folder && over === entry.path ? " desk-drop" : ""}`}>
+                <div
+                  className={`desk-item${folder && over === entry.path ? " desk-drop" : ""}`}
+                  {...coloured(entry.path, !folder && current === entry.path)}
+                >
                   <button
                     type="button"
                     className={`desk-row${folder ? " desk-folder" : ""}`}
@@ -295,10 +309,7 @@ export function Tree(props: TreeProps) {
                       setOver(null);
                     }}
                     onClick={() => (folder ? toggle(entry.path) : props.onOpen(entry.path))}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setMenu({ entry, x: e.clientX, y: e.clientY });
-                    }}
+                    onContextMenu={(e) => askMenu(e, entry)}
                     onKeyDown={(e) => rowKeys(e, entry)}
                   >
                     {folder && <span className="desk-caret" aria-hidden="true" />}
@@ -310,6 +321,7 @@ export function Tree(props: TreeProps) {
                     type="button"
                     className="desk-more"
                     aria-label={`Actions for ${name}`}
+                    onContextMenu={(e) => askMenu(e, entry)}
                     onClick={(e) => {
                       const r = e.currentTarget.getBoundingClientRect();
                       setMenu({ entry, x: r.left, y: r.bottom });
@@ -356,7 +368,9 @@ export function Tree(props: TreeProps) {
               setMaking({ parent: entry.path, kind: what });
             }
           }}
-        />
+        >
+          <ColourRows path={menu.entry.path} say={say} />
+        </ActionsMenu>
       )}
       {binning && (
         <div className="desk-confirm" role="alertdialog" aria-label="Move to the bin">

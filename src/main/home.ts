@@ -2,9 +2,18 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { app, type BrowserWindow, dialog } from "electron";
+import { type AiChoice, isModel, isUse, USES } from "../shared/ai";
 import type { Choices, HomeResult, HomeState, Look, Mode } from "../shared/bridge";
+import {
+  colouredOf,
+  coloursIn,
+  holdsColour,
+  movedColours,
+  withColour,
+  withoutColour,
+} from "../shared/colours";
 import { makeFoundation } from "./foundation";
-import { isSafeName, Refused } from "./guard";
+import { isSafeName, namesOf, Refused, within } from "./guard";
 import { readKept } from "./kept";
 import { BRAINS } from "./notes";
 import { swapIn } from "./swap";
@@ -177,10 +186,22 @@ export function isPicturePath(relative: string): boolean {
 const idsIn = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
 
-/** The person's choices that travel with the home: which parts are switched off, which modules are added, and the look. */
+/** The model each use was given; one this MY.UX does not know is left out, and stays in the file. */
+function modelsIn(value: unknown): AiChoice {
+  const said = (typeof value === "object" && value !== null ? value : {}) as AiChoice;
+  return Object.fromEntries(USES.map((u) => [u.id, said[u.id]]).filter(([, m]) => isModel(m)));
+}
+
+/** The person's choices that travel with the home: which parts are switched off, which modules are added, the look, the model each use of an AI asks, and the colours given to files and folders. */
 export async function readChoices(home: string): Promise<Choices> {
   const mark = await readMark(home);
-  return { off: idsIn(mark.off), added: idsIn(mark.added), look: lookOf(mark.look) ?? FIRST_LOOK };
+  return {
+    off: idsIn(mark.off),
+    added: idsIn(mark.added),
+    look: lookOf(mark.look) ?? FIRST_LOOK,
+    ai: modelsIn(mark.ai),
+    colours: coloursIn(mark.colours),
+  };
 }
 
 /** The writes to `my.ux.json`, one after another in the order they were asked: two at once could each read the file before the other wrote it, and the earlier one could land last. */
@@ -188,13 +209,15 @@ let writing: Promise<unknown> = Promise.resolve();
 
 type Mark = Record<string, unknown>;
 
-/** Writes `my.ux.json` with one thing changed — worked out from what it holds when its turn comes — keeping everything else; swapped in whole, after every write asked before it. */
-function writeMark(home: string, change: (mark: Mark) => Mark): Promise<void> {
+/** Writes `my.ux.json` with one thing changed — worked out from what it holds when its turn comes — keeping everything else; swapped in whole, after every write asked before it. Null: nothing changes, nothing is written. */
+function writeMark(home: string, change: (mark: Mark) => Mark | null): Promise<void> {
   const run = writing.then(async () => {
     const mark = await readMark(home);
+    const changed = change(mark);
+    if (!changed) return;
     const file = path.join(home, MARK);
     const aside = `${file}.${randomUUID()}.myux-tmp`;
-    await swapIn(aside, file, `${JSON.stringify({ ...mark, ...change(mark) }, null, 2)}\n`);
+    await swapIn(aside, file, `${JSON.stringify({ ...mark, ...changed }, null, 2)}\n`);
   });
   writing = run.catch(() => undefined);
   return run;
@@ -226,4 +249,57 @@ export async function addModule(home: string, id: string, on: boolean): Promise<
   if (!isSafeName(id)) throw new Refused("name");
   await writeMark(home, (mark) => ({ added: withId(idsIn(mark.added), id, on) }));
   return readChoices(home);
+}
+
+/** Gives a use of an AI its model, in `my.ux.json`. */
+export async function setModel(home: string, use: unknown, model: unknown): Promise<Choices> {
+  if (!isUse(use) || !isModel(model)) throw new Refused("name");
+  await writeMark(home, (mark) => ({
+    ai: { ...(typeof mark.ai === "object" ? mark.ai : {}), [use]: model },
+  }));
+  return readChoices(home);
+}
+
+/** Gives a note, or a folder inside a brain, its colours in `my.ux.json`, or takes them away. The file itself is not touched. */
+export async function setColour(home: string, at: string, given: unknown): Promise<Choices> {
+  const names = namesOf(at);
+  const colourable = names[0] === BRAINS && names.length > 2 ? true : /\.md$/i.test(at);
+  if (!colourable) throw new Refused("name");
+  if (!(await isThere(await within(home, at)))) throw new Refused("missing");
+  await writeMark(home, (mark) => ({ colours: withColour(mark.colours, at, colouredOf(given)) }));
+  return readChoices(home);
+}
+
+const isThere = (full: string) =>
+  stat(full).then(
+    () => true,
+    () => false,
+  );
+
+/** After a move or a new name inside MY.UX: the colours go along. Written only when there are any. */
+export function moveColours(home: string, from: string, to: string): Promise<void> {
+  return writeMark(home, ({ colours }) =>
+    holdsColour(colours, from) || holdsColour(colours, to)
+      ? { colours: movedColours(colours, from, to) }
+      : null,
+  );
+}
+
+/** A note renamed outside MY.UX and known again: its colours go along — only when it is gone from its old place and there at the new one. */
+export async function followColour(home: string, from: string, to: string): Promise<Choices> {
+  const [was, now] = [await within(home, from).catch(() => null), await within(home, to)];
+  if ((was === null || !(await isThere(was))) && (await isThere(now)))
+    await writeMark(home, ({ colours }) =>
+      holdsColour(colours, to)
+        ? { colours: withoutColour(colours, from) }
+        : { colours: movedColours(colours, from, to) },
+    );
+  return readChoices(home);
+}
+
+/** What went to the bin is coloured no more. */
+export function dropColours(home: string, at: string): Promise<void> {
+  return writeMark(home, ({ colours }) =>
+    holdsColour(colours, at) ? { colours: withoutColour(colours, at) } : null,
+  );
 }

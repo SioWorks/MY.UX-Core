@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { withLine, withoutImport } from "../../src/shared/lines";
+import { AGENTS } from "../../src/main/foundation";
+import { BESIDE_GITHUB, GITHUB_LINE, tellsOfGitHub } from "../../src/shared/github";
+import { withItem, withLine, withoutImport } from "../../src/shared/lines";
 
 // ONE LINE IN AGENTS.md, as a module puts it there: before the first section, once, and taken
 // out again without a trace.
@@ -79,5 +81,39 @@ describe("a file asked for no more", () => {
   test("another file, and one only named in code, are left alone", () => {
     const text = `@brains/Gone/other.md\n\n\`${GONE}\`\n`;
     expect(without(text)).toBe(text);
+  });
+});
+
+describe("a line of a list put under another", () => {
+  const put = (text: string) => withItem(text, "- `c/` — third", "`b/`");
+  test("right under the one it is named beside, and what that one goes on with", () => {
+    expect(put("- `a/` — first\n- `b/` — second\n- `z` — last\n")).toBe(
+      "- `a/` — first\n- `b/` — second\n- `c/` — third\n- `z` — last\n",
+    );
+    expect(put("* `b/` — second,\n  told on\n  * and in it\n\nWords.\n")).toBe(
+      "* `b/` — second,\n  told on\n  * and in it\n* `c/` — third\n\nWords.\n",
+    );
+  });
+  test("in the file's own line ends, and under a last line that has none", () => {
+    expect(put("- `b/` — second\r\n- `z`\r\n")).toBe(
+      "- `b/` — second\r\n- `c/` — third\r\n- `z`\r\n",
+    );
+    expect(put("- `b/` — second")).toBe("- `b/` — second\n- `c/` — third");
+    expect(put("- `a/`\r\n- `b/` — second")).toBe("- `a/`\r\n- `b/` — second\r\n- `c/` — third");
+  });
+  test("where no list names that one, as any line; a list shown in a code block is none", () => {
+    expect(put(FILE)).toBe(withLine(FILE, "- `c/` — third"));
+    const shown = "# A\n\n```\n- `b/` — second\n```\n";
+    expect(put(shown)).toBe(withLine(shown, "- `c/` — third"));
+  });
+  test("the repositories' line stands under `parts/` in the foundation MY.UX makes, and is known there in any words", () => {
+    const after = withItem(AGENTS, GITHUB_LINE, BESIDE_GITHUB);
+    const lines = after.split("\n");
+    expect(lines[lines.indexOf(GITHUB_LINE) - 1]).toMatch(/^- `parts\/` — /);
+    expect(lines[lines.indexOf(GITHUB_LINE) + 1]).toMatch(/^- `my\.ux\.json` — /);
+    expect(tellsOfGitHub(AGENTS)).toBe(false);
+    expect(tellsOfGitHub(after)).toBe(true);
+    expect(tellsOfGitHub("Leave `github/` alone.")).toBe(true);
+    expect(tellsOfGitHub("My GitHub, and `my-github/`.")).toBe(false);
   });
 });

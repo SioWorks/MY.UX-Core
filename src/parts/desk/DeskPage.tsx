@@ -16,6 +16,9 @@ import {
   Segments,
   shortcutLabel,
   tokensNow,
+  useColoured,
+  useColours,
+  useNewest,
   useNoteAsked,
   useNotesAdded,
   usePart,
@@ -25,6 +28,7 @@ import {
 } from "@myux/kit";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActionsMenu } from "./ActionsMenu";
+import { ColourRows } from "./ColourRows";
 import { DeleteBrain } from "./DeleteBrain";
 import { Editor, type Mode } from "./editor/Editor";
 import { PAGES, type Page, SIZES, Toolbar } from "./editor/Toolbar";
@@ -206,6 +210,8 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
   const [view, setView] = useState<EditorView | null>(null);
   /** What other parts add here; whether a note one of them shows is shown its way; the part whose page is open. */
   const added = useNotesAdded();
+  const addedRef = useRef(added);
+  addedRef.current = added;
   const [ownWay, setOwnWay] = useState(true);
   const [whereSaid, setWhereSaid] = useState("");
   const [paged, setPaged] = useState<string | null>(null);
@@ -220,6 +226,11 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
   /** The brain whose actions are shown, and where; the one asked about before it is deleted. */
   const [brainMenu, setBrainMenu] = useState<{ brain: string; x: number; y: number } | null>(null);
   const closeBrainMenu = useCallback(() => setBrainMenu(null), []);
+  /** The colours of files and folders; the file whose colours are being chosen where it is named outside the tree. */
+  const colours = useColours();
+  const coloured = useColoured();
+  const [fileMenu, setFileMenu] = useState<{ path: string; x: number; y: number } | null>(null);
+  const closeFileMenu = useCallback(() => setFileMenu(null), []);
   const [deleting, setDeleting] = useState<string | null>(null);
   /** Where a brain's open folders are kept, on this computer. */
   const foldersKey = (name: string) => `myux.desk.folders:${home}:${name}`;
@@ -259,18 +270,36 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
     setBrain((b) => (b && r.value.includes(b) ? b : (r.value[0] ?? null)));
   }, [notes]);
 
+  // A coloured note gone from its place and there again under a new name — an AI gives a log its
+  // title — keeps its colours; the engine looks once more before it moves them.
+  const coloursRef = useRef(colours);
+  coloursRef.current = colours;
+  const followColours = useCallback((there: string[]) => {
+    const known = new Set(there);
+    for (const was of coloursRef.current.paths) {
+      if (known.has(was) || !/\.md$/i.test(was)) continue;
+      const now = there.find((p) => addedRef.current.some((a) => a.fits(was) && a.same?.(was, p)));
+      if (now) void coloursRef.current.follow(was, now);
+    }
+  }, []);
+
+  const newest = useNewest();
   const loadTree = useCallback(async () => {
     const current = brainRef.current;
-    const everything = await notes.all();
-    if (everything.ok) setAll(everything.value);
-    if (!current) {
-      setEntries([]);
-      return;
+    const now = await newest(async () => ({
+      everything: await notes.all(),
+      tree: current ? await notes.list(current) : null,
+    }));
+    if (!now) return;
+    const { everything, tree } = now;
+    if (everything.ok) {
+      setAll(everything.value);
+      followColours(everything.value);
     }
-    const r = await notes.list(current);
+    if (!tree) setEntries([]);
     // another brain opened meanwhile has its own tree
-    if (r.ok && brainRef.current === current) setEntries(r.value);
-  }, [notes]);
+    else if (tree.ok && brainRef.current === current) setEntries(tree.value);
+  }, [notes, followColours, newest]);
 
   useEffect(() => {
     void loadBrains();
@@ -324,8 +353,6 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
 
   // A change on disk: the tree follows; the open note takes it in, or waits. Gone from its place
   // and there again under a new name — an AI gives a new log its title — it is followed.
-  const addedRef = useRef(added);
-  addedRef.current = added;
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const isSame = (was: string, now: string) =>
@@ -711,10 +738,17 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
   const ownFile = myuxFiles?.files.find((f) => f.name === ownName);
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a right-click on a file anywhere on the Desk; in the tree the row's ⋯ gives the keys the same
     <div
       className="desk"
       style={{
         gridTemplateColumns: `${folded.left ? "68px" : "336px"} minmax(0, 1fr) ${ownFile ? "" : folded.right ? "56px" : "300px"}`,
+      }}
+      onContextMenu={(e) => {
+        const file = (e.target as Element).closest<HTMLElement>("[data-file]")?.dataset.file;
+        if (!file) return;
+        e.preventDefault();
+        setFileMenu({ path: file, x: e.clientX, y: e.clientY });
       }}
     >
       <Panel className={`desk-side${folded.left ? " folded" : ""}`}>
@@ -883,6 +917,7 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
                       <button
                         type="button"
                         className="desk-row"
+                        {...coloured(hit.path)}
                         onClick={() => choose(hit.path, hit.line || undefined)}
                       >
                         <span className="desk-hit-note">
@@ -952,7 +987,9 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
               <shownOwn.Head path={open.path} text={open.text} />
             ) : (
               <div className="desk-note-name">
-                <h2 className="mx-title">{nameOf(open.path)}</h2>
+                <h2 className="mx-title" {...coloured(open.path)}>
+                  {nameOf(open.path)}
+                </h2>
                 <span className="desk-path">{open.path}</span>
               </div>
             )}
@@ -1122,6 +1159,11 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
             setBrainMenu(null);
           }}
         />
+      )}
+      {fileMenu && (
+        <ActionsMenu of={nameOf(fileMenu.path)} at={fileMenu} close={closeFileMenu}>
+          <ColourRows path={fileMenu.path} say={setSaid} />
+        </ActionsMenu>
       )}
     </div>
   );

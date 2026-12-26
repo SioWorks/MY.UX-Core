@@ -1,0 +1,1879 @@
+/* GITHUB AND GIT — the kit's values, nothing invented. The empty way takes its size from the
+   place it is drawn in: a page, a tile, the modules page's picture. */
+
+/* THE EMPTY WAY: the page while there is no repository, the tile, the module's picture */
+.github-room {
+  width: 100%;
+  container-type: inline-size;
+}
+.github-way {
+  --stop: clamp(44px, 11cqi, 148px);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: calc(var(--stop) * 0.14) 0;
+  list-style: none;
+}
+/* the line, from the first stop's middle to the last's */
+.github-way::before {
+  content: "";
+  position: absolute;
+  left: calc(100% / 6);
+  right: calc(100% / 6);
+  top: calc(var(--stop) * 0.64);
+  height: 0;
+  border-top: clamp(2px, 0.35cqi, 4px) dotted var(--mx-line-strong);
+  transform: translateY(-50%);
+}
+.github-stop {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 1.5cqi, 18px);
+  font: 500 clamp(12px, 1.5cqi, 18px) / 1.3 var(--mx-face-text);
+  color: var(--mx-dim);
+  text-align: center;
+}
+.github-sign {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--stop);
+  height: var(--stop);
+  border-radius: 50%;
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+  /* the line stops short of it; round one that can be pressed stands a ring */
+  box-shadow:
+    0 0 0 var(--gap, calc(var(--stop) * 0.1)) var(--mx-card),
+    0 0 0 calc(var(--gap, 0px) + var(--ring, 0px)) var(--mx-now);
+  transition: box-shadow var(--mx-fast) ease;
+}
+.github-sign svg {
+  width: 42%;
+  height: 42%;
+}
+/* its ring, dark until something lights it */
+.github-sign::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--mx-accent-text),
+    0 0 calc(var(--stop) * 0.3) color-mix(in srgb, var(--mx-accent-text) 45%, transparent);
+  opacity: 0;
+}
+/* the light reaches it: the ring lights up, and fades */
+.github-stop .github-sign::after {
+  animation: github-reach var(--mx-breath) ease-out infinite;
+}
+.github-stop:nth-child(2) .github-sign::after {
+  animation-delay: calc(var(--mx-breath) * 0.4);
+}
+.github-stop:nth-child(3) .github-sign::after {
+  animation-delay: calc(var(--mx-breath) * 0.8);
+}
+/* the light: as wide as the line, so that moving by its own width takes its dot from end to end */
+.github-light {
+  position: absolute;
+  left: calc(100% / 6);
+  right: calc(100% / 6);
+  top: calc(var(--stop) * 0.64);
+  height: 0;
+  opacity: 0;
+  animation: github-travel var(--mx-breath) linear infinite;
+}
+.github-light::before {
+  content: "";
+  position: absolute;
+  width: clamp(7px, 1cqi, 13px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--mx-accent-text);
+  box-shadow: 0 0 14px var(--mx-accent-text);
+  transform: translate(-50%, -50%);
+}
+@keyframes github-travel {
+  0% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  80% {
+    opacity: 1;
+    transform: translateX(100%);
+  }
+  80.01%,
+  100% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+@keyframes github-reach {
+  0% {
+    opacity: 1;
+  }
+  22%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.github-picture {
+  display: grid;
+  align-items: center;
+  height: 100%;
+}
+.github-tile {
+  position: relative;
+  margin-top: 14px;
+}
+/* the whole of it is the button */
+.github-tile > button {
+  appearance: none;
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border: 0;
+  border-radius: var(--mx-radius-inner);
+  background: none;
+  cursor: pointer;
+}
+.github-tile:hover :is(.github-stop, .github-few b) {
+  color: var(--mx-ink);
+}
+
+/* THE PAGE: the button with the stops' names, the field while it is open, a card for each repository */
+.github-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  container-type: inline-size;
+}
+.github-page.empty,
+.github-empty {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-items: center;
+}
+.github-head,
+.github-top {
+  /* a repository's name, and beside it its way: the stops' names stand over the stops */
+  display: grid;
+  grid-template-columns: minmax(190px, 0.55fr) minmax(0, 2fr);
+  align-items: center;
+  column-gap: 18px;
+}
+.github-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px 10px;
+}
+.github-who,
+.github-last {
+  margin-left: auto;
+}
+.github-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  max-width: 100%;
+  font-size: 13px;
+  color: var(--mx-dim);
+}
+.github-head {
+  position: sticky;
+  top: 0;
+  /* over all of a card that goes by under it */
+  z-index: 4;
+  /* a card's own edges, so that the names stand over its stops */
+  padding: 5px 22px;
+  margin: -5px 0;
+  background: var(--mx-frame);
+}
+.github-heads {
+  grid-column: -2 / -1;
+}
+.github-heads,
+.github-path {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.github-heads {
+  align-items: center;
+  justify-items: center;
+  font: 500 13.5px var(--mx-face-text);
+  color: var(--mx-dim);
+  text-align: center;
+}
+
+/* WHAT WAITS, from all repositories: a card for each kind, as wide as there is room */
+.github-waits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.github-waiting {
+  --tone: var(--mx-accent-text);
+  container-type: inline-size;
+  position: relative;
+  min-width: 0;
+  padding: 14px 18px 15px;
+  transition: box-shadow var(--mx-fast) ease;
+}
+.github-waiting[data-tone="now"] {
+  --tone: var(--mx-now);
+}
+.github-waiting[data-tone="needs"] {
+  --tone: var(--mx-needs);
+}
+.github-waiting[data-tone="good"] {
+  --tone: var(--mx-good);
+}
+.github-wait {
+  appearance: none;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 400 14px / 1.45 var(--mx-face-text);
+  color: var(--mx-ink);
+  text-align: left;
+  cursor: pointer;
+}
+/* the whole card is its button; the names in it stand above that */
+.github-wait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.github-wait:focus-visible {
+  outline: none;
+}
+.github-waiting:has(> .github-wait:hover),
+.github-waiting:has(> .github-wait:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--tone);
+}
+.github-wait > b {
+  font: 600 20px / 1.3 var(--mx-face-text);
+  letter-spacing: -0.01em;
+  color: var(--tone);
+}
+.github-wait > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* few of them are wide: what they say stands in a line then, and the repositories below move up */
+@container (min-width: 420px) {
+  .github-wait {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
+  .github-wait > small {
+    margin: 0 0 0 auto;
+  }
+}
+.github-wait > small,
+.github-wait-where {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--mx-dim);
+}
+.github-wait-where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.github-wait-name {
+  appearance: none;
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.github-wait-name:hover {
+  color: var(--mx-ink);
+  text-decoration: underline;
+}
+/* THE YEAR: a mark for every day, a column for every week, across the whole page */
+.github-year {
+  padding: 14px 20px 13px;
+}
+.github-year h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 11px;
+  font: 400 13.5px / 1.5 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.github-year b {
+  font-weight: 600;
+  color: var(--mx-ink);
+}
+.github-year small {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.github-days,
+.github-months {
+  display: grid;
+  grid-template-columns: repeat(53, minmax(0, 1fr));
+  column-gap: clamp(2px, 0.3cqi, 5px);
+}
+.github-days {
+  grid-template-rows: repeat(7, 9px);
+  grid-auto-flow: column;
+  row-gap: 4px;
+}
+.github-day {
+  border-radius: 4px;
+  background: var(--mx-nest);
+}
+.github-day[data-level="1"] {
+  background: color-mix(in srgb, var(--mx-accent-text) 30%, var(--mx-nest));
+}
+.github-day[data-level="2"] {
+  background: color-mix(in srgb, var(--mx-accent-text) 52%, var(--mx-nest));
+}
+.github-day[data-level="3"] {
+  background: color-mix(in srgb, var(--mx-accent-text) 76%, var(--mx-nest));
+}
+.github-day[data-level="4"] {
+  background: var(--mx-accent-text);
+}
+.github-day:hover {
+  box-shadow: 0 0 0 1.5px var(--mx-ink);
+}
+.github-months {
+  margin-top: 7px;
+  font: 400 11.5px / 1.4 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.github-months > span {
+  grid-row: 1;
+  white-space: nowrap;
+}
+
+.github-add {
+  /* as high as what is in it; in a low window it scrolls, and what stands under it waits */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* the one-time code: large, to be read across to another window */
+.github-code {
+  font: 600 34px / 1.2 var(--mx-face-label);
+  letter-spacing: 0.06em;
+  color: var(--mx-ink);
+  user-select: all;
+}
+.github-new {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr) auto auto auto;
+  align-items: center;
+  gap: 9px;
+}
+.github-loose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--mx-dim);
+}
+.github-loose > .mx-button {
+  min-height: 30px;
+  padding: 4px 13px;
+  font-size: 13px;
+}
+.github-loose > .mx-button[aria-pressed="true"] {
+  background: var(--mx-tint-accent);
+  color: var(--mx-accent-text);
+}
+.github-add > * {
+  flex: none;
+}
+.github-ask {
+  display: flex;
+  gap: var(--mx-space-2);
+}
+.github-add .mx-button {
+  flex: none;
+}
+.github-add p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 2px;
+  color: var(--mx-text);
+}
+.github-add p[role] {
+  color: var(--mx-now);
+}
+
+/* THE CHOICE: the person's own on GitHub, a column for each kind, each scrolling in itself */
+.github-choose {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+}
+.github-choose > section {
+  min-width: 0;
+  max-height: min(44vh, 460px);
+  overflow-y: auto;
+  padding: 0 17px 8px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-nest);
+}
+.github-choose h3 {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 12px 0 9px;
+  background: var(--mx-nest);
+  font: 500 13px / 1.5 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.github-mines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.github-mine {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 7px 0;
+  border-top: 1px solid var(--mx-line);
+}
+.github-choose div {
+  flex: 1;
+  min-width: 0;
+}
+.github-choose b,
+.github-choose small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.github-choose b {
+  font: 500 14.5px / 1.4 var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.github-choose small {
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+.github-choose em {
+  flex: none;
+  font: 500 12.5px var(--mx-face-text);
+  color: var(--mx-good);
+}
+.github-choose .mx-button {
+  min-height: 30px;
+  padding: 4px 13px;
+  font-size: 12.5px;
+}
+.github-add .github-asking {
+  color: var(--mx-dim);
+  animation: mx-breathe 2.4s ease-in-out infinite;
+}
+
+/* what waits, the year and the repositories go by under the hand together; the stops' names stay */
+.github-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.github-scroll > * {
+  flex: none;
+}
+.github-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* one that is led to from the top stops under the stops' names */
+.github-list > li {
+  scroll-margin-top: 40px;
+}
+.github-name {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.github-name h2 {
+  flex: 1 1 100%;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 18px / 1.35 var(--mx-face-text);
+  color: var(--mx-ink);
+}
+/* a press anywhere on the way opens the repository */
+.github-top {
+  position: relative;
+}
+.github-name h2:has(> button) {
+  /* its arrow turns within it */
+  overflow: visible;
+}
+.github-name h2 > button {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-left: -4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.github-name h2 > button::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: -20px -22px;
+  border-radius: var(--mx-radius);
+}
+.github-name h2 > button:focus-visible {
+  outline: none;
+}
+.github-name h2 > button:focus-visible::after {
+  outline: 2px solid var(--mx-accent-text);
+  outline-offset: -4px;
+}
+.github-name h2 > button > svg {
+  flex: none;
+  width: 18px;
+  color: var(--mx-dim);
+  transition: transform var(--mx-move) var(--mx-spring);
+}
+.github-name h2 > button[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.github-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.github-branch {
+  flex: 1 1 100%;
+  margin-left: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--mx-dim);
+}
+.github-words,
+.github-kind {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--mx-dim);
+}
+.github-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.github-kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.github-kind > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 9px;
+  border-radius: 8px;
+  background: var(--mx-soft);
+  font-size: 12px;
+}
+.github-name .mx-button {
+  min-height: 32px;
+  padding: 5px 14px;
+  font-size: 13px;
+}
+
+/* A REPOSITORY'S WAY: two stops, and the line between them */
+.github-path {
+  --stop: 58px;
+  position: relative;
+}
+.github-point {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 8px;
+}
+.github-state,
+.github-where {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 13px / 1.5 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.github-state {
+  /* its room is kept while git is asked, so that nothing moves when it answers */
+  min-height: 1.5em;
+  margin-top: 9px;
+  font-weight: 500;
+  font-size: 13.5px;
+  color: var(--mx-ink);
+}
+.github-point[data-waits] .github-state {
+  color: var(--mx-now);
+}
+.github-path .github-sign {
+  background: var(--mx-gradient);
+  color: var(--mx-accent-ink);
+}
+/* out in the world: lit, where the newest version stands */
+.github-point[data-out] > .github-sign {
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+}
+.github-point[data-out="good"] > .github-sign {
+  background: var(--mx-tint-good);
+  color: var(--mx-good);
+  box-shadow:
+    0 0 0 3px var(--mx-card),
+    0 0 0 5px var(--mx-good);
+}
+.github-point[data-out="now"] > .github-where {
+  color: var(--mx-now);
+}
+.github-point[data-out="needs"] > .github-where {
+  color: var(--mx-needs);
+}
+
+/* not here, or not yet: an empty place */
+.github-card:is([data-at="away"], [data-at="coming"]) .github-point:first-child .github-sign {
+  background: none;
+  color: var(--mx-dim);
+  box-shadow: none;
+  outline: 1.5px dashed var(--mx-line-strong);
+  outline-offset: -1.5px;
+}
+.github-card:is([data-at="away"], [data-at="coming"]) .github-state {
+  color: var(--mx-text);
+}
+/* only followed: nothing of it is in the home, nor on the person's own GitHub */
+.github-card[data-at="followed"] .github-point {
+  grid-column: 3;
+}
+/* a repository just arrived: its stop at home lights up, once */
+.github-card[data-came] .github-point:first-child .github-sign::after {
+  animation: github-arrive 1.4s ease-out both;
+}
+@keyframes github-arrive {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+.github-run {
+  position: absolute;
+  left: calc(100% / 6 + var(--stop) * 0.66);
+  right: calc(50% + var(--stop) * 0.66);
+  top: calc(var(--stop) / 2);
+  height: 0;
+  border-top: 3px dotted var(--mx-line-strong);
+  transform: translateY(-50%);
+}
+/* what has come already: from GitHub towards home, the light at its head */
+.github-come {
+  position: absolute;
+  top: -3px;
+  right: 0;
+  width: calc(var(--come) * 100%);
+  height: 3px;
+  border-radius: 3px;
+  background: var(--mx-accent-text);
+  transition: width var(--mx-move) var(--mx-spring);
+}
+.github-card[data-at="here"] .github-come {
+  width: 100%;
+}
+.github-run[data-step]:not([data-step="unpacking"]) > .github-come::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 10px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--mx-accent-text);
+  box-shadow: 0 0 14px var(--mx-accent-text);
+  transform: translate(-50%, -50%);
+}
+.github-pill {
+  position: absolute;
+  left: 50%;
+  top: -1.5px;
+  padding: 2px 12px;
+  border-radius: var(--mx-round);
+  /* the line stops short of it */
+  box-shadow: 0 0 0 5px var(--mx-card);
+  background: var(--mx-tint-accent);
+  color: var(--mx-accent-text);
+  font: 500 12.5px / 1.6 var(--mx-face-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+/* what waits to go there: the line in the colour of what is in hand, a bead for each */
+.github-run[data-waits] > .github-come {
+  background: var(--mx-now);
+}
+.github-run[data-waits] > .github-pill {
+  background: var(--mx-tint-now);
+  color: var(--mx-now);
+}
+.github-beads {
+  position: absolute;
+  left: 16%;
+  top: -1.5px;
+  display: flex;
+  gap: 7px;
+  transform: translate(-50%, -50%);
+}
+.github-bead {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--mx-now);
+  box-shadow: 0 0 0 3px var(--mx-card);
+}
+
+/* the line out into the world: with a check, in the colour of how it went; without a stop there it
+   ends at what it says */
+.github-run.out {
+  --tone: var(--mx-accent-text);
+  left: calc(50% + var(--stop) * 0.66);
+  right: calc(100% / 6 + var(--stop) * 0.66);
+}
+.github-run.out[data-end="open"] {
+  right: calc(100% / 3);
+}
+.github-run.out[data-end="open"] > .github-pill {
+  left: 100%;
+}
+.github-run.out > .github-come {
+  width: 100%;
+}
+.github-run.out[data-check="passed"] {
+  --tone: var(--mx-good);
+  --tint: var(--mx-tint-good);
+}
+.github-run.out[data-check="failed"] {
+  --tone: var(--mx-needs);
+  --tint: var(--mx-tint-needs);
+}
+.github-run.out[data-check="running"] {
+  --tone: var(--mx-now);
+  --tint: var(--mx-tint-now);
+}
+.github-run.out[data-check] > .github-come {
+  background: var(--tone);
+}
+.github-run.out[data-check] > .github-pill {
+  background: var(--tint);
+  color: var(--tone);
+}
+/* A REPOSITORY OPENED, under its way */
+.github-open {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 20px;
+  animation: mx-enter var(--mx-move) var(--mx-spring) both;
+}
+.github-open > .mx-segments {
+  align-self: flex-start;
+}
+.github-inside {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 12px;
+}
+.github-inside[data-readme] {
+  grid-template-columns: 1.4fr 1fr 1fr;
+}
+.github-inside > section {
+  min-width: 0;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 15px 17px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-nest);
+  font-size: 13.5px;
+}
+.github-inside h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  font: 500 13px / 1.5 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.github-inside ul:not(.mx-md ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.github-files li,
+.github-commits li {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0 7px 18px;
+}
+.github-files li {
+  padding-block: 4px;
+}
+.github-files {
+  padding-bottom: 4px;
+}
+.github-files + .github-commits,
+.github-commit + .github-commit {
+  border-top: 1px solid var(--mx-line);
+}
+/* a commit is a dot; a change not committed, a ring still open */
+.github-files li::before,
+.github-commits li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 14px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mx-accent-text);
+}
+.github-files li::before {
+  top: 11px;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--mx-now);
+}
+/* what is only counted has no dot of its own */
+.github-commits li.github-rest::before {
+  display: none;
+}
+.github-commits li[data-waits]::before {
+  background: var(--mx-now);
+}
+.github-files li > span,
+.github-commits li > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mx-ink);
+}
+.github-files small,
+.github-commits small {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--mx-now);
+}
+.github-commits time,
+.github-reads small {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+.github-reads li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+}
+.github-reads i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--mx-tint-accent);
+  color: var(--mx-accent-text);
+  font: 600 12px var(--mx-face-text);
+}
+.github-reads b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--mx-ink);
+}
+.github-reads li:is([data-by="not-claude"], [data-by="gone"]) :is(i, small) {
+  background: none;
+  color: var(--mx-now);
+}
+.github-reads + p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--mx-dim);
+}
+.github-reads + p code {
+  font: 400 0.9em var(--mx-face-label);
+  color: var(--mx-ink);
+}
+.github-readme .mx-md {
+  font-size: 13.5px;
+}
+.github-readme .mx-md > div > ul,
+.mx-md.github-its-words > div > ul {
+  list-style: disc;
+}
+.github-readme .mx-md h1 {
+  font-size: 16px;
+}
+.github-readme .mx-md :is(h2, h3, h4, h5, h6) {
+  font-size: 14.5px;
+}
+/* what GitHub knows beside the commits, in one band */
+.github-known {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 34px;
+  padding: 14px 17px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-nest);
+  font-size: 13.5px;
+  color: var(--mx-ink);
+}
+.github-known h3 {
+  margin: 0 0 4px;
+  font: 500 13px / 1.5 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.github-knows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.github-known p {
+  margin: 0;
+}
+.github-known small {
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+.github-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.github-do .mx-button {
+  min-height: 34px;
+  padding: 6px 15px;
+  font-size: 13.5px;
+}
+/* asked before it is done */
+.github-sure {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 12px 17px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-tint-needs);
+  color: var(--mx-ink);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.github-sure-said {
+  flex: 1 1 340px;
+}
+.github-sure b {
+  font-weight: 500;
+  color: var(--mx-needs);
+}
+.github-do p {
+  margin: 0 6px;
+  color: var(--mx-now);
+}
+/* WHAT CAN BE DONE HERE: the stop where files wait, the line where commits do */
+/* above the name's button, which lies over the whole row */
+.github-press {
+  position: relative;
+  z-index: 3;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+button.github-pill {
+  transition: box-shadow var(--mx-fast) ease;
+}
+/* its sign has a ring; wider under the hand, and while it is open */
+.github-press {
+  --gap: 3px;
+  --ring: 1px;
+}
+.github-press:hover,
+.github-press[aria-expanded="true"] {
+  --ring: 2.5px;
+}
+button.github-pill {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+}
+.github-run:has(> button.github-pill) {
+  z-index: 3;
+}
+button.github-pill:hover,
+button.github-pill[aria-expanded="true"] {
+  box-shadow: 0 0 0 2px var(--tone, var(--mx-now));
+}
+/* its point stands under what was pressed: on the way's own columns */
+.github-tip {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(190px, 0.55fr) minmax(0, 2fr);
+  column-gap: 18px;
+  height: 0;
+  margin-top: 20px;
+}
+.github-point-up {
+  grid-column: -2 / -1;
+  grid-row: 1;
+  justify-self: start;
+  width: 18px;
+  height: 18px;
+  margin: -8px 0 0 calc(100% / 6 - 9px);
+  border-radius: 5px;
+  background: var(--mx-nest);
+  transform: rotate(45deg);
+}
+.github-tip[data-of="push"] > .github-point-up {
+  margin-left: calc(100% / 3 - 9px);
+}
+.github-tip[data-of="original"] > .github-point-up {
+  margin-left: calc(200% / 3 - 9px);
+}
+.github-tray {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 26px;
+  padding: 16px 20px 18px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-nest);
+  animation: mx-enter var(--mx-move) var(--mx-spring) both;
+}
+.github-tray h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 9px;
+  font: 500 13px / 1.5 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.github-all {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+.github-into {
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.github-tray input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  border: 1.5px solid var(--mx-line-strong);
+  border-radius: 6px;
+  background: var(--mx-card);
+  cursor: pointer;
+}
+.github-tray input[type="checkbox"]:checked {
+  border-color: var(--mx-accent-text);
+  background: var(--mx-accent-text);
+}
+.github-tray input[type="checkbox"]:checked::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border: solid var(--mx-card);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.github-file {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 34px;
+  padding: 0 9px;
+  border-radius: 11px;
+  font-size: 14px;
+  color: var(--mx-ink);
+}
+.github-file[data-chosen],
+.github-commit[data-chosen] {
+  background: var(--mx-soft);
+}
+.github-path-of {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 7px 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.github-path-of {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* one without a box stands where the others' names do */
+.github-tray .github-path-of:first-child {
+  padding-left: 30px;
+}
+.github-file small {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+.github-file ins,
+.github-file del {
+  text-decoration: none;
+  color: var(--mx-good);
+}
+.github-file del {
+  color: var(--mx-needs);
+}
+/* the files, and beside them the lines of the one chosen */
+.github-two {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+}
+.github-two > section {
+  min-width: 0;
+  padding: 16px 18px;
+}
+.github-two > :last-child:not(:first-child) {
+  border-left: 1px solid var(--mx-line);
+}
+/* the one chosen reaches over the edge the others keep */
+.github-two .github-into,
+.github-past {
+  margin: 0 -9px;
+}
+.github-two .github-into,
+.github-lines {
+  max-height: min(46vh, 400px);
+}
+.github-two > .github-into {
+  margin: 0;
+  padding: 12px 9px 16px;
+}
+.github-look > h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 26px;
+  margin: 0 0 9px;
+  font: 500 13px / 1.5 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.github-of {
+  flex: 1;
+  min-width: 60px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.github-look > p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--mx-dim);
+}
+.github-lines {
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 400 13px / 1.75 var(--mx-face-label);
+  color: var(--mx-text);
+}
+.github-line {
+  display: grid;
+  grid-template-columns: 4ch 4ch minmax(0, 1fr);
+  padding: 0 10px 0 0;
+  border-radius: 6px;
+}
+.github-line > i,
+.github-line > b {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--mx-dim);
+  user-select: none;
+}
+.github-line > i {
+  text-align: right;
+}
+.github-line > b {
+  text-align: center;
+}
+/* a note's paragraph is one line: it breaks where the window ends */
+.github-text {
+  min-height: 1.75em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.github-line[data-kind="new"] {
+  background: color-mix(in srgb, var(--mx-good) 13%, transparent);
+  color: var(--mx-good);
+}
+.github-line[data-kind="gone"] {
+  background: color-mix(in srgb, var(--mx-needs) 13%, transparent);
+  color: var(--mx-needs);
+}
+.github-line mark {
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 26%, transparent);
+  color: inherit;
+}
+.github-between {
+  margin: 5px 0;
+  padding-left: 9ch;
+  font: 400 12px / 1.9 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.mx-button.github-quiet {
+  flex: none;
+  min-height: 26px;
+  padding: 2px 11px;
+  font-size: 12.5px;
+}
+.github-asks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  color: var(--mx-ink);
+}
+.github-asks > .mx-button {
+  min-height: 28px;
+  padding: 3px 13px;
+  font-size: 12.5px;
+}
+.github-tray.whole {
+  display: block;
+  padding: 0;
+}
+.github-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  padding: 13px 18px 15px;
+  border-top: 1px solid var(--mx-line);
+}
+.github-foot > :is(p, .github-held) {
+  grid-column: 1 / -1;
+}
+/* THE CHECKS: how each went, and why the one chosen did not */
+.github-checks h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 6px;
+  font: 500 13px / 1.5 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.github-checks h3 > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.github-checks h3 > time {
+  flex: none;
+}
+.github-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 9px;
+  border-radius: 11px;
+  color: var(--mx-ink);
+}
+.github-check[data-chosen] {
+  background: var(--mx-soft);
+}
+.github-check > small {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--tone);
+}
+.github-checks [data-check] {
+  --tone: var(--mx-dim);
+}
+.github-checks [data-check="passed"] {
+  --tone: var(--mx-good);
+}
+.github-checks [data-check="failed"] {
+  --tone: var(--mx-needs);
+}
+.github-checks [data-check="running"] {
+  --tone: var(--mx-now);
+}
+.github-checks [data-check]::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.github-checks p {
+  margin: 12px 0 4px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--mx-dim);
+}
+.github-checks p[role="status"] {
+  color: var(--mx-now);
+}
+.github-did > :is(p, .github-says, .github-steps) {
+  margin: 0;
+  padding: 13px 18px 15px;
+}
+.github-did header code {
+  font: 400 12px var(--mx-face-label);
+  overflow-wrap: anywhere;
+}
+.github-did .github-asks {
+  flex: none;
+}
+.github-says {
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--mx-needs);
+  overflow-wrap: anywhere;
+}
+/* told of in the lines themselves: the rest is there to be read around it */
+.github-wrote {
+  padding: 10px 18px 14px;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.github-wrote > .github-text {
+  min-height: 1.65em;
+}
+.github-wrote > [data-tells] {
+  color: var(--mx-needs);
+}
+.github-wrote > .github-between {
+  padding-left: 0;
+}
+.github-says + .github-wrote {
+  border-top: 1px solid var(--mx-line);
+}
+.github-steps {
+  columns: 280px;
+  column-gap: 28px;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--mx-text);
+}
+.github-steps > li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 0;
+  break-inside: avoid;
+}
+.github-steps > li::before {
+  align-self: center;
+}
+.github-steps small {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+/* THE REQUESTS: what is proposed, and what the one chosen would change */
+.github-title-of {
+  appearance: none;
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  font: 400 14px / 1.45 var(--mx-face-text);
+  color: var(--mx-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.github-request[data-chosen] > .github-title-of {
+  background: var(--mx-soft);
+}
+.github-request b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.github-request small {
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+.github-requests .mx-pill {
+  margin-top: 8px;
+}
+.github-did > .github-then {
+  padding: 11px 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--mx-ink);
+}
+.github-did > .github-then[data-holds] {
+  color: var(--mx-now);
+}
+.github-its-words {
+  max-height: 170px;
+  overflow-y: auto;
+  padding: 12px 18px;
+  font-size: 13.5px;
+}
+.github-then ~ * {
+  border-top: 1px solid var(--mx-line);
+}
+.github-requests .github-two > div {
+  min-width: 0;
+  padding: 12px 9px 16px 18px;
+}
+.github-rest {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+.github-its-words.long {
+  max-height: min(56vh, 520px);
+}
+/* THE NEXT VERSION: its number, what came since the last one, and what is new in it */
+.github-its-number {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--mx-dim);
+}
+.github-its-number > .mx-field {
+  width: 180px;
+  background: var(--mx-card);
+  font: 600 17px / 1.4 var(--mx-face-text);
+}
+.github-then > b {
+  font-weight: 500;
+  color: var(--mx-now);
+}
+.github-then > q {
+  color: var(--mx-dim);
+}
+.github-did > p[role="status"] {
+  color: var(--mx-now);
+}
+.github-next .github-two {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+.github-next .github-commit {
+  padding: 5px 0 5px 27px;
+  border-radius: 0;
+}
+.github-next .github-rest {
+  margin: 0;
+  padding: 5px 0 5px 27px;
+}
+.github-next h3 {
+  margin: 0 0 8px;
+  font: 500 13px / 1.5 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.github-next .mx-textarea {
+  display: block;
+  width: 100%;
+  min-height: 190px;
+  max-height: min(46vh, 400px);
+  padding: 11px 15px;
+  /* as high as what is written in it */
+  field-sizing: content;
+  background: var(--mx-card);
+  font: 400 14px / 1.55 var(--mx-face-text);
+}
+/* what was just done, over the others */
+.github-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 12px 17px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-tint-good);
+  color: var(--mx-ink);
+  font-size: 14px;
+}
+.github-done-said {
+  flex: 1 1 320px;
+}
+.github-done > .mx-button {
+  min-height: 34px;
+  padding: 6px 15px;
+  font-size: 13.5px;
+}
+.github-no {
+  margin: 0 6px;
+  font-size: 13.5px;
+  color: var(--mx-now);
+}
+/* THE HISTORY: the commits, and what the one chosen did */
+.github-history {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.36fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.github-history > :is(section, form) {
+  min-width: 0;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-nest);
+}
+.github-history > section:first-child {
+  padding: 12px 17px 14px;
+}
+.github-past {
+  max-height: min(62vh, 560px);
+}
+.github-history .github-do {
+  margin-top: 10px;
+}
+.github-history .github-commit {
+  align-items: center;
+  padding: 0 9px 0 25px;
+  border-radius: 11px;
+}
+.github-past > .github-commit + .github-commit {
+  border-top: 0;
+}
+.github-history .github-commit::before {
+  top: calc(50% - 3px);
+  left: 9px;
+}
+.github-did > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 18px 13px;
+  border-bottom: 1px solid var(--mx-line);
+}
+.github-first {
+  font: 600 15px / 1.45 var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.github-more {
+  max-height: 120px;
+  overflow-y: auto;
+  margin: 5px 0;
+  max-width: 90ch;
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  color: var(--mx-text);
+}
+.github-did header small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+.github-tray .mx-textarea {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  max-height: 160px;
+  padding: 9px 15px;
+  /* as high as what is written in it */
+  field-sizing: content;
+  background: var(--mx-card);
+  font: 400 14.5px / 1.5 var(--mx-face-text);
+}
+.github-held .github-do,
+.github-tray > div > .github-do {
+  margin-top: 13px;
+}
+.github-tray p {
+  margin: 11px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.github-tray p[role="status"] {
+  color: var(--mx-now);
+}
+.github-tray .github-aside {
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+.github-tray .github-live {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0;
+  padding: 12px 15px;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-card);
+  color: var(--mx-ink);
+  font: 500 14.5px / 1.45 var(--mx-face-text);
+}
+.github-tray .github-live[data-sure] {
+  background: var(--mx-tint-good);
+  color: var(--mx-good);
+}
+.github-live > :first-child {
+  flex: none;
+  width: 21px;
+}
+.github-held {
+  margin-top: 13px;
+  padding: 13px 15px 15px;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-tint-needs);
+  color: var(--mx-ink);
+  font-size: 13.5px;
+}
+.github-held b {
+  color: var(--mx-needs);
+}
+.github-held > .github-into {
+  max-height: 130px;
+  margin-top: 6px;
+}
+.github-held li {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+/* a narrower window: the name over its way, which needs the width for three stops */
+@container (max-width: 800px) {
+  .github-head,
+  .github-top {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+  .github-tip,
+  .github-tray,
+  .github-new {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .github-tray {
+    gap: 18px;
+  }
+  .github-two,
+  .github-history,
+  .github-foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .github-two > :last-child:not(:first-child) {
+    border-top: 1px solid var(--mx-line);
+    border-left: 0;
+  }
+  .github-two .github-into {
+    max-height: 180px;
+  }
+  .github-foot {
+    row-gap: 11px;
+  }
+  .github-did > header {
+    flex-direction: column;
+  }
+  /* its one stop stands in the last third: the name has the place beside it */
+  .github-card[data-at="followed"] :is(.github-name, .github-path) {
+    grid-area: 1 / 1;
+  }
+  .github-card[data-at="followed"] .github-name {
+    z-index: 1;
+    width: 66%;
+  }
+}
+@container (max-width: 900px) {
+  .github-inside,
+  .github-inside[data-readme] {
+    grid-template-columns: 1fr 1fr;
+  }
+  .github-inside[data-readme] > section:first-child {
+    grid-column: 1 / -1;
+  }
+}
+/* the smallest: smaller stops, and the numbers alone say what waits */
+@container (max-width: 660px) {
+  .github-card {
+    padding-block: 12px;
+  }
+  .github-head,
+  .github-top {
+    row-gap: 6px;
+  }
+  .github-path {
+    --stop: 44px;
+  }
+  .github-beads {
+    display: none;
+  }
+  .github-pill {
+    padding: 1px 8px;
+    font-size: 11.5px;
+  }
+}
+/* lower: the repositories before the year */
+@media (max-height: 620px) {
+  .github-year {
+    display: none;
+  }
+}
+/* and the lowest, which on Windows is lower still: a repository is read whole without the stops' names */
+@media (max-height: 420px) {
+  .github-head {
+    display: none;
+  }
+  .github-bar > .mx-button {
+    min-height: 32px;
+    padding-block: 4px;
+  }
+}
+@container (max-width: 560px) {
+  .github-inside,
+  .github-inside[data-readme] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* THE TILE's list: the repositories added last, and what waits in each */
+.github-few {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.github-few li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 13.5px;
+  color: var(--mx-dim);
+}
+.github-few li + li {
+  border-top: 1px solid var(--mx-line);
+}
+.github-few li b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--mx-text);
+}
+.github-few li small {
+  flex: none;
+  font-size: 12.5px;
+}
+.github-few li[data-waits] small {
+  color: var(--mx-now);
+}

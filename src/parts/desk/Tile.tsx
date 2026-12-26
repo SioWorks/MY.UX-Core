@@ -14,10 +14,10 @@ export function DeskTile() {
   if (glance.brains.length === 0) {
     return (
       <div className="desk-tile-main" style={{ marginTop: 12 }}>
-        <Title>No brain yet.</Title>
+        <Title>Your notes live in brains, a folder for each subject.</Title>
         <div>
           <Button main onClick={() => open()}>
-            Open the Desk
+            Make the first one
           </Button>
         </div>
       </div>

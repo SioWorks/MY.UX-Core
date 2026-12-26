@@ -191,6 +191,7 @@
   padding: 6px 18px;
   border-radius: var(--mx-radius-small);
   line-height: 1.25;
+  white-space: nowrap;
 }
 .shell-clock b {
   font: 600 14px var(--mx-face-text);
@@ -224,11 +225,11 @@
   height: 19px;
 }
 
-/* the look: a button at the top, its dropdown growing out of it */
-.shell-look {
+/* a dropdown of the top bar — the look, the API: a capsule, its menu growing out of it */
+.shell-drop {
   position: relative;
 }
-.shell-look-button {
+.shell-drop-button {
   appearance: none;
   border: 0;
   cursor: pointer;
@@ -237,7 +238,7 @@
   font: 500 14px var(--mx-face-text);
   color: var(--mx-ink);
 }
-.shell-look-button[aria-expanded="true"] {
+.shell-drop-button[aria-expanded="true"] {
   box-shadow: 0 0 0 2px var(--mx-accent-text);
 }
 .shell-chevron {
@@ -245,7 +246,7 @@
   height: 16px;
   transition: transform var(--mx-move) var(--mx-spring);
 }
-.shell-look-button[aria-expanded="true"] .shell-chevron {
+.shell-drop-button[aria-expanded="true"] .shell-chevron {
   transform: rotate(180deg);
 }
 .shell-swatch {
@@ -254,12 +255,14 @@
   border-radius: 50%;
   flex: none;
 }
-.shell-look-menu {
+.shell-drop-menu {
   position: absolute;
   right: 0;
   top: calc(100% + 10px);
   z-index: 40;
   width: 380px;
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
   padding: 14px 16px;
   border-radius: var(--mx-radius);
   background: var(--mx-raised);
@@ -268,7 +271,7 @@
   transform-origin: top right;
   animation: mx-pop var(--mx-move) var(--mx-spring) both;
 }
-.shell-look-section {
+.shell-drop-section {
   margin: 0;
   padding: 6px 2px 14px;
   border: 0;
@@ -276,15 +279,17 @@
   min-inline-size: 0;
   animation: mx-rise var(--mx-move) var(--mx-spring) both;
 }
-.shell-look-section:nth-child(2) {
+.shell-drop-section:nth-child(2) {
   animation-delay: 40ms;
 }
-.shell-look-section:nth-child(3) {
+.shell-drop-section:nth-child(3) {
   animation-delay: 80ms;
+}
+.shell-drop-section:last-child {
   border-bottom: 0;
   padding-bottom: 4px;
 }
-.shell-look-section legend {
+.shell-drop-section legend {
   padding: 0;
   margin-bottom: 8px;
   font: 500 12.5px var(--mx-face-text);
@@ -441,6 +446,221 @@
   font: 400 12px var(--mx-face-label);
   color: var(--mx-faint);
   text-align: right;
+}
+
+/* the API: a key for each AI, and the model each use of them asks */
+.shell-drop-menu.wide {
+  width: 440px;
+}
+.shell-drop-menu.wide .shell-drop-section + .shell-drop-section {
+  margin-top: 12px;
+}
+.shell-api-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+}
+.shell-api-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mx-good);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--mx-good) 70%, transparent);
+}
+.shell-api-live.needs {
+  background: var(--mx-needs);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--mx-needs) 70%, transparent);
+}
+.shell-api-key {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 7px 4px 7px 6px;
+  color: var(--mx-ink);
+  font: 500 14px var(--mx-face-text);
+}
+.shell-api-sign {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--mx-nest);
+  color: var(--mx-dim);
+  font: 600 13px var(--mx-face-text);
+}
+.shell-api-key.there .shell-api-sign {
+  background: var(--mx-gradient);
+  color: var(--mx-accent-ink);
+}
+.shell-api-key code {
+  margin-left: 8px;
+  font: 400 12px var(--mx-face-label);
+  color: var(--mx-dim);
+}
+.shell-api-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shell-api-key .mx-button {
+  background: var(--mx-nest);
+  min-height: 30px;
+  padding: 4px 13px;
+  font-size: 12.5px;
+}
+.shell-api-remove {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--mx-dim);
+  font: 400 16px / 1 var(--mx-face-text);
+  cursor: pointer;
+}
+.shell-api-remove:hover {
+  background: var(--mx-soft);
+  color: var(--mx-ink);
+}
+.shell-api-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 4px 10px 47px;
+  animation: mx-rise var(--mx-move) var(--mx-spring) both;
+}
+.shell-api-add .mx-field {
+  min-height: 34px;
+  padding: 5px 12px;
+  font: 400 12.5px var(--mx-face-label);
+}
+.shell-api-add .mx-button {
+  min-height: 34px;
+  min-width: 74px;
+  padding: 4px 15px;
+  font-size: 12.5px;
+}
+.shell-api-get {
+  appearance: none;
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mx-accent-text);
+  font: 400 12.5px var(--mx-face-text);
+  cursor: pointer;
+}
+.shell-api-get:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.shell-api-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--mx-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.shell-api-no {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--mx-needs);
+  font-size: 12.5px;
+}
+.shell-api-where {
+  margin: 8px 0 0 6px;
+  color: var(--mx-dim);
+  font-size: 12.5px;
+}
+.shell-api-use {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 4px 3px 6px;
+  color: var(--mx-ink);
+  font: 500 14px var(--mx-face-text);
+}
+.shell-api-use small {
+  display: block;
+  color: var(--mx-dim);
+  font: 400 12.5px var(--mx-face-text);
+}
+.shell-api-use .mx-select {
+  min-height: 36px;
+  padding: 5px 34px 5px 12px;
+  font-size: 13px;
+}
+
+/* a narrower window: the names go and their signs stay, then the time goes, then the places draw closer */
+@media (max-width: 1100px) {
+  .shell-brand {
+    padding-right: 5px;
+  }
+  .shell-brand b {
+    display: none;
+  }
+  .shell-drop-button {
+    gap: 6px;
+    padding-right: 9px;
+    font-size: 0;
+  }
+  .shell-home b {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 900px) {
+  /* the menus hang from the bar's own end, not from their capsule: inside the window */
+  .shell-top {
+    position: relative;
+  }
+  .shell-drop {
+    position: static;
+  }
+  .shell-drop-menu {
+    max-width: 100%;
+  }
+  .shell-bar {
+    margin-right: auto;
+  }
+  .shell-clock,
+  .shell-home b {
+    display: none;
+  }
+  .shell-home {
+    padding-right: 5px;
+  }
+}
+@media (max-width: 740px) {
+  .shell-top {
+    gap: 6px;
+  }
+  .shell-tab {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+  .shell-drop-button {
+    padding-right: 5px;
+  }
+  .shell-drop-button .shell-chevron {
+    display: none;
+  }
+  .shell-drop-button:has(.shell-api-live) {
+    padding-right: 12px;
+  }
 }
 
 /* the page */

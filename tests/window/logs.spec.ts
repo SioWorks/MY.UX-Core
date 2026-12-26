@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { dotted } from "../../src/parts/logs/read";
-import { launch, makeHome, settled } from "./launch";
+import { launch, makeHome, settled, sized } from "./launch";
 
 // THE CHECK: session logs, a module for the Desk. Added to a new home from the modules page —
 // what it writes shown before, and only that written — and taken out again, the logs staying as
@@ -42,23 +42,24 @@ const rail = (page: Page) => page.getByRole("navigation", { name: "MY.UX" });
 const goTo = (page: Page, place: RegExp) => rail(page).getByRole("button", { name: place }).click();
 const module = (page: Page) => page.getByRole("region", { name: "Session logs", exact: true });
 
+/** The modules page, at this module: it opens at the first one not added yet. */
+async function toModule(page: Page): Promise<void> {
+  await goTo(page, /^Modules/);
+  await page
+    .getByRole("region", { name: "Modules" })
+    .getByRole("button", { name: "Session logs" })
+    .click();
+}
+
 /** A home with the logs' brain in it already, and the module added by hand. */
 async function withLogs(home: string, app: ElectronApplication, page: Page): Promise<void> {
   await makeHome(app, page, home);
   mkdirSync(path.join(home, "brains", "Sessions"), { recursive: true });
   writeFileSync(path.join(home, "brains", "Sessions", "PROMPT LOGS.md"), "# Our own rules\n");
-  await goTo(page, /^Modules/);
+  await toModule(page);
   await expect(module(page)).toContainText("Sessions, there already");
   await module(page).getByRole("button", { name: "+ Add to home" }).click();
   await expect(module(page).getByText("Added", { exact: true })).toBeVisible();
-}
-
-/** The window at a size the check names: a machine's own screen decides it otherwise — Windows' on GitHub is small. */
-async function sized(app: ElectronApplication, width: number, height: number): Promise<void> {
-  await app.evaluate(
-    ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setSize(size.width, size.height),
-    { width, height },
-  );
 }
 
 /** The clipboard, answered by the check: what the window copies is kept here, never on the computer's. */
@@ -134,7 +135,7 @@ test("the module: read about, added to the home, and taken out again", async () 
   );
 
   // Taken out: the line goes and nothing else; its brain and its rules stay.
-  await goTo(page, /^Modules/);
+  await toModule(page);
   await module(page).getByRole("button", { name: "Take it out" }).click();
   await expect(module(page).getByRole("button", { name: "+ Add to home" })).toBeVisible();
   expect(readFileSync(agents, "utf8")).toBe(before);
@@ -145,7 +146,7 @@ test("the module: read about, added to the home, and taken out again", async () 
 
   // Added once more: what is there is taken as it is.
   writeFileSync(rules, "# Changed by hand\n");
-  await goTo(page, /^Modules/);
+  await toModule(page);
   await expect(module(page)).toContainText("My sessions, there already");
   await module(page).getByRole("button", { name: "+ Add to home" }).click();
   await expect(module(page).getByText("Added", { exact: true })).toBeVisible();
@@ -154,7 +155,7 @@ test("the module: read about, added to the home, and taken out again", async () 
   // Its brain gone: it is offered anew, and the line that led nowhere makes way for the new one.
   rmSync(path.join(home, "brains", "My sessions"), { recursive: true });
   await goTo(page, /^Desk/);
-  await goTo(page, /^Modules/);
+  await toModule(page);
   await module(page).getByRole("textbox", { name: "The brain's name" }).fill("Talks");
   await module(page).getByRole("button", { name: "+ Add to home" }).click();
   await expect(module(page).getByText("Added", { exact: true })).toBeVisible();
@@ -448,14 +449,18 @@ test("a log in the Desk: read, written into, and followed as an AI writes", asyn
   const first = note.getByRole("region", { name: "Turn 1" });
   await expect(first.locator("strong")).toHaveText("Written.");
   await expect(first.getByRole("listitem")).toHaveCount(2);
+  // The prompt in its frame, the answer open under its line: each with how long it is.
+  await expect(first.locator(".logs-asked")).toContainText("Write the opening.");
+  await expect(first.locator(".logs-asked")).not.toContainText("harbour");
+  await expect(first.locator(".logs-count")).toHaveText(["3 words", "10 words"]);
   await expect(note.getByRole("list", { name: "Empty slots" }).getByRole("listitem")).toHaveText([
     "3",
     "4",
     "5",
   ]);
-  // In the tree its row carries its shape, and its folders stand open.
+  // In the tree its row carries its session and its state, and its folders stand open.
   const tree = page.getByRole("list", { name: "The brain Sessions" });
-  await expect(tree.getByRole("button", { name: /^Book\.2/ }).locator("svg")).toBeVisible();
+  await expect(tree.getByRole("button", { name: /^Book\.2/ })).toContainText("ongoing");
   await expect(tree.getByRole("button", { name: /^Book\.1/ })).toContainText("finished");
 
   // The side slides up and down only, whatever stands in it.
@@ -469,10 +474,51 @@ test("a log in the Desk: read, written into, and followed as an AI writes", asyn
   await expect(note.getByText("Not saved")).toBeVisible();
   await expect(note).toContainText("turn 2 · 5 words");
   const index = page.getByRole("region", { name: "Turns" });
-  await expect(index.getByRole("button")).toHaveText([
-    "1Write the opening.",
-    "2Shorter, please.answer to come",
-  ]);
+  const head = index.getByRole("button", { name: /^Turns/ });
+  await expect(head).toHaveText("Turns2 of 5");
+  const listed = index.locator(".logs-ix[aria-current], button.logs-ix");
+  await expect(listed).toHaveText(["1Write the opening.", "2Shorter, please.answer to come"]);
+  // The dial over them: the words of the session, in and out; what is being written is in it already.
+  const dial = index.getByRole("slider", { name: "The words of each turn" });
+  const says = (words: string) => expect(dial).toHaveAttribute("aria-valuetext", words);
+  await says("All turns: 8 words in, 10 out");
+  await expect(dial.locator(".logs-dial-said")).toHaveText("10out8 in");
+  await expect(dial.locator("line.in")).toHaveCount(2);
+  await expect(dial.locator("line.out")).toHaveCount(1);
+  await expect(dial.locator("circle")).toHaveCount(3);
+  // A turn pointed at, on the dial or in the list, or gone to with the keys, says its own.
+  const ring = await dial.boundingBox();
+  if (!ring) throw new Error("the dial has no place");
+  const [middle, high] = [ring.x + ring.width / 2, ring.y + ring.height / 2];
+  // pointed at again until it says so: the computer's own pointer may come between
+  const pointed = (at: () => Promise<void>, words: string) =>
+    expect(async () => {
+      await page.mouse.move(middle, high);
+      await at();
+      await expect(dial).toHaveAttribute("aria-valuetext", words, { timeout: 300 });
+    }).toPass();
+  await pointed(
+    () => page.mouse.move(middle + ring.width * 0.24, high - ring.width * 0.2),
+    "Turn 1: 3 words in, 10 out",
+  );
+  await pointed(() => listed.nth(1).hover(), "Turn 2: 5 words in, 0 out");
+  await pointed(() => page.mouse.move(middle, high), "All turns: 8 words in, 10 out");
+  await dial.focus();
+  await page.keyboard.press("Home");
+  await says("Turn 1: 3 words in, 10 out");
+  await expect(dial.locator(".logs-dial-said")).toHaveText("Turn 110out3 in");
+  await page.keyboard.press("ArrowRight");
+  await says("Turn 2: 5 words in, 0 out");
+  await box.focus();
+  // A press on its head folds the list away, its count still there; it stays so when the window opens anew.
+  await head.click();
+  await expect(head).toHaveAttribute("aria-expanded", "false");
+  await expect(listed).toHaveCount(0);
+  await expect(dial).toBeVisible();
+  await expect(head).toHaveText("Turns2 of 5");
+  expect(await page.evaluate(() => localStorage.getItem("myux.logs.turns-folded"))).toBe("true");
+  await head.click();
+  await expect(listed).toHaveCount(2);
   await settled(page);
   await page.screenshot({ path: test.info().outputPath(`log-${process.platform}.png`) });
   await page.keyboard.press("ControlOrMeta+s");

@@ -118,7 +118,11 @@ export function trimBlank(lines: string[]): string {
   return lines.slice(start, end).join("\n");
 }
 
-export const wordsIn = (text: string): number => text.match(/\S+/g)?.length ?? 0;
+/** The words in a text: what holds a letter or a figure — a list's dash and a heading's marks are none. */
+export const wordsIn = (text: string): number => text.match(/\S*[\p{L}\p{N}]\S*/gu)?.length ?? 0;
+
+/** A count as it is written everywhere: 1,568. */
+export const figure = (n: number): string => n.toLocaleString("en-US");
 
 export const written = (t: Turn): boolean => t.prompt !== "" || t.answer !== "";
 

@@ -1,4 +1,4 @@
-import { Field, nameOf, Panel } from "@myux/kit";
+import { Field, nameOf, Panel, useColoured } from "@myux/kit";
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { tint } from "./colour";
 import { isLog } from "./read";
@@ -24,8 +24,9 @@ function Row({
   from: string;
   onOut?: () => void;
 }) {
+  const coloured = useColoured();
   return (
-    <li className="logs-reads-row">
+    <li className="logs-reads-row" {...coloured(read.path)}>
       <span className="logs-reads-n">{n}</span>
       <span className="logs-reads-name" title={read.path ?? undefined}>
         {read.name}
@@ -73,6 +74,7 @@ function AddNote({
   notes: readonly string[];
   onAdd: (path: string) => void;
 }) {
+  const coloured = useColoured();
   const [query, setQuery] = useState<string | null>(null);
   const found = useMemo(() => {
     const words = (query ?? "").trim().toLowerCase();
@@ -139,7 +141,13 @@ function AddNote({
         }}
       />
       {found.map((path) => (
-        <button key={path} type="button" className="logs-reads-found" onClick={() => add(path)}>
+        <button
+          key={path}
+          type="button"
+          className="logs-reads-found"
+          {...coloured(path)}
+          onClick={() => add(path)}
+        >
           <span className="logs-reads-found-name">{nameOf(path)}</span>
           <small className="logs-reads-found-where">{path.split("/").slice(1, -1).join("/")}</small>
         </button>

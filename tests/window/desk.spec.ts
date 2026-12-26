@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, type Page, test } from "@playwright/test";
-import { launch, makeHome, settled } from "./launch";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { launch, makeHome, settled, sized } from "./launch";
 
 // THE CHECK: the Desk, pressed like a hand — a brain made, a note made,
 // written and saved; changed from outside and taken in; changed from outside
@@ -17,13 +17,19 @@ test.beforeEach(() => {
 });
 test.afterEach(() => rmSync(root, { recursive: true, force: true }));
 
+/** The note written anew as a hand does it: everything chosen with the keys, then typed over. `fill` chooses behind the editor's back, and a slow machine's editor has not heard of it when the words come. */
+async function writeOver(note: Locator, words: string): Promise<void> {
+  await note.press("ControlOrMeta+a");
+  await note.page().keyboard.insertText(words);
+}
+
 test("the Desk: a brain, a note, saving, and changes from outside", async () => {
   const home = path.join(root, "home");
   const { app, page } = await launch(path.join(root, "user"));
   await makeHome(app, page, home);
 
   const tile = page.getByRole("article", { name: "Desk" });
-  await expect(tile).toContainText("No brain yet.");
+  await expect(tile).toContainText("Your notes live in brains");
 
   await page
     .getByRole("navigation", { name: "MY.UX" })
@@ -50,7 +56,7 @@ test("the Desk: a brain, a note, saving, and changes from outside", async () => 
     .getByRole("button", { name: /^Desk/ });
   await expect(tab).toHaveText("Desk1");
 
-  await note.fill("written by hand");
+  await writeOver(note, "written by hand");
   await expect(page.getByText("Not saved")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -63,7 +69,7 @@ test("the Desk: a brain, a note, saving, and changes from outside", async () => 
   await expect(note).toHaveText("written by an AI");
 
   // Changed from outside with typing unsaved: it waits. Load the file.
-  await note.fill("mine, unsaved");
+  await writeOver(note, "mine, unsaved");
   writeFileSync(file, "written by git");
   const changed = page.getByRole("alert");
   await expect(changed).toContainText("Changed on disk.");
@@ -71,7 +77,7 @@ test("the Desk: a brain, a note, saving, and changes from outside", async () => 
   await expect(note).toHaveText("written by git");
 
   // Again — and this time keep mine.
-  await note.fill("mine, kept");
+  await writeOver(note, "mine, kept");
   writeFileSync(file, "written from outside again");
   await expect(changed).toContainText("Changed on disk.");
   await changed.getByRole("button", { name: "Keep mine" }).click();
@@ -264,13 +270,15 @@ test("the tree: folders, renaming and moving with links mended, the bin, the dot
   await row("Later").click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Actions for Later" });
   await expect(menu).toBeVisible();
-  // it opens at the pointer, which pressed the row's middle — measured once its arrival has played
+  // it opens at the pointer, which pressed the row's middle — or, in a low window, as far above it
+  // as it needs to stand inside — measured once its arrival has played
   await settled(page);
   const pressed = await row("Later").boundingBox();
   const opened = await menu.boundingBox();
-  expect(
-    Math.abs((opened?.y ?? 0) - ((pressed?.y ?? 0) + (pressed?.height ?? 0) / 2)),
-  ).toBeLessThan(3);
+  if (!pressed || !opened) throw new Error("the row or its menu has no place");
+  const lowest = (await page.evaluate(() => innerHeight)) - opened.height - 8;
+  const pointer = pressed.y + pressed.height / 2;
+  expect(Math.abs(opened.y - Math.min(pointer, lowest))).toBeLessThan(3);
   await page.screenshot({ path: test.info().outputPath(`desk-tree-${process.platform}.png`) });
   await page.getByRole("menuitem", { name: "New note here" }).click();
   await page.getByRole("textbox", { name: "New note's name in Later" }).fill("idea");
@@ -712,6 +720,16 @@ test("what MY.UX writes by itself: marked in the lists and in the file, until it
   await settled(page);
   await page.screenshot({ path: test.info().outputPath(`desk-wrote-${process.platform}.png`) });
 
+  // In a low window the column scrolls: the text keeps its height, and Save stands under it, not over it.
+  await sized(app, 1024, 640);
+  await page.getByRole("button", { name: /^Save/ }).scrollIntoViewIfNeeded();
+  await page.locator(".desk-note").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  const text = await page.locator(".desk-editor").boundingBox();
+  const foot = await page.locator(".desk-foot").boundingBox();
+  expect(text?.height ?? 0).toBeGreaterThanOrEqual(240);
+  expect(foot?.y ?? 0).toBeGreaterThanOrEqual((text?.y ?? 0) + (text?.height ?? 0));
+  await page.screenshot({ path: test.info().outputPath(`desk-low-${process.platform}.png`) });
+
   // Typed into, saved, started again: the mark stays on its line.
   await marked.click({ position: { x: 14, y: 10 } });
   await page.keyboard.type("Soon: ");
@@ -785,6 +803,10 @@ test("MY.UX's own files: read, never written; what an update changed marked unti
   await expect(own.getByRole("button", { name: "README.md" }).locator(".desk-wrote")).toHaveCount(
     0,
   );
+  // a picture is not drawn in a note: what it shows stands there in words
+  await own.getByRole("button", { name: "README.md" }).click();
+  await expect(note.locator(".cm-md-picture").first()).toContainText("The Desk");
+  await expect(note).not.toContainText("docs/pictures/desk.png");
   await own.getByRole("button", { name: "AGENTS.md" }).click();
   const file = page.getByRole("region", { name: "MY.UX's own file", exact: true });
   await expect(file).toContainText("Read only");
@@ -833,5 +855,39 @@ test("MY.UX's own files: read, never written; what an update changed marked unti
   await expect(own).toHaveCount(0);
   await expect(note).toHaveText("mine, unsaved");
   expect(readFileSync(path.join(home, "brains", "Work", "today.md"), "utf8")).toBe("Today.\n");
+  await app.close();
+});
+
+test("the tree stands, in whatever order the computer answers", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await makeHome(app, page, home);
+  const work = path.join(home, "brains", "Work");
+  mkdirSync(path.join(work, "Ideas"), { recursive: true });
+  writeFileSync(path.join(work, "plan.md"), "Plan.\n");
+  // the watch has told of these before the Desk opens
+  await page.waitForTimeout(800);
+  // the first question is answered last, as it may be on a computer with much to do
+  await app.evaluate(({ ipcMain }) => {
+    type Answer = (...asked: unknown[]) => Promise<unknown>;
+    const { _invokeHandlers: all } = ipcMain as unknown as { _invokeHandlers: Map<string, Answer> };
+    const channel = "myux:notes:all";
+    const answer = all.get(channel);
+    if (!answer) throw new Error("Electron keeps its handlers elsewhere now");
+    let asked = 0;
+    all.set(channel, async (...given) => {
+      const first = asked++ === 0;
+      const said = await answer(...given);
+      if (first) await new Promise((done) => setTimeout(done, 1500));
+      Object.assign(globalThis, first ? { late: true } : {});
+      return said;
+    });
+  });
+  await openDesk(page);
+  const tree = page.getByRole("list", { name: "The brain Work" });
+  await expect(tree.getByRole("button", { name: "Ideas", exact: true })).toBeVisible();
+  await expect.poll(() => app.evaluate(() => (globalThis as { late?: boolean }).late)).toBe(true);
+  await page.waitForTimeout(400);
+  await expect(tree.getByRole("button", { name: "Ideas", exact: true })).toBeVisible();
   await app.close();
 });

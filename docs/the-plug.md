@@ -21,7 +21,7 @@ a-part/
 | `id` | its name for the core: a–z, 0–9 and `-`, unique among the parts; what `my.ux.json` records |
 | `name` | its name on screen |
 | `plug` | the plug it was made for. Another plug: listed on the modules page with why, never loaded |
-| `needs` | what it asks the core for. Now only `notes`: the brains, the notes, the watch, and MY.UX's own files to read |
+| `needs` | what it asks the core for. `notes`: the brains, the notes, the watch, and MY.UX's own files to read. `ai`: a text corrected, or the words for a commit, by the AI the person gave a key for (`docs/the-ai.md`). `github`: the repositories, fetched by the engine (`docs/the-github.md`) |
 | `runs` | where it runs: `desktop`, `web` |
 
 **What it gives** — `definePart({ Tile, pages, Badge, wide, icon, showsNotes, forNotes, module })`: a tile for the deck; its pages, the first of which opens from its tab — **a part without pages has no tab**; if it has one, a short count for its tab; `wide` when its tile takes the deck's whole width; `icon`, its sign on the bar — without one, the bar shows its first letter in a ring; `showsNotes` when it shows a note another part asks for — the Desk does; `forNotes`, what it adds where notes are shown; and `module`, when it is off until the person adds it to their home.
@@ -32,6 +32,8 @@ a-part/
 
 **A module** — a part people add when they want it: `module` says what it is in one line, the name its brain is offered, its rules for an AI, the line AGENTS.md is given, a short guide, what stays when it is taken out, and draws a small picture of it. It is off until it is added; `my.ux.json` names it in `"added"`. **Its rules and its line speak as the person** — "I" the person, "you" the AI — for they stand in the person's files. Taken out, its line is found by the rules it brings in, whatever its words are by then.
 
+**A module of the other kind needs a room in the home which only the core makes** — `room: "github"` in place of a brain and its rules (`docs/the-github.md`). It names the room, no path: what is written is known to the engine alone. A module with nothing to use yet gives an empty guide, and *How it works* is not there.
+
 **What goes where, decided:** a file you open belongs in the Desk; a tab is for what is not a file.
 
 **A part imports nothing of the core but `@myux/kit`** — so the way parts join can change later without a part being rewritten.
@@ -41,11 +43,17 @@ a-part/
 `src/kit/` — `@myux/kit`:
 
 - **`notes.save(path, text, basedOn, why)`** — a part that writes into a file what the person did not type says why, in a few words: it is then marked until the person accepts it.
-- **`usePart()`** — what the core handed the part: its card, the home's name and a key that tells it from another of the same name — for what a part keeps on this computer — `notes` only when the card names it, `open(page)`, `leave()`, `showNote` when a part that shows notes is on, and `modules()`, the way to the modules page, while there are modules.
+- **`usePart()`** — what the core handed the part: its card, the home's name and a key that tells it from another of the same name — for what a part keeps on this computer — `notes`, `ai` and `github` only when the card names them, `open(page)`, `leave()`, `showNote` when a part that shows notes is on, and `modules()`, the way to the modules page, while there are modules.
 - **`useNoteAsked()`** — in the part that shows notes: the note another part asked it to show. **`useNotesAdded()`** — there too: what the other parts add.
-- **`REFUSED`** — what each refusal of the core means, in plain words: said the same way by the shell and every part.
+- **`useNewest()`** — of several answers on their way, only the one asked for last.
+- **`useCopied()`** — puts words on the clipboard, and says for a moment whether they are there.
+- **`piecesBetween(first, second)`** — two texts, word by word: what stands, what changed.
+- **`useModel("correct")`** — the model a use of the AI asks now, or none.
+- **`useColoured()`** — the colours a person gave files and folders, for any list that names one: `<button {...coloured(path, open)}>`, and the row shows them and answers a right-click on the Desk. **`useColours()`** — what was given, and the way to give it. Both only in a part whose card names `notes`.
+- **`REFUSED`**, **`AI_REFUSED`**, **`GITHUB_REFUSED`** — what each refusal of the core, of an AI, and of a repository that did not come, means in plain words: said the same way by the shell and every part.
 - **`useShortcut("mod+s", run)`** — **one owner for each key press**: ⌘ on a Mac, Ctrl elsewhere; the kit listens once for all. **`shortcutLabel`** writes it for the system: *⌘S*, *Ctrl+S*.
 - **The pieces** — `Button`, `Field`, `TextArea` and the rest, in `docs/the-look.md`; every part takes the look through them at once.
+- **`markdown(text)`** — a markdown text drawn as the page's own elements, never as HTML, in a place of the class `mx-md`; **`markdownWords(text)`** takes a README's HTML and pictures out first.
 - **Links between notes** — `linksIn`, `resolve`, `relativeLink`, `nameOf`: the one reader of links the engine uses too (`docs/the-desk.md`).
 
 ## The core's side
@@ -58,12 +66,13 @@ a-part/
 
 ## The shell
 
-- **The top bar:** a tab for the deck, one for every part that is on and has pages — its count beside it, if it gives one — and one for the modules page, with how many are on; the time. A count that breaks shows nothing.
+- **The top bar:** a tab for the deck, one for every part that is on and has pages — its count beside it, if it gives one — and one for the modules page, with how many are on; the time; the API (`docs/the-ai.md`); the look. A count that breaks shows nothing.
 - **The deck:** a tile for every part that is on, each in a panel labelled with the part's name.
-- **The modules page** (`Modules.tsx`): one list — *Built in*, *For the Desk*, and what does not fit, with why — and beside it the one chosen. **There is no second list anywhere:** what MY.UX holds and what it offers stand together.
+- **The modules page** (`Modules.tsx`): one list — *Built in*, *For the Desk*, *With its own tab*, and what does not fit, with why — and beside it the one chosen: at first a module not added yet, or the one that led there. **There is no second list anywhere:** what MY.UX holds and what it offers stand together.
   - **A part built in:** what it is, its version, what it needs, where it runs, and its switch. **What is switched off is written into `my.ux.json`** (`"off": [...]`), so it travels with the home; a part not named there is on. The switch moves at once; what the engine wrote then stands.
   - **A module:** what it is, a picture, *How it works* in steps, and **what it adds to the home, shown before anything is written**: a brain, whose name the person chooses; its rules, a note at that brain's top; one line in AGENTS.md that brings the rules to an AI. **+ Add to home** writes exactly that (`adding.ts`) — a brain that holds the rules already is taken as it is, and says *there already*; where there is only CLAUDE.md the line goes there; where there is no foundation it is made first. Then *Open in the Desk* leads to its brain. **What it wrote is marked** — the rules as *new*, the line where it stands — until the person accepts it (`docs/the-desk.md`).
   - **Take it out** takes the line out of AGENTS.md and the module from `"added"`. **No note is touched:** the brain and all in it stay. When its brain is deleted in the Desk, the module is offered anew, and the line that led to it makes way for the next.
+  - **A module with a room:** the same page, its room shown piece by piece with where each lies. **+ Add to home** has the engine make what is missing; *Open* leads to its tab. A piece gone since is said, *not there*, and *Add what is missing* makes it again. The line in `AGENTS.md` is marked as any other; the rest are no notes. All of it stands on the page before the press, and stays when the module is taken out.
 - **The way there from the Desk:** under a new brain's name, *Or add one from Modules*.
 
 **Not yet:** the command bar; parts' settings and commands; engine halves; parts outside MY.UX.
@@ -78,7 +87,7 @@ a-part/
 - the modules page: the one for plug 0 listed with why; a switch turned off, written down, its tab gone;
 - **started again, the choices stand.**
 
-A module read about, added and taken out: `tests/window/logs.spec.ts` (`docs/the-logs.md`). `tests/unit/lines.test.ts` — the line put into a file once, before its first section, never into a code block, and taken out without a trace, with a heading it leaves empty, Windows' line ends too; a file asked for no more, its line whole or only its import.
+A module read about, added and taken out: `tests/window/logs.spec.ts` (`docs/the-logs.md`); one with a room, `tests/window/github.spec.ts` (`docs/the-github.md`). `tests/unit/lines.test.ts` — the line put into a file once, before its first section, never into a code block, and taken out without a trace, with a heading it leaves empty, Windows' line ends too; a file asked for no more, its line whole or only its import.
 
 ## Learned
 

@@ -16,6 +16,8 @@ What MY.UX is built with, at which version, and why. Every version is pinned exa
 | **Inter, JetBrains Mono** | 5.3.2, 5.3.1 (Fontsource) | the faces: everything read; paths, keys, a note's source | open licence; installed with npm, so they are carried inside the program and need no internet |
 | **Vitest** | 5.1.2 | the guards' own tests: quick, no window | Vite's own test runner, so it reads the code as the build does |
 | **Playwright** | 1.66.1 | the check: opens the real program and drives its window | drives Electron now, and the same window in a browser later |
+| **git** | the computer's own, not carried along; the checks need 2.32 or newer | fetches a repository from GitHub (`docs/the-github.md`) | a person who works with repositories has it, signed in the way they chose |
+| **gh** | the computer's own, GitHub's program for the terminal; not needed, and not carried along | says what GitHub knows of a repository (`docs/the-github.md`) | it holds the person's sign-in, so MY.UX does not have to |
 | **GitHub Actions** | — | runs the check on Linux and Windows at every push | where the code already is; free for public repositories |
 
 **Not chosen yet:** how installers are made — when the first one is.

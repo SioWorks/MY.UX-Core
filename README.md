@@ -1,39 +1,70 @@
 # MY.UX
 
-A workbench for working with AI. Your brains — your notes, and the rules an AI reads first — your skills and your logs, in one folder you own, shown so that you see what an AI reads. Other parts — your day, trading — you switch on when you want them.
+A workbench for working with AI. Your notes, the rules your AI reads first, your sessions with it and your repositories, in one folder you own — shown so that you see what an AI reads.
+
+![The Desk: a brain on the left with what an AI always reads above it, a note in the middle, its links on the right](docs/pictures/desk.png)
 
 **Your work stays yours:** a folder on your computer, plain files you can read, back up and take anywhere. MY.UX shows it, edits it and connects it, and keeps nothing it cannot rebuild.
 
-For macOS, Linux and Windows.
+For macOS, Linux and Windows. This is version 0.3.0.
 
-## Where it stands
-
-**Version 0.2.0.** What MY.UX does now:
+## What it does
 
 - **Your home.** MY.UX asks where your work lives and makes that folder, with its foundation: the rules any AI reads first, in AGENTS.md.
-- **The Desk.** Your brains, each a spine of its own colour, one press apart. Notes that read as they will look, or as written; links between them as plain paths an AI can follow, written anew when a note is renamed or moved; search across every brain. What an AI always reads stands above them, numbered in the order it is read.
-- **Modules** — new. One list of what MY.UX holds and offers, each with a guide. What a module would write into your home is shown before you add it; taking it out touches no note of yours.
-- **Session logs** — new, the first module. Your sessions with an AI written down, prompt by prompt, as plain files. *New log* makes one and gives you the line your AI starts with; you choose what it reads first, and see how much that is. A log opens in the Desk turn by turn, and fills as your AI writes into it.
-- **Nothing written quietly** — new. What MY.UX writes into a file by itself is marked, in the lists and in the file, until you accept it.
-- **Safe saving.** An AI, git and you can write the same files: a save the disk has moved past is refused, never written over. What you typed and did not save is still there when you come back. A note changed from outside carries a mark until you look.
-- **The look.** Light and dark, in five palettes of colour — or in a colour taken from a picture of your own behind it.
+- **The Desk.** Your notes in brains, a folder for each subject, one press apart. They read as they will look, or as written; links between them are plain paths an AI can follow, written anew when a note is renamed or moved; the search goes across all of them. What an AI always reads stands above them, numbered in the order it is read.
+- **Session logs,** a module. Your sessions with an AI written down, prompt by prompt, as plain files. *New log* makes one and gives you the line your AI starts with; you choose what it reads first, and see how much that is. A log opens turn by turn, and fills as your AI writes into it.
+- **GitHub,** a module, new in 0.3.0. Below.
+- **Your own AI,** new in 0.3.0. With a key of your own for Claude, ChatGPT or Gemini, *Correct* mends the spelling of a prompt, and *Write it for me* finds the words for a commit or a version. Only when you press.
+- **Nothing written quietly.** What MY.UX writes into a file by itself is marked, in the lists and in the file, until you accept it.
+- **Safe saving.** An AI, git and you can write the same files: a save the disk has moved past is refused, never written over. What you typed and did not save is still there when you come back.
+- **The look.** Light and dark, in five palettes of colour, or in a colour taken from a picture of your own. Files and folders in colours you give them, new in 0.3.0.
 
-Skills are next. There is no ready-made download yet: MY.UX runs from its source, as below.
+A module is added when you want it. What it would write into your home is shown before; taking it out touches no file of yours.
 
-## Working on it
+## GitHub, from your home to the world
 
-[`AGENTS.md`](AGENTS.md) holds the rules MY.UX is built by — for people, and for the AI they work with. Read it first.
+![The GitHub page: what waits in all repositories on top, then the year, then each repository as a way from the home to GitHub and out into the world](docs/pictures/github.png)
 
-You need [Node.js](https://nodejs.org) 24 or newer, and git. Then, in a clone:
+- **Each repository is a way** with three stops: in your home, on GitHub, out in the world. What waits, waits where it is: files to commit, commits to push, a check that failed. What waits in all of them stands on top.
+- **You look before anything goes.** Every changed line before a commit, everything a push takes along and which site follows it. Before both, MY.UX looks for keys and passwords.
+- **Why a check failed,** in the lines that say so, ready to be handed to your AI.
+- **What an AI or a person proposes,** looked at line by line, taken in or turned down.
+- **Versions published,** new repositories made, those you follow in sight.
+
+It works with your own git, and with [gh](https://cli.github.com), GitHub's own free program, which keeps your sign-in. MY.UX never sees it, and never runs a repository's code.
+
+## What leaves your computer
+
+MY.UX has no account and no server, and it counts nothing.
+
+- **To GitHub,** once you add that module: questions about your repositories, through your own git and gh. A commit is pushed, a request taken in or a version published only when you press for it.
+- **To the AI you chose,** only when you press *Correct* or *Write it for me*: that text, or what those files change, with your own key. The key is locked by your system on this computer and is never in your home.
+
+## Start it
+
+There is no ready-made download yet: MY.UX runs from its source. You need [Node.js](https://nodejs.org) 24 or newer, and [git](https://git-scm.com). Get this repository with git or with GitHub's *Code* button, and in its folder:
 
 ```
 npm install
 npx --no install-electron --no
-git config core.hooksPath .githooks
 npm run dev
 ```
 
-The second line fetches Electron's own program, which MY.UX runs in: Electron fetches it only when asked. The third turns on the commit guard, so no key can be committed by mistake. The fourth opens MY.UX.
+The second line fetches Electron's own program, which MY.UX runs in: Electron fetches it only when asked. The third opens MY.UX, now and every time after. To bring it up to date, get the newest state of this repository and run the first two lines again; your home is a folder of its own, and stays as it is.
+
+## What comes next
+
+First what is there, made faster and better to look at. Then skills, a drawing of what your AI reads and when, and projects.
+
+## Working on it
+
+[`AGENTS.md`](AGENTS.md) holds the rules MY.UX is built by, for people and for the AI they work with. Read it first; `docs/` has a note for each piece. In your clone, once:
+
+```
+git config core.hooksPath .githooks
+```
+
+It turns on the commit guard, so that no key is committed by mistake. `npm run check` runs everything GitHub checks.
 
 ## Shared as it is
 

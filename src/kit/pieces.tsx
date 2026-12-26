@@ -92,7 +92,12 @@ export function Segments<T extends string>({
   onChange,
 }: {
   label: string;
-  options: readonly { value: T; name: string }[];
+  /** `note`: what is to be known of it before it is pressed, in the colour of its tone. */
+  options: readonly {
+    value: T;
+    name: string;
+    note?: { words: string; tone: "good" | "now" | "needs" };
+  }[];
   value: T;
   onChange: (value: T) => void;
 }) {
@@ -106,6 +111,7 @@ export function Segments<T extends string>({
           onClick={() => onChange(o.value)}
         >
           {o.name}
+          {o.note && <small className={o.note.tone}>{o.note.words}</small>}
         </button>
       ))}
     </fieldset>

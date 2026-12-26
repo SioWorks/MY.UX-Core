@@ -4,6 +4,7 @@ import {
   type PartNotes,
   placeOf,
   tallyOf,
+  useNewest,
   type Written,
   type WrittenPlace,
 } from "@myux/kit";
@@ -21,11 +22,12 @@ export function useWritten(notes: PartNotes): {
   load: () => Promise<void>;
 } {
   const [files, setFiles] = useState<Written[]>([]);
+  const newest = useNewest();
   const load = useCallback(async () => {
-    const r = await notes.written();
+    const r = await newest(() => notes.written());
     // the same marks stay the same: drawn anew, one being typed into would be looked for again
-    if (r.ok) setFiles((had) => (JSON.stringify(had) === JSON.stringify(r.value) ? had : r.value));
-  }, [notes]);
+    if (r?.ok) setFiles((had) => (JSON.stringify(had) === JSON.stringify(r.value) ? had : r.value));
+  }, [notes, newest]);
   useEffect(() => {
     void load();
     let timer: ReturnType<typeof setTimeout> | undefined;

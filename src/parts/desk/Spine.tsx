@@ -209,6 +209,7 @@ export function NewBrain({
       <div className="desk-make">
         <Field
           aria-label="New brain's name"
+          placeholder="Its name"
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}

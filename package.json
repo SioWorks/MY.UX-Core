@@ -1,8 +1,8 @@
 {
   "name": "my-ux",
   "productName": "MY.UX",
-  "version": "0.2.0",
-  "description": "A workbench for your own computer: a small core that holds parts.",
+  "version": "0.3.0",
+  "description": "A workbench for working with AI: your notes, your sessions and your repositories, in one folder you own.",
   "license": "MIT",
   "private": true,
   "type": "module",

@@ -304,9 +304,26 @@ body {
     background var(--mx-fast),
     color var(--mx-fast);
 }
+.mx-segments small {
+  margin-left: 6px;
+  font-size: inherit;
+}
+.mx-segments .good {
+  color: var(--mx-good);
+}
+.mx-segments .now {
+  color: var(--mx-now);
+}
+.mx-segments .needs {
+  color: var(--mx-needs);
+}
 .mx-segments button[aria-pressed="true"] {
   background: var(--mx-pill);
   color: var(--mx-pill-ink);
+}
+/* on the pressed one's ground the tones are not to be read */
+.mx-segments button[aria-pressed="true"] > small {
+  color: inherit;
 }
 
 .mx-figure {
@@ -329,6 +346,25 @@ body {
     opacity: 0.4;
   }
 }
+/* A FILE OR FOLDER THE PERSON GAVE A COLOUR: its row says what it was given (`data-own`), from
+   whichever list it stands in; the one that is open shows its background in full. */
+:root[data-mode] [data-own~="text"][data-own] {
+  color: var(--own-text);
+}
+:root[data-mode] [data-own~="background"][data-own] {
+  background: var(--own-background);
+}
+:root[data-mode] [data-own~="background"][data-own]:not([data-own~="text"]) {
+  color: var(--mx-ink);
+}
+:root[data-mode] [data-own~="background"][data-own]:hover {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 26%, transparent);
+}
+:root[data-mode] [data-own~="background"][data-own~="open"][data-own] {
+  background: var(--own-full);
+  color: var(--mx-accent-ink);
+}
+
 /* a menu grows out of what opened it */
 @keyframes mx-pop {
   from {
@@ -379,6 +415,104 @@ body {
 :root.mx-reveal::view-transition-new(root) {
   animation: mx-reveal 640ms var(--mx-spring);
 }
+/* a markdown text, as it reads (markdown.ts) */
+.mx-md {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.mx-md > div > :first-child {
+  margin-top: 0;
+}
+.mx-md p {
+  margin: 0 0 0.6em;
+}
+.mx-md li > p {
+  margin-bottom: 0;
+}
+.mx-md p:last-child {
+  margin-bottom: 0;
+}
+.mx-md h1,
+.mx-md h2,
+.mx-md h3,
+.mx-md h4,
+.mx-md h5,
+.mx-md h6 {
+  margin: 0.9em 0 0.3em;
+  font: 600 16px / 1.35 var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.mx-md h1 {
+  font-size: 19px;
+}
+.mx-md h2 {
+  font-size: 17px;
+}
+.mx-md ul,
+.mx-md ol {
+  margin: 0.2em 0 0.6em;
+  padding-left: 1.3em;
+}
+.mx-md li {
+  margin: 0.2em 0;
+}
+.mx-md strong {
+  font-weight: 600;
+  color: var(--mx-ink);
+}
+.mx-md code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--mx-soft);
+  color: var(--mx-ink);
+  font: 400 0.86em var(--mx-face-label);
+}
+.mx-md pre {
+  margin: 0.4em 0 0.7em;
+  padding: 10px 14px;
+  overflow-x: auto;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-card);
+}
+.mx-md pre code {
+  padding: 0;
+  background: none;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.mx-md blockquote {
+  margin: 0.5em 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--mx-line-strong);
+  color: var(--mx-dim);
+}
+.mx-md a {
+  color: var(--mx-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mx-md table {
+  margin: 0.5em 0 0.8em;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.mx-md th,
+.mx-md td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--mx-line);
+  text-align: left;
+  vertical-align: top;
+}
+.mx-md th {
+  font-weight: 600;
+  color: var(--mx-ink);
+}
+.mx-md hr {
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid var(--mx-line);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

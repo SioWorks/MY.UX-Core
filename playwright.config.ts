@@ -1,3 +1,4 @@
+import { constants, setPriority } from "node:os";
 import { defineConfig } from "@playwright/test";
 
 // On GitHub, a window check that fails tries once more before it counts: a
@@ -6,9 +7,16 @@ import { defineConfig } from "@playwright/test";
 // time is reported as flaky, with its trace kept, and is fixed.
 const github = Boolean(process.env.CI);
 
+// On a computer somebody works at the checks come second: what they start is
+// given the computer when nobody else wants it. They may then take long, so
+// they wait long before they call a thing broken; one that is right costs
+// nothing by it.
+if (!github) setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
+
 export default defineConfig({
   testDir: "tests/window",
-  timeout: 60_000,
+  timeout: 120_000,
+  expect: { timeout: 15_000 },
   retries: github ? 1 : 0,
   reporter: [["list"]],
   outputDir: "test-results",

@@ -1,5 +1,6 @@
 import { AUTO, type Look, type Mode, PALETTES, shownMode, tokensOf } from "@myux/kit";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
+import { Dropdown } from "./Dropdown";
 
 // THE LOOK, a dropdown at the top: light, dark, or as the computer is; the
 // colour — Auto, from the picture, or one of the five palettes; and the
@@ -58,158 +59,130 @@ export function LookMenu({
   onChoosePicture: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
   const mode = shownMode(look.mode);
   const shown = tokensOf(look, mode, pictured?.hue ?? null);
 
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const keys = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("mousedown", away);
-    window.addEventListener("keydown", keys);
-    return () => {
-      window.removeEventListener("mousedown", away);
-      window.removeEventListener("keydown", keys);
-    };
-  }, [open]);
-
   return (
-    <div className="shell-look" ref={box}>
-      <button
-        type="button"
-        className="shell-cap shell-look-button"
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        onClick={() => setOpen((o) => !o)}
-      >
+    <Dropdown
+      name="Look"
+      label="The look"
+      icon={
         <span
           className="shell-swatch"
           style={{ background: `linear-gradient(155deg, ${shown.accent}, ${shown.accent2})` }}
         />
-        Look
-        <svg className="shell-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" {...stroke} />
-        </svg>
-      </button>
-      {open && (
-        <div className="shell-look-menu" role="dialog" aria-label="The look">
-          <fieldset className="shell-look-section">
-            <legend>Light or dark</legend>
-            <div className="shell-look-modes">
-              {MODES.map((m) => (
-                <label key={m.mode} className="shell-look-mode" title={m.name}>
-                  <input
-                    type="radio"
-                    name="mode"
-                    className="mx-quiet"
-                    checked={look.mode === m.mode}
-                    onChange={() => onLook({ mode: m.mode })}
-                  />
-                  {m.icon}
-                  {m.name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset className="shell-look-section">
-            <legend>Colour</legend>
-            <div className="shell-look-swatches">
-              <label className="shell-look-swatch auto" title="Auto — from the picture">
-                <input
-                  type="radio"
-                  name="palette"
-                  className="mx-quiet"
-                  checked={look.palette === AUTO}
-                  onChange={() => onLook({ palette: AUTO })}
-                />
-                <i />
-                Auto
-              </label>
-              {PALETTES.map((p) => (
-                <label key={p.id} className="shell-look-swatch" title={`${p.name} — ${p.idea}`}>
-                  <input
-                    type="radio"
-                    name="palette"
-                    className="mx-quiet"
-                    checked={look.palette === p.id}
-                    onChange={() => onLook({ palette: p.id })}
-                  />
-                  <i
-                    style={{
-                      background: `linear-gradient(155deg, ${p[mode].accent}, ${p[mode].accent2})`,
-                    }}
-                  />
-                  {p.name}
-                </label>
-              ))}
-            </div>
-            {look.palette === AUTO && (
-              <p className="shell-look-taken">
-                {pictured?.hue != null ? (
-                  <>
-                    From the picture
-                    <span className="shell-look-chip" style={{ background: shown.accent }} />
-                    <span className="shell-look-chip" style={{ background: shown.accent2 }} />
-                  </>
-                ) : (
-                  "Auto needs a picture with colour; until then, Iris."
-                )}
-              </p>
-            )}
-          </fieldset>
-          <fieldset className="shell-look-section">
-            <legend>Picture behind</legend>
-            <div className="shell-look-picture">
-              {pictured && <img src={pictured.url} alt="" />}
-              <div className="shell-look-buttons">
-                <button type="button" className="mx-button" onClick={onChoosePicture}>
-                  {pictured ? "Choose another…" : "Choose a picture…"}
-                </button>
-                {pictured && (
-                  <button
-                    type="button"
-                    className="mx-button"
-                    onClick={() => onLook({ picture: null })}
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
-            </div>
-            {pictured && (
-              <>
-                <label className="shell-look-slider">
-                  Soft
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={look.soft}
-                    onChange={(e) => onLook({ soft: Number(e.target.value) })}
-                  />
-                  <small>{look.soft.toFixed(2).slice(1)}</small>
-                </label>
-                <label className="shell-look-slider">
-                  Quiet
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={look.quiet}
-                    onChange={(e) => onLook({ quiet: Number(e.target.value) })}
-                  />
-                  <small>{look.quiet.toFixed(2).slice(1)}</small>
-                </label>
-              </>
-            )}
-          </fieldset>
+      }
+      open={open}
+      onOpen={setOpen}
+    >
+      <fieldset className="shell-drop-section">
+        <legend>Light or dark</legend>
+        <div className="shell-look-modes">
+          {MODES.map((m) => (
+            <label key={m.mode} className="shell-look-mode" title={m.name}>
+              <input
+                type="radio"
+                name="mode"
+                className="mx-quiet"
+                checked={look.mode === m.mode}
+                onChange={() => onLook({ mode: m.mode })}
+              />
+              {m.icon}
+              {m.name}
+            </label>
+          ))}
         </div>
-      )}
-    </div>
+      </fieldset>
+      <fieldset className="shell-drop-section">
+        <legend>Colour</legend>
+        <div className="shell-look-swatches">
+          <label className="shell-look-swatch auto" title="Auto — from the picture">
+            <input
+              type="radio"
+              name="palette"
+              className="mx-quiet"
+              checked={look.palette === AUTO}
+              onChange={() => onLook({ palette: AUTO })}
+            />
+            <i />
+            Auto
+          </label>
+          {PALETTES.map((p) => (
+            <label key={p.id} className="shell-look-swatch" title={`${p.name} — ${p.idea}`}>
+              <input
+                type="radio"
+                name="palette"
+                className="mx-quiet"
+                checked={look.palette === p.id}
+                onChange={() => onLook({ palette: p.id })}
+              />
+              <i
+                style={{
+                  background: `linear-gradient(155deg, ${p[mode].accent}, ${p[mode].accent2})`,
+                }}
+              />
+              {p.name}
+            </label>
+          ))}
+        </div>
+        {look.palette === AUTO && (
+          <p className="shell-look-taken">
+            {pictured?.hue != null ? (
+              <>
+                From the picture
+                <span className="shell-look-chip" style={{ background: shown.accent }} />
+                <span className="shell-look-chip" style={{ background: shown.accent2 }} />
+              </>
+            ) : (
+              "Auto needs a picture with colour; until then, Iris."
+            )}
+          </p>
+        )}
+      </fieldset>
+      <fieldset className="shell-drop-section">
+        <legend>Picture behind</legend>
+        <div className="shell-look-picture">
+          {pictured && <img src={pictured.url} alt="" />}
+          <div className="shell-look-buttons">
+            <button type="button" className="mx-button" onClick={onChoosePicture}>
+              {pictured ? "Choose another…" : "Choose a picture…"}
+            </button>
+            {pictured && (
+              <button type="button" className="mx-button" onClick={() => onLook({ picture: null })}>
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+        {pictured && (
+          <>
+            <label className="shell-look-slider">
+              Soft
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={look.soft}
+                onChange={(e) => onLook({ soft: Number(e.target.value) })}
+              />
+              <small>{look.soft.toFixed(2).slice(1)}</small>
+            </label>
+            <label className="shell-look-slider">
+              Quiet
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={look.quiet}
+                onChange={(e) => onLook({ quiet: Number(e.target.value) })}
+              />
+              <small>{look.quiet.toFixed(2).slice(1)}</small>
+            </label>
+          </>
+        )}
+      </fieldset>
+    </Dropdown>
   );
 }

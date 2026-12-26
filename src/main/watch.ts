@@ -2,13 +2,15 @@ import { type FSWatcher, watch } from "node:fs";
 import { lstat } from "node:fs/promises";
 import path from "node:path";
 import type { Change } from "../shared/bridge";
+import { GITHUB } from "../shared/github";
 import { isSafeName } from "./guard";
 import { BRAINS } from "./notes";
 
 // THE WATCH: the whole home folder is watched, not single files — an editor
 // that saves by renaming a new file over the old one leaves a watch on a file
 // looking at nothing. Every change in the brains is told to the window, from
-// MY.UX, from an AI, from git.
+// MY.UX, from an AI, from git. `github/` is left out: with its tools
+// installed one repository holds thousands of folders, and Linux watches each.
 
 const SETTLE_MS = 120;
 
@@ -26,9 +28,13 @@ function changeOf(filename: string): string | null {
   return names.join("/");
 }
 
+/** Whether a path of the home, as the system writes it, lies in `github/`. */
+const inGitHub = (filename: string) =>
+  filename === GITHUB || filename.startsWith(GITHUB + path.sep);
+
 export function watchHome(home: string, tell: (change: Change) => void): void {
   stopWatching();
-  watcher = watch(home, { recursive: true }, (_event, filename) => {
+  watcher = watch(home, { recursive: true, ignore: inGitHub }, (_event, filename) => {
     if (!filename) return;
     const relative = changeOf(filename.toString());
     if (!relative) return;

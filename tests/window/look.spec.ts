@@ -18,6 +18,8 @@ type Palette = {
 };
 const folder = path.join(import.meta.dirname, "../../palettes");
 const PALETTES: Palette[] = readdirSync(folder)
+  // the colours of files and folders lie there too: no palette
+  .filter((file) => file !== "eight.json")
   .map((file) => ({
     id: file.replace(/\.json$/, ""),
     ...JSON.parse(readFileSync(path.join(folder, file), "utf8")),

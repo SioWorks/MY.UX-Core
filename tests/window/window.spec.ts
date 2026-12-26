@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron as electron, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { launch } from "./launch";
 
 // THE CHECK, step 1: the built program opens its window, the window holds the
 // shell, and the window has no rights of its own. The program's own data goes
@@ -9,9 +10,8 @@ import { _electron as electron, expect, test } from "@playwright/test";
 
 test("the window opens, empty and without rights", async () => {
   const scratch = mkdtempSync(join(tmpdir(), "my-ux-check-"));
-  const app = await electron.launch({ args: [".", `--user-data-dir=${scratch}`] });
+  const { app, page } = await launch(scratch);
   try {
-    const page = await app.firstWindow();
     const errors: string[] = [];
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
@@ -23,18 +23,6 @@ test("the window opens, empty and without rights", async () => {
     await expect(page.locator("#shell")).toBeAttached();
     expect(await page.title()).toBe("MY.UX");
 
-    // The window is shown, not only made: it starts hidden and shows itself
-    // once its first frame is drawn.
-    await expect
-      .poll(
-        () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible()),
-        {
-          message: "the window is shown",
-          timeout: 10_000,
-        },
-      )
-      .toBe(true);
-
     // No Node in the window.
     const reach = await page.evaluate(() => {
       const world = globalThis as Record<string, unknown>;
@@ -44,8 +32,10 @@ test("the window opens, empty and without rights", async () => {
 
     // The bridge is the one thing the window is given: the list of requests.
     expect(await page.evaluate(() => Object.keys(window.myux).sort())).toEqual([
+      "ai",
       "brains",
       "choices",
+      "github",
       "home",
       "look",
       "notes",

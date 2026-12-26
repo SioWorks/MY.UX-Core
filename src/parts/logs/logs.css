@@ -69,7 +69,7 @@
   color: var(--mx-dim);
 }
 
-/* A LOG'S ROW in the tree: its session, its title over its shape, its state */
+/* A LOG'S ROW in the tree: its session, its title, its state */
 .logs-row {
   flex: 1;
   min-width: 0;
@@ -85,13 +85,6 @@
   white-space: nowrap;
   font: 500 11.5px var(--mx-face-label);
   color: var(--mx-dim);
-}
-.logs-row-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 .logs-row-title {
   flex: 1;
@@ -111,7 +104,7 @@
 [aria-current="true"] > .logs-row .logs-row-title {
   color: var(--mx-pill-ink);
 }
-[aria-current="true"] > .logs-row :is(.logs-row-session, .logs-strip) {
+[aria-current="true"] > .logs-row .logs-row-session {
   color: color-mix(in srgb, var(--mx-pill-ink) 70%, transparent);
 }
 .logs-row-state {
@@ -174,7 +167,7 @@
 .logs-sheet {
   position: relative;
   flex: 1;
-  min-height: 0;
+  min-height: 240px;
   overflow-y: auto;
   padding: 4px 32px 24px 8px;
   border-radius: var(--mx-radius-inner);
@@ -242,18 +235,128 @@
 
 /* WHERE A PROMPT IS WRITTEN: a box on the page, as tall as its words */
 .logs-write {
+  position: relative;
   display: flex;
-  border-radius: var(--mx-radius-small);
-  background: var(--mx-card);
-  box-shadow: inset 0 0 0 1.5px var(--mx-line-strong);
+}
+/* the field, and what is drawn over it word for word: the marks, the drop, the gauge that measures both */
+.logs-write .mx-textarea,
+.logs-marks,
+.logs-gauge,
+.logs-stage {
+  font: 400 15px / 1.7 var(--mx-face-text);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 .logs-write .mx-textarea {
   min-height: 84px;
   max-height: 46vh;
   field-sizing: content;
+  border-color: transparent;
   background: none;
-  font-family: var(--mx-face-text);
-  font-size: 15px;
+}
+.logs-marks,
+.logs-gauge {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  color: transparent;
+  pointer-events: none;
+}
+.logs-marks {
+  bottom: 0;
+  overflow: hidden;
+}
+.logs-marks mark {
+  background: none;
+  color: inherit;
+  border-bottom: 2px solid color-mix(in srgb, var(--mx-accent-text) 70%, transparent);
+}
+.logs-gauge {
+  visibility: hidden;
+}
+.logs-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  color: var(--mx-ink);
+  pointer-events: none;
+}
+.logs-stage span {
+  position: absolute;
+  white-space: pre;
+  will-change: transform, opacity;
+}
+.logs-stage b {
+  display: inline-block;
+  font-weight: inherit;
+}
+/* while the drop is drawn over them, the words and their marks wait underneath */
+.logs-write.correcting .mx-textarea {
+  color: transparent;
+  caret-color: transparent;
+}
+.logs-write.correcting .logs-marks {
+  visibility: hidden;
+}
+/* while the AI reads, a light runs round the box */
+@property --logs-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes logs-turn {
+  to {
+    --logs-turn: 360deg;
+  }
+}
+.logs-ring {
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms;
+  background: conic-gradient(
+    from var(--logs-turn),
+    transparent 0 62%,
+    var(--mx-accent) 78%,
+    var(--mx-accent-text) 97%,
+    transparent 100%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.logs-asked.reading > .logs-ring {
+  opacity: 1;
+  animation: logs-turn 1.5s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .logs-ring {
+    background: var(--mx-accent-text);
+  }
+}
+/* the person's own words, over the place that was corrected */
+.logs-was {
+  position: absolute;
+  z-index: 9;
+  translate: 0 calc(-100% - 2px);
+  max-width: 60%;
+  padding: 2px 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 8px;
+  background: var(--mx-raised);
+  box-shadow:
+    var(--mx-float),
+    inset 0 0 0 1px var(--mx-line);
+  color: var(--mx-dim);
+  font: 400 13px / 1.6 var(--mx-face-text);
+  white-space: pre;
+  pointer-events: none;
 }
 .logs-refused {
   margin: 8px 0 0;
@@ -291,18 +394,18 @@
   color: var(--mx-now);
 }
 
-/* A TURN: its number in the margin; the prompt with its bar; the answer under it */
+/* A TURN: its number in the margin; the prompt in its frame; the answer open under its line */
 .logs-turn {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
-  padding: 22px 0;
-  border-top: 1px solid var(--mx-line);
+  padding: 26px 0 30px;
+  border-top: 1px solid var(--mx-line-strong);
 }
 .logs-turn:first-child {
   border-top: 0;
 }
 .logs-turn-n {
-  padding: 2px 20px 0 0;
+  padding: 8px 20px 0 0;
   text-align: right;
   font: 600 30px / 1 var(--mx-face-text);
   font-variant-numeric: tabular-nums;
@@ -311,20 +414,154 @@
 .logs-turn-body {
   min-width: 0;
 }
+/* what was asked: a frame, its head over its words — the same for a prompt said and the one being written */
+.logs-asked {
+  position: relative;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-card);
+  box-shadow: inset 0 0 0 1px var(--mx-line-strong);
+}
+.logs-asked.writing {
+  box-shadow: inset 0 0 0 1.5px var(--mx-line-strong);
+}
+.logs-asked.writing:focus-within {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mx-accent-text) 60%, var(--mx-card));
+}
+.logs-count {
+  flex: none;
+  color: var(--mx-dim);
+  font: 400 12px var(--mx-face-label);
+  font-variant-numeric: tabular-nums;
+}
+.logs-over .logs-count {
+  margin-left: auto;
+}
+/* what was answered begins at a line: its name, and how long it is */
+.logs-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 10px;
+}
+.logs-line::before {
+  content: "";
+  order: 1;
+  flex: 1;
+  height: 1.5px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--mx-accent-text) 38%, transparent);
+}
+.logs-line .logs-count {
+  order: 2;
+}
 .logs-said {
-  margin-bottom: 6px;
   font: 500 11px var(--mx-face-label);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--mx-dim);
 }
+/* the row over a prompt: its name, what can be done with it, what was done */
+.logs-over {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px 14px 8px 16px;
+  border-bottom: 1px solid var(--mx-line);
+  container-type: inline-size;
+}
+.logs-over .logs-said {
+  margin: 0 8px 0 0;
+}
+.logs-tool {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 13px 0 10px;
+  border: 0;
+  border-radius: var(--mx-round);
+  background: var(--mx-soft);
+  color: var(--mx-ink);
+  font: 500 12.5px var(--mx-face-text);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    filter var(--mx-fast),
+    transform var(--mx-fast),
+    background var(--mx-move),
+    color var(--mx-move);
+}
+.logs-tool svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.logs-tool:disabled {
+  cursor: default;
+}
+.logs-tool:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.logs-tool:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+:root[data-mode="dark"] .logs-tool:hover:not(:disabled) {
+  filter: brightness(1.18);
+}
+.logs-tool.fix {
+  background: var(--mx-tint-accent);
+  color: var(--mx-accent-text);
+}
+.logs-tool.done {
+  color: var(--mx-good);
+}
+/* in a narrow column the marks alone say how many, then the signs alone what each does: the box never moves */
+@container (max-width: 440px) {
+  .logs-corrected span {
+    display: none;
+  }
+}
+@container (max-width: 250px) {
+  .logs-over .logs-said {
+    margin-right: 0;
+  }
+  .logs-tool {
+    gap: 0;
+    padding: 0 7px;
+    font-size: 0;
+  }
+}
+.logs-corrected {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  color: var(--mx-dim);
+  font: 500 12.5px var(--mx-face-text);
+  white-space: nowrap;
+  animation: mx-fade var(--mx-move) ease-out both;
+}
+.logs-corrected button {
+  appearance: none;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--mx-accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+.logs-corrected button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .logs-said.answer {
-  margin-top: 16px;
   color: var(--mx-accent-text);
 }
 .logs-prompt {
-  padding-left: 14px;
-  border-left: 3px solid var(--mx-pill);
+  padding: 12px 16px 14px;
   color: var(--mx-ink);
   font-size: 15.5px;
 }
@@ -360,109 +597,26 @@
   color: var(--mx-faint);
 }
 
-/* A TURN'S WORDS, as they read */
-.logs-md {
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.logs-md > div > :first-child {
-  margin-top: 0;
-}
-.logs-md p {
-  margin: 0 0 0.6em;
-}
-.logs-md li > p {
-  margin-bottom: 0;
-}
-.logs-md p:last-child {
-  margin-bottom: 0;
-}
-.logs-md h1,
-.logs-md h2,
-.logs-md h3,
-.logs-md h4,
-.logs-md h5,
-.logs-md h6 {
-  margin: 0.9em 0 0.3em;
-  font: 600 16px / 1.35 var(--mx-face-text);
-  color: var(--mx-ink);
-}
-.logs-md h1 {
-  font-size: 19px;
-}
-.logs-md h2 {
-  font-size: 17px;
-}
-.logs-md ul,
-.logs-md ol {
-  margin: 0.2em 0 0.6em;
-  padding-left: 1.3em;
-}
-.logs-md li {
-  margin: 0.2em 0;
-}
-.logs-md strong {
-  font-weight: 600;
-  color: var(--mx-ink);
-}
-.logs-md code {
-  padding: 1px 5px;
-  border-radius: 6px;
-  background: var(--mx-soft);
-  color: var(--mx-ink);
-  font: 400 0.86em var(--mx-face-label);
-}
-.logs-md pre {
-  margin: 0.4em 0 0.7em;
-  padding: 10px 14px;
-  overflow-x: auto;
-  border-radius: var(--mx-radius-small);
-  background: var(--mx-card);
-}
-.logs-md pre code {
-  padding: 0;
-  background: none;
-  font-size: 12.5px;
-  line-height: 1.55;
-}
-.logs-md blockquote {
-  margin: 0.5em 0;
-  padding-left: 12px;
-  border-left: 2px solid var(--mx-line-strong);
-  color: var(--mx-dim);
-}
-.logs-md a {
-  color: var(--mx-accent-text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.logs-md table {
-  margin: 0.5em 0 0.8em;
-  border-collapse: collapse;
-  font-size: 13.5px;
-}
-.logs-md th,
-.logs-md td {
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--mx-line);
-  text-align: left;
-  vertical-align: top;
-}
-.logs-md th {
-  font-weight: 600;
-  color: var(--mx-ink);
-}
-.logs-md hr {
-  margin: 1em 0;
-  border: 0;
-  border-top: 1px solid var(--mx-line);
-}
-
 /* THE TURNS, beside a log: every one by its first words */
 .desk .mx-panel.logs-index {
   flex: 1;
   padding: 18px 12px;
   gap: 6px;
+}
+.desk .mx-panel.logs-index:not(.logs-reads) {
+  --dial: clamp(172px, 34vh, 244px);
+}
+.desk .mx-panel.logs-index:not(.logs-reads, .folded) {
+  /* its head, the dial and two turns: never less */
+  min-height: calc(var(--dial) + 176px);
+}
+@media (max-height: 520px) {
+  .desk .mx-panel.logs-index:not(.logs-reads, .folded) {
+    min-height: 0;
+  }
+  .logs-dial {
+    display: none;
+  }
 }
 .logs-index-head {
   display: flex;
@@ -472,8 +626,113 @@
   font: 500 15px var(--mx-face-text);
   color: var(--mx-ink);
 }
+button.logs-index-head {
+  appearance: none;
+  flex: none;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--mx-radius-small);
+  background: none;
+  cursor: pointer;
+}
+button.logs-index-head:hover {
+  background: var(--mx-nest);
+}
+button.logs-index-head .mx-pill {
+  margin-left: auto;
+}
+.logs-index-fold {
+  width: 16px;
+  height: 16px;
+  color: var(--mx-dim);
+  transition: transform var(--mx-move) var(--mx-spring);
+}
+[aria-expanded="false"] > .logs-index-fold {
+  transform: rotate(-90deg);
+}
+/* the links give way before the turns do */
+.desk-right > .logs-index:not(.folded) + .desk-links {
+  flex: 0 1 auto;
+  min-height: 96px;
+}
+/* the list folded: its head and the dial, and the links have the room */
+.desk .mx-panel.logs-index.folded {
+  flex: none;
+}
+.desk-right:has(> .logs-index.folded) > .desk-links {
+  flex: 1;
+  max-height: none;
+}
+/* the session as a dial: answers outwards, prompts inwards, the slots not written as dots */
+.logs-dial {
+  flex: none;
+  align-self: center;
+  width: var(--dial);
+}
+.logs-dial svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.logs-dial:focus {
+  outline: none;
+}
+.logs-dial:focus-visible {
+  outline: 2px solid var(--mx-accent-text);
+  outline-offset: 2px;
+  border-radius: var(--mx-radius-inner);
+}
+.logs-dial line {
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  transition: opacity var(--mx-fast);
+  animation: logs-spoke 520ms var(--mx-spring) backwards;
+  animation-delay: inherit;
+}
+.logs-dial .out {
+  stroke: var(--mx-accent-text);
+}
+.logs-dial .in {
+  stroke: var(--mx-ink);
+}
+.logs-dial.at g:not(.lit) line {
+  opacity: 0.34;
+}
+.logs-dial circle {
+  fill: var(--mx-dim);
+  opacity: 0.6;
+}
+.logs-dial-said text {
+  text-anchor: middle;
+  font-family: var(--mx-face-text);
+  font-variant-numeric: tabular-nums;
+  fill: var(--mx-ink);
+}
+.logs-dial-said .turn,
+.logs-dial-said .name {
+  font-size: 11px;
+  font-weight: 500;
+  fill: var(--mx-dim);
+}
+.logs-dial-said .sum {
+  font-size: 18px;
+  font-weight: 650;
+}
+.logs-dial-said .less {
+  font-size: 13px;
+  font-weight: 600;
+}
+/* the hand goes round once: each spoke grows from the ring in its turn */
+@keyframes logs-spoke {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+}
 .logs-index-list {
-  min-height: 0;
+  min-height: 84px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -499,7 +758,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.logs-ix.seen {
+.logs-ix.seen,
+.logs-ix.at {
   background: var(--mx-nest);
 }
 .logs-ix[aria-current="true"] {
@@ -531,6 +791,11 @@
   min-width: 0;
 }
 .logs-sheet.draft .logs-turn-body {
+  display: flex;
+  flex-direction: column;
+}
+.logs-sheet.draft .logs-asked {
+  flex: 1;
   display: flex;
   flex-direction: column;
 }
@@ -577,6 +842,7 @@
   list-style: none;
 }
 .logs-reads-row {
+  border-radius: 9px;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -769,4 +1035,21 @@
 }
 .logs-example-page .logs-sheet {
   overflow: hidden;
+}
+
+/* a log with a colour of its own: what stands in its row takes the row's */
+:root[data-mode] [data-own] .logs-row-title,
+:root[data-mode] [data-own~="background"] .logs-row-session,
+:root[data-mode] [data-own~="background"] .logs-reads-found-where,
+:root[data-mode] [data-own~="background"] .logs-reads-words {
+  color: inherit;
+}
+:root[data-mode] [data-own~="background"] .logs-row-state {
+  box-shadow: 0 0 0 2px var(--mx-card);
+}
+.logs-head-text > [data-own~="background"] {
+  width: fit-content;
+  max-width: 100%;
+  padding: 1px 10px;
+  border-radius: 9px;
 }

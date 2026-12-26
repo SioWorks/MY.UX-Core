@@ -1,11 +1,12 @@
 import { type ComponentType, createContext, type ReactNode, useContext } from "react";
+import type { AiUse, ModelUsed } from "../shared/ai";
 import type { Bridge } from "../shared/bridge";
 
 /** The plug this core offers. A part's card names the plug it fits. */
 export const PLUG = 1;
 
 /** What a part may ask the core for. A part gets only what its card names. */
-export type PartNeed = "notes";
+export type PartNeed = "notes" | "ai" | "github";
 
 /** A part's card: the "myux" section of its package.json, with its version. */
 export type PartCard = {
@@ -22,6 +23,18 @@ export type PartCard = {
 /** The notes, as a part that names "notes" is given them. */
 export type PartNotes = Pick<Bridge, "brains" | "onChange" | "own"> & Bridge["notes"];
 
+/**
+ * What a part that names "ai" may ask of the person's AI. The core asks it, with the person's key
+ * and the model chosen in the API menu; a part never sees either's workings.
+ */
+export type PartAi = Pick<Bridge["ai"], "correct" | "describe" | "release"> & {
+  /** Opens the API menu, where a key is added. */
+  setUp(): void;
+};
+
+/** The repositories, as a part that names "github" is given them; their room is made by the modules page, git asked by the engine. */
+export type PartGitHub = Omit<Bridge["github"], "room" | "makeRoom">;
+
 /** What the core hands a part. */
 export type PartContext = {
   card: PartCard;
@@ -29,6 +42,10 @@ export type PartContext = {
   home: { name: string; key: string };
   /** Given only to a part whose card names "notes". */
   notes?: PartNotes;
+  /** Given only to a part whose card names "ai". */
+  ai?: PartAi;
+  /** Given only to a part whose card names "github". */
+  github?: PartGitHub;
   /** Opens one of the part's pages; its first, when none is named. A part without pages opens the part that shows notes. */
   open(page?: string): void;
   /**
@@ -96,9 +113,22 @@ export type NotesAdded = NotesAddition & { id: string };
  * A module: a part a person adds to their home when they want it. The modules page shows what
  * it is, what it writes into the home and how it is used, before anything is written.
  */
-export type Module = {
+export type Module = BrainModule | RoomModule;
+
+type AnyModule = {
   /** What it is, in one line. */
   what: string;
+  /** How it is used, step by step; none, while there is nothing to use yet. */
+  guide: { title: string; text: string }[];
+  /** What stays when it is taken out again. */
+  stays: string;
+  /** A picture of it, drawn small. */
+  Picture?: ComponentType;
+};
+
+/** A module that brings a brain, with its rules for an AI. */
+export type BrainModule = AnyModule & {
+  room?: undefined;
   /** The name its brain is offered. */
   brain: string;
   /** What its brain is for. */
@@ -107,13 +137,10 @@ export type Module = {
   rules: { name: string; text: string; what: string };
   /** The line AGENTS.md is given, with the import that brings the rules in. */
   line(rules: string): string;
-  /** How it is used, step by step. */
-  guide: { title: string; text: string }[];
-  /** What stays when it is taken out again. */
-  stays: string;
-  /** A picture of it, drawn small. */
-  Picture?: ComponentType;
 };
+
+/** A module that needs a room in the home which only the core makes: the part names it, the engine alone knows what it writes. */
+export type RoomModule = AnyModule & { room: "github" };
 
 /**
  * What a part gives the core: its tile for the deck, its pages — the first opens from its tab;
@@ -159,6 +186,13 @@ export const NotesAddedReact = createContext<NotesAdded[]>([]);
 /** Inside the part that shows notes: what the other parts that are on add there. */
 export function useNotesAdded(): NotesAdded[] {
   return useContext(NotesAddedReact);
+}
+
+export const ModelsReact = createContext<Partial<Record<AiUse, ModelUsed | null>>>({});
+
+/** Inside a part: the model this use of an AI asks now; null while there is no key. */
+export function useModel(use: AiUse): ModelUsed | null {
+  return useContext(ModelsReact)[use] ?? null;
 }
 
 /** Inside a part: what the core handed it. */

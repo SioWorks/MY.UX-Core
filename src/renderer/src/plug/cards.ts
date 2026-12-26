@@ -11,7 +11,7 @@ export type Part =
   | { fits: true; card: PartCard; definition: PartDefinition }
   | { fits: false; name: string; why: string };
 
-const NEEDS = new Set(["notes"]);
+const NEEDS = new Set(["notes", "ai", "github"]);
 const RUNS = new Set(["desktop", "web"]);
 
 function cardOf(pkg: unknown): PartCard | string {

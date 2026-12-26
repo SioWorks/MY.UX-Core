@@ -1,0 +1,20 @@
+{
+  "name": "@myux/github",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Your repositories: in your home, on GitHub, out in the world.",
+  "myux": {
+    "id": "github",
+    "name": "GitHub",
+    "plug": 1,
+    "needs": [
+      "github",
+      "ai"
+    ],
+    "runs": [
+      "desktop",
+      "web"
+    ]
+  }
+}

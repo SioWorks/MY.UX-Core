@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 
 // THE TOP BAR, in capsules: the mark; the places in a glass bar, each its icon
 // and its name, the one you are in held by a glowing curve that hangs beneath
-// it and glides to the next on a spring; the time; the look; the home. And the
+// it and glides to the next on a spring; the time; the API; the look; the home. And the
 // head every page opens with: a large title, a line under it.
 
 export type Tab = {
@@ -88,7 +88,17 @@ export function useGreeting(): string {
   return hour < 12 ? "Good morning" : "Good afternoon";
 }
 
-export function TopBar({ home, tabs, look }: { home?: string; tabs?: Tab[]; look?: ReactNode }) {
+export function TopBar({
+  home,
+  tabs,
+  api,
+  look,
+}: {
+  home?: string;
+  tabs?: Tab[];
+  api?: ReactNode;
+  look?: ReactNode;
+}) {
   const now = useNow();
   return (
     <header className="shell-top">
@@ -113,6 +123,7 @@ export function TopBar({ home, tabs, look }: { home?: string; tabs?: Tab[]; look
           {now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}
         </small>
       </div>
+      {api}
       {look}
       {home && (
         <div className="shell-cap shell-home">

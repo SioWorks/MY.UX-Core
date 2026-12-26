@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { app, BrowserWindow, nativeTheme } from "electron";
 import iris from "../../palettes/iris.json";
+import { comesBack } from "./again";
 import { openBridge } from "./bridge";
 
 // THE ENGINE. It starts the program, makes the window, and is the only half
@@ -26,7 +27,8 @@ function createWindow(): BrowserWindow {
     },
   });
 
-  win.once("ready-to-show", () => win.show());
+  const devServer = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
+  win.once("ready-to-show", () => (devServer ? comesBack(win) : win.show()));
 
   // The window opens no other windows and never leaves its own page.
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -34,8 +36,7 @@ function createWindow(): BrowserWindow {
     if (url !== win.webContents.getURL()) event.preventDefault();
   });
 
-  const devServer = process.env.ELECTRON_RENDERER_URL;
-  if (!app.isPackaged && devServer) {
+  if (devServer) {
     void win.loadURL(devServer);
   } else {
     void win.loadFile(join(import.meta.dirname, "../renderer/index.html"));

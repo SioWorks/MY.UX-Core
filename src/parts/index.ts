@@ -1,5 +1,7 @@
 import desk from "./desk";
 import deskPackage from "./desk/package.json";
+import github from "./github";
+import githubPackage from "./github/package.json";
 import logs from "./logs";
 import logsPackage from "./logs/package.json";
 
@@ -8,4 +10,5 @@ import logsPackage from "./logs/package.json";
 export const parts = [
   { pkg: deskPackage as unknown, definition: desk },
   { pkg: logsPackage as unknown, definition: logs },
+  { pkg: githubPackage as unknown, definition: github },
 ];

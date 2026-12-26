@@ -7,6 +7,8 @@ import {
   type Pointer,
   resolve,
   shortcutLabel,
+  useColoured,
+  useNewest,
 } from "@myux/kit";
 import { useEffect, useMemo, useState } from "react";
 
@@ -33,6 +35,8 @@ export function LinksPanel({
   onFold: () => void;
 }) {
   const [pointers, setPointers] = useState<Pointer[]>([]);
+  const newest = useNewest();
+  const coloured = useColoured();
 
   const out = useMemo(
     () => linksIn(text, imports).map((link) => ({ link, to: resolve(open, link, all) })),
@@ -42,7 +46,8 @@ export function LinksPanel({
   // who points here: read again when the note changes, and when anything on disk does
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const look = () => void notes.pointedFrom(open).then((r) => r.ok && setPointers(r.value));
+    const look = () =>
+      void newest(() => notes.pointedFrom(open)).then((r) => r?.ok && setPointers(r.value));
     look();
     const stop = notes.onChange(() => {
       clearTimeout(timer);
@@ -52,7 +57,7 @@ export function LinksPanel({
       stop();
       clearTimeout(timer);
     };
-  }, [notes, open]);
+  }, [notes, open, newest]);
 
   return (
     <Panel label="Links" className="desk-links" order={2}>
@@ -81,7 +86,12 @@ export function LinksPanel({
           <ul className="desk-linklist">
             {out.map(({ link, to }) => (
               <li key={`${link.from}`}>
-                <button type="button" disabled={!to} onClick={() => to && onOpen(to)}>
+                <button
+                  type="button"
+                  disabled={!to}
+                  {...coloured(to)}
+                  onClick={() => to && onOpen(to)}
+                >
                   {to ? <Pill tone="info">{link.kind}</Pill> : <Pill tone="needs">not there</Pill>}
                   <span className="desk-linkname">{to ? nameOf(to) : link.target}</span>
                   <small>line {link.line}</small>
@@ -99,7 +109,7 @@ export function LinksPanel({
           <ul className="desk-linklist">
             {pointers.map((p) => (
               <li key={`${p.path}:${p.line}`}>
-                <button type="button" onClick={() => onOpen(p.path, p.line)}>
+                <button type="button" {...coloured(p.path)} onClick={() => onOpen(p.path, p.line)}>
                   <span className="desk-linkname">{nameOf(p.path)}</span>
                   <small>line {p.line}</small>
                 </button>

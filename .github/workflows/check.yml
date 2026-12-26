@@ -18,10 +18,12 @@ jobs:
   check:
     strategy:
       fail-fast: false
+      # Windows is the slowest by far: its window checks are done on two machines, half on each
       matrix:
-        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-24.04", "windows-latest"]' || '["ubuntu-24.04", "windows-latest", "macos-latest"]') }}
+        include: ${{ fromJSON(github.event.repository.private && '[{"os":"ubuntu-24.04","part":"1/1"},{"os":"windows-latest","part":"1/2"},{"os":"windows-latest","part":"2/2"}]' || '[{"os":"ubuntu-24.04","part":"1/1"},{"os":"windows-latest","part":"1/2"},{"os":"windows-latest","part":"2/2"},{"os":"macos-latest","part":"1/1"}]') }}
+    name: ${{ matrix.os }}${{ matrix.part != '1/1' && format(', part {0}', matrix.part) || '' }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -32,6 +34,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - name: The guards' own tests
+        if: startsWith(matrix.part, '1/')
         run: npm test
       - run: npm run build
       - name: The build for the check, with its example parts
@@ -43,14 +46,14 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: The window, on a pretend screen
         if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum npm run check:window
+        run: xvfb-run --auto-servernum npm run check:window -- --shard=${{ matrix.part }}
       - name: The window
         if: runner.os != 'Linux'
-        run: npm run check:window
+        run: npm run check:window -- --shard=${{ matrix.part }}
       - name: Its picture
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: window-${{ matrix.os }}
+          name: window-${{ matrix.os }}-${{ strategy.job-index }}
           path: test-results/
           retention-days: 14

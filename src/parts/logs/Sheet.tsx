@@ -1,12 +1,28 @@
+import { markdown } from "@myux/kit";
 import { memo, type ReactNode } from "react";
-import { markdown } from "./markdown";
-import type { Turn } from "./read";
+import { Copy } from "./Copy";
+import { figure, type Turn, wordsIn } from "./read";
 
-// THE SHEET: the log as one page, turn under turn — each numbered in the margin, its prompt
-// with a bar beside it, its answer under it, both as they read. A slot not written yet is
+// THE SHEET: the log as one page, turn under turn — each numbered in the margin, its prompt in a
+// frame, as in the box it was written in, its answer open under a line that carries its name and
+// its length, both as they read. A slot not written yet is
 // hollow where it stands; the empty slots after the last turn written are small hollow boxes
 // at the foot, so the session's shape shows in them, as the rules for logs say. The turn to
-// write in holds the box instead of its prompt.
+// write in holds the box instead of its prompt. Every prompt can be copied, as it was written.
+
+/** How many words were said: "96 words". */
+const Said = ({ text }: { text: string }) => {
+  const n = wordsIn(text);
+  return <small className="logs-count">{`${figure(n)} ${n === 1 ? "word" : "words"}`}</small>;
+};
+
+/** The line an answer stands under: its name, and at its end how long it is. */
+const AnswerLine = ({ text }: { text?: string }) => (
+  <div className="logs-line">
+    <span className="logs-said answer">Answer</span>
+    {text && <Said text={text} />}
+  </div>
+);
 
 const Turned = memo(
   function Turned({ turn }: { turn: Turn }) {
@@ -22,15 +38,21 @@ const Turned = memo(
           <div className="logs-empty" />
         ) : (
           <div className="logs-turn-body">
-            <div className="logs-said">Prompt</div>
             {turn.prompt ? (
-              <div className="logs-prompt logs-md">{markdown(turn.prompt)}</div>
+              <div className="logs-asked">
+                <div className="logs-over">
+                  <div className="logs-said">Prompt</div>
+                  <Copy text={turn.prompt} />
+                  <Said text={turn.prompt} />
+                </div>
+                <div className="logs-prompt mx-md">{markdown(turn.prompt)}</div>
+              </div>
             ) : (
               <div className="logs-empty" />
             )}
-            <div className="logs-said answer">Answer</div>
+            <AnswerLine text={turn.answer} />
             {turn.answer ? (
-              <div className="logs-answer logs-md">{markdown(turn.answer)}</div>
+              <div className="logs-answer mx-md">{markdown(turn.answer)}</div>
             ) : (
               <div className="logs-empty">
                 <span className="mx-quiet">{`Answer ${turn.n} not written`}</span>
@@ -71,11 +93,10 @@ export function Sheet({
         <section className="logs-turn next" data-turn={next} aria-label={`Turn ${next}`}>
           <div className="logs-turn-n">{next}</div>
           <div className="logs-turn-body">
-            <div className="logs-said">Prompt</div>
             {box}
             {next === last && (
               <>
-                <div className="logs-said answer">Answer</div>
+                <AnswerLine />
                 <div className="logs-empty">
                   <span className="mx-quiet">{`Answer ${next} not written`}</span>
                 </div>

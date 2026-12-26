@@ -1,4 +1,12 @@
-import { Button, type FoundationFile, type PartNotes, REFUSED, type Written } from "@myux/kit";
+import {
+  Button,
+  type FoundationFile,
+  type PartNotes,
+  REFUSED,
+  useColoured,
+  useNewest,
+  type Written,
+} from "@myux/kit";
 import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import { WroteMark, wroteWords } from "./Wrote";
 
@@ -14,10 +22,11 @@ export function useFoundation(notes: PartNotes): {
   load: () => Promise<void>;
 } {
   const [files, setFiles] = useState<FoundationFile[] | null>(null);
+  const newest = useNewest();
   const load = useCallback(async () => {
-    const r = await notes.foundation();
-    if (r.ok) setFiles(r.value);
-  }, [notes]);
+    const r = await newest(() => notes.foundation());
+    if (r?.ok) setFiles(r.value);
+  }, [notes, newest]);
   useEffect(() => {
     void load();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -133,6 +142,7 @@ function Read({
   onOpen: (path: string) => void;
   onForget: (file: FoundationFile) => void;
 }) {
+  const coloured = useColoured();
   const by = f.by && `brought in by ${fileName(f.by)}`;
   const opens = f.inside && f.there && f.words !== null;
   const inner = (
@@ -156,6 +166,7 @@ function Read({
         <button
           type="button"
           className="desk-found-row"
+          {...coloured(f.path, current)}
           aria-label={f.path}
           aria-current={current}
           title={[f.path, by, wrote && wroteWords(wrote)].filter(Boolean).join(" — ")}

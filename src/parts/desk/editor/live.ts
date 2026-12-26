@@ -104,6 +104,18 @@ function decorate(view: EditorView): DecorationSet {
               out.push(bullet.range(node.from, withSpace(node.to)));
             }
             break;
+          case "Image": {
+            // a picture is not drawn here: what it shows stands in its place, in words
+            const said = /^!\[([^\]]*)\]/.exec(state.doc.sliceString(node.from, node.to));
+            if (!said) return false;
+            const open = node.from + 2;
+            const close = open + (said[1]?.length ?? 0);
+            hide(node.from, open);
+            if (close > open)
+              out.push(Decoration.mark({ class: "cm-md-picture" }).range(open, close));
+            hide(close, node.to);
+            return false;
+          }
           case "Link": {
             const text = state.doc.sliceString(node.from, node.to);
             const link = linksIn(text)[0];

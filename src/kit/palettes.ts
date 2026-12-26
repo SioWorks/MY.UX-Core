@@ -4,6 +4,7 @@ import graphite from "../../palettes/graphite.json";
 import iris from "../../palettes/iris.json";
 import rose from "../../palettes/rose.json";
 import type { Look, Mode } from "../shared/bridge";
+import { eightIn } from "./eight";
 import { paletteFrom } from "./ladder";
 
 // THE PALETTES: every colour MY.UX shows comes from one of these files, in
@@ -87,6 +88,7 @@ export function applyLook(look: Look, autoHue: number | null = null): void {
   for (const [key, value] of Object.entries(tokensOf(look, mode, autoHue))) {
     root.style.setProperty(varOf(key), value);
   }
+  for (const [name, value] of eightIn(mode)) root.style.setProperty(name, value);
   root.dataset.mode = mode;
   root.dataset.palette = look.palette === AUTO ? AUTO : paletteOf(look.palette).id;
   root.style.colorScheme = mode;

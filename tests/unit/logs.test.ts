@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { markdown } from "../../src/parts/logs/markdown";
+import { markdown } from "../../src/kit/markdown";
 import {
+  figure,
   infoOf,
   lastWritten,
   logEntries,
@@ -11,6 +12,7 @@ import {
   sameLog,
   shelve,
   summariesOf,
+  wordsIn,
 } from "../../src/parts/logs/read";
 import type { NoteEntry } from "../../src/shared/bridge";
 
@@ -255,4 +257,11 @@ describe("a turn's words, drawn", () => {
     expect(out).not.toContain("<b onclick");
     expect(out).toContain("&lt;script&gt;");
   });
+});
+
+test("words are counted, not the marks between them", () => {
+  expect(wordsIn("**Written.** It begins at the harbour.\n\n- the boat\n- the rope")).toBe(10);
+  expect(wordsIn("# 3 things — über 4.5 : 1\n\n---\n\n> `a_b`")).toBe(6);
+  expect(wordsIn(" \n - \n ")).toBe(0);
+  expect([figure(12), figure(1568)]).toEqual(["12", "1,568"]);
 });

@@ -9,7 +9,8 @@
     "name": "Session logs",
     "plug": 1,
     "needs": [
-      "notes"
+      "notes",
+      "ai"
     ],
     "runs": [
       "desktop",

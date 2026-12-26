@@ -7,7 +7,6 @@ import {
   REFUSED,
   type Refusal,
   Select,
-  TextArea,
   usePart,
 } from "@myux/kit";
 import type { CSSProperties } from "react";
@@ -23,6 +22,7 @@ import {
   takenBy,
   tidied,
 } from "./newlog";
+import { PromptField } from "./PromptField";
 import { changeDraft, type Draft, draft as kept, made, tellDraft } from "./place";
 import { ReadsFirst } from "./ReadsFirst";
 import {
@@ -355,16 +355,15 @@ export function DraftPage({
         <section className="logs-turn" aria-label="Turn 1">
           <div className="logs-turn-n">1</div>
           <div className="logs-turn-body">
-            <div className="logs-said">Prompt</div>
-            <div className="logs-write">
-              <TextArea
-                aria-label="First prompt"
-                autoFocus
-                readOnly={draft.busy}
-                value={draft.prompt}
-                onChange={(e) => changeDraft({ prompt: e.target.value })}
-              />
-            </div>
+            <PromptField
+              key={`${draft.home}/${draft.brain}`}
+              name={`${draft.home}/${draft.brain}`}
+              label="First prompt"
+              autoFocus
+              readOnly={draft.busy}
+              value={draft.prompt}
+              onChange={(prompt) => changeDraft({ prompt })}
+            />
           </div>
         </section>
       </div>

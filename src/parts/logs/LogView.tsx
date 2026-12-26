@@ -1,4 +1,4 @@
-import { type Jump, Pill, TextArea } from "@myux/kit";
+import { type Jump, Pill, useColoured } from "@myux/kit";
 import {
   type CSSProperties,
   useCallback,
@@ -10,6 +10,7 @@ import {
 } from "react";
 import { tint } from "./colour";
 import { useInfo } from "./info";
+import { PromptField } from "./PromptField";
 import { made, notTaken, seen, way } from "./place";
 import { lastWritten, logKey, parseLog, trimBlank, wordsIn } from "./read";
 import { Sheet } from "./Sheet";
@@ -22,6 +23,7 @@ import { HIDES, openTurn, writePrompt } from "./write";
 
 export function LogHead({ path, text }: { path: string; text: string }) {
   const info = useInfo(path, text);
+  const coloured = useColoured();
   return (
     <div className="logs-head">
       {info.session && (
@@ -33,7 +35,7 @@ export function LogHead({ path, text }: { path: string; text: string }) {
         </span>
       )}
       <div className="logs-head-text">
-        <h2>{info.title}</h2>
+        <h2 {...coloured(path)}>{info.title}</h2>
         <small className="logs-head-meta">
           {[info.date, info.model].filter(Boolean).join(" · ")}
         </small>
@@ -171,25 +173,23 @@ function PromptBox({
 
   return (
     <>
-      <div className="logs-write">
-        <TextArea
-          aria-label={`Prompt ${n}`}
-          value={typed}
-          onChange={(e) => {
-            const words = e.target.value;
-            setTyped(words);
-            const now = writePrompt(text, n, words);
-            setBroken(now === null);
-            if (now === null) {
-              notTaken.set(key, words);
-              return;
-            }
-            notTaken.delete(key);
-            sent.current = trimBlank(words.split("\n"));
-            if (now !== text) onText(now);
-          }}
-        />
-      </div>
+      <PromptField
+        name={key}
+        label={`Prompt ${n}`}
+        value={typed}
+        onChange={(words) => {
+          setTyped(words);
+          const now = writePrompt(text, n, words);
+          setBroken(now === null);
+          if (now === null) {
+            notTaken.set(key, words);
+            return;
+          }
+          notTaken.delete(key);
+          sent.current = trimBlank(words.split("\n"));
+          if (now !== text) onText(now);
+        }}
+      />
       {broken && (
         <p className="logs-refused" role="status">
           Not in the log yet: {HIDES}

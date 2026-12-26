@@ -1,12 +1,11 @@
-import { Button, Count, nameOf, usePart } from "@myux/kit";
+import { Button, Count, nameOf, useColoured, usePart } from "@myux/kit";
 import { begin } from "./Draft";
 import { useLogs } from "./library";
 import { draft } from "./place";
 import type { LogInfo } from "./read";
-import { Strip } from "./Strip";
 
 // THE LOGS IN THE DESK'S SIDE: above the tree of a brain that holds logs, those still being
-// worked in and New log; in the tree, a log's row with its session, its title and its shape.
+// worked in and New log; in the tree, a log's row with its session and its title.
 
 const State = ({ log }: { log: LogInfo }) => (
   <span className={`logs-row-state ${log.finished ? "good" : "now"}`}>
@@ -20,10 +19,7 @@ export function LogRow({ path }: { path: string }) {
   return (
     <span className="logs-row">
       <span className="logs-row-session">{log.session ?? "—"}</span>
-      <span className="logs-row-text">
-        <b className="logs-row-title">{log.title}</b>
-        <Strip words={log.words} />
-      </span>
+      <b className="logs-row-title">{log.title}</b>
       <State log={log} />
     </span>
   );
@@ -45,6 +41,7 @@ export function LogBlock({
   const library = useLogs();
   const { home } = usePart();
   const now = draft.use();
+  const coloured = useColoured();
   if (!library) return null;
   const holds =
     library.logs.some((l) => l.brain === brain) || library.rules?.split("/")[1] === brain;
@@ -76,6 +73,7 @@ export function LogBlock({
           key={l.path}
           type="button"
           className="logs-ongoing"
+          {...coloured(l.path, !page && l.path === open)}
           aria-current={!page && l.path === open}
           onClick={() => onOpen(l.path)}
         >

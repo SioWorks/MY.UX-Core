@@ -1,4 +1,4 @@
-import { type FoundationFile, type NoteEntry, type PartNotes, usePart } from "@myux/kit";
+import { type FoundationFile, type NoteEntry, type PartNotes, useNewest, usePart } from "@myux/kit";
 import { useEffect, useState } from "react";
 import { changedSince, readSeen, seenKey } from "./seen";
 
@@ -69,10 +69,11 @@ async function look(notes: PartNotes, home: string): Promise<Glance | null> {
 export function useGlance(): Glance | null {
   const { notes, home } = usePart();
   const [glance, setGlance] = useState<Glance | null>(null);
+  const newest = useNewest();
   useEffect(() => {
     if (!notes) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = () => void look(notes, home.name).then((g) => g && setGlance(g));
+    const refresh = () => void newest(() => look(notes, home.name)).then((g) => g && setGlance(g));
     refresh();
     const stop = notes.onChange(() => {
       clearTimeout(timer);
@@ -82,6 +83,6 @@ export function useGlance(): Glance | null {
       stop();
       clearTimeout(timer);
     };
-  }, [notes, home.name]);
+  }, [notes, home.name, newest]);
   return glance;
 }

@@ -698,6 +698,7 @@
 .desk-item {
   display: flex;
   align-items: center;
+  margin: 1px 0;
   border-radius: 10px;
 }
 .desk-item > .desk-row {
@@ -822,6 +823,69 @@
 }
 .desk-menu-item:nth-child(4) {
   animation-delay: 75ms;
+}
+/* a file's colours in its menu: the background's eight, the name's eight, and none */
+.desk-menu-rows:not(:first-child) {
+  margin: 5px 0;
+  padding: 4px 0;
+  border: solid var(--mx-line);
+  border-width: 1px 0;
+}
+.desk-colours {
+  padding: 6px 12px 8px;
+  animation: mx-rise var(--mx-move) var(--mx-spring) both;
+}
+.desk-colours > span {
+  display: block;
+  margin-bottom: 7px;
+  font: 500 12px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.desk-colours > div {
+  display: flex;
+  gap: 5px;
+}
+.desk-colour {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mx-nest);
+  color: var(--colour);
+  font: 600 13px var(--mx-face-text);
+  cursor: pointer;
+  transition: transform var(--mx-fast);
+}
+.desk-colour.background {
+  background: var(--colour);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--edge) 45%, transparent);
+}
+.desk-colour.none {
+  background:
+    linear-gradient(
+      135deg,
+      transparent calc(50% - 0.8px),
+      var(--mx-dim) calc(50% - 0.8px) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    )
+    center / 13px 13px no-repeat;
+  box-shadow: inset 0 0 0 1.5px var(--mx-line-strong);
+}
+.desk-colour:hover {
+  transform: scale(1.14);
+}
+.desk-colour[aria-checked="true"] {
+  outline: 2px solid var(--mx-accent-text);
+  outline-offset: 2px;
+}
+.desk-colour:focus-visible {
+  outline: 2px dashed var(--mx-accent-text);
+  outline-offset: 2px;
 }
 .desk-menu-item:hover,
 .desk-menu-item:focus {
@@ -966,6 +1030,10 @@
   border-left: 3px solid var(--mx-line-strong);
   padding-left: var(--mx-space-3);
   color: var(--mx-dim);
+}
+.desk-editor .cm-md-picture {
+  color: var(--mx-dim);
+  font-style: italic;
 }
 .desk-editor .cm-md-bullet {
   display: inline-block;
@@ -1142,7 +1210,21 @@
   white-space: nowrap;
   color: var(--mx-dim);
 }
+/* in a low window the note's column scrolls, the text keeps its height, and Save stays at the foot */
+.desk .mx-panel.desk-note {
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+.desk-note > * {
+  flex-shrink: 0;
+}
 .desk-foot {
+  position: sticky;
+  bottom: -20px;
+  z-index: 1;
+  margin-bottom: -20px;
+  padding-bottom: 20px;
+  background: var(--mx-card);
   display: flex;
   align-items: center;
   gap: var(--mx-space-3);
@@ -1356,7 +1438,7 @@
 /* THE PAGE the note is written on: as the look, or paper, or night — the look's own light or dark */
 .desk-page {
   flex: 1;
-  min-height: 0;
+  min-height: 240px;
   display: flex;
   flex-direction: column;
   border-radius: var(--mx-radius-inner);
@@ -1365,4 +1447,34 @@
 .desk-page.night .desk-editor {
   background: var(--mx-card);
   border-color: var(--mx-line);
+}
+
+/* a file or folder with a colour of its own (the kit's `data-own`): what stands in its row takes
+   the row's; the name alone coloured, on the row that is lit, takes the tone that reads there */
+.desk-item[data-own] > .desk-row {
+  color: inherit;
+}
+.desk-item[data-own~="background"] > .desk-row {
+  background: none;
+}
+.desk-item[data-own~="open"]:not([data-own~="background"]) > .desk-row,
+:root[data-mode] .desk-found-row[data-own~="open"]:not([data-own~="background"]) {
+  color: var(--own-pill);
+}
+[data-own~="background"]
+  :is(.desk-more, .desk-hit-note, .desk-hit-note small, .desk-hit-text, .desk-found-words),
+.desk-linklist [data-own~="background"] small,
+[data-own~="text"] .desk-hit-note {
+  color: inherit;
+}
+[data-own~="background"] .desk-wrote {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
+}
+[data-own~="background"] .desk-dot {
+  box-shadow: 0 0 0 2px var(--mx-card);
+}
+.desk-note-name > [data-own~="background"] {
+  padding: 2px 11px;
+  border-radius: 9px;
 }

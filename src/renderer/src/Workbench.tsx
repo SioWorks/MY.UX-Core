@@ -1,10 +1,14 @@
-import type { Look, NoteAsked, NotesAdded, PartContext } from "@myux/kit";
+import type { Look, NoteAsked, NotesAdded, PartAi, PartContext } from "@myux/kit";
 import { applyLook, Count, hueOfPicture, onSystemMode, Panel } from "@myux/kit";
 import { parts as listed } from "@myux/parts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { NoteAskedReact, NotesAddedReact, PartReact } from "../../kit/part";
-import type { Choices } from "../../shared/bridge";
+import { ColoursReact, type PartColours } from "../../kit/eight";
+import { ModelsReact, NoteAskedReact, NotesAddedReact, PartReact } from "../../kit/part";
+import { type AiId, type AiState, type AiUse, modelFor, USES } from "../../shared/ai";
+import type { Choices, Result } from "../../shared/bridge";
+import { withColour } from "../../shared/colours";
+import { ApiMenu } from "./ApiMenu";
 import { LookMenu, type Pictured } from "./LookMenu";
 import { Modules } from "./Modules";
 import { myux } from "./myux";
@@ -14,11 +18,13 @@ import { PartFrame, Quiet } from "./plug/PartFrame";
 import { PageHead, TopBar, useGreeting } from "./TopBar";
 
 // THE SHELL, with a home: the top bar with a tab for the deck, for every part
-// that is on and has pages, and for the modules page, and the look at its end; the
+// that is on and has pages, and for the modules page, and the API and the look at its end; the
 // deck with a greeting and a tile for every part that is on; each part's pages; the
 // modules page, where parts are switched and modules added to the home.
 
-type Where = { to: "deck" } | { to: "modules" } | { to: "part"; id: string; page: string };
+/** `id` on the modules page: the module it opens at. */
+type Where =
+  { to: "deck" } | { to: "modules"; id?: string } | { to: "part"; id: string; page: string };
 type Fitting = Extract<Part, { fits: true }>;
 
 const line = {
@@ -50,12 +56,22 @@ const MODULES = FITTING.some((p) => p.definition.module);
 const NOTHING: NotesAdded[] = [];
 const firstPage = (part: Fitting) => part.definition.pages[0]?.id ?? "";
 
+/** What was asked, and once it is done, this too. */
+async function after<T>(asked: Promise<Result<T>>, then: () => void): Promise<Result<T>> {
+  const r = await asked;
+  if (r.ok) then();
+  return r;
+}
+
 function contextOf(
   part: Fitting,
   home: PartContext["home"],
   go: (where: Where) => void,
   shows: Fitting | undefined,
   ask: (asked: NoteAsked) => void,
+  ai: PartAi,
+  /** After a file or folder moved or went: the colours went along. */
+  moved: () => void,
 ): PartContext {
   const { card } = part;
   const notes = card.needs.includes("notes");
@@ -63,13 +79,25 @@ function contextOf(
     card,
     home,
     notes: notes
-      ? { ...myux.notes, brains: myux.brains, own: myux.own, onChange: myux.onChange }
+      ? {
+          ...myux.notes,
+          move: (from, to) => after(myux.notes.move(from, to), moved),
+          trash: (at) => after(myux.notes.trash(at), moved),
+          brains: { ...myux.brains, trash: (name) => after(myux.brains.trash(name), moved) },
+          own: myux.own,
+          onChange: myux.onChange,
+        }
       : undefined,
+    ai: card.needs.includes("ai") ? ai : undefined,
+    github: card.needs.includes("github") ? myux.github : undefined,
     open: (page) => {
       const own = part.definition.pages.length ? part : shows;
       if (own) go({ to: "part", id: own.card.id, page: page ?? firstPage(own) });
     },
-    modules: MODULES ? () => go({ to: "modules" }) : undefined,
+    // asked by a module, the modules page opens at that one
+    modules: MODULES
+      ? () => go({ to: "modules", id: part.definition.module && card.id })
+      : undefined,
     leave: () => go({ to: "deck" }),
     // a note shown in the part that shows notes: never offered to that part itself
     showNote:
@@ -182,6 +210,68 @@ export function Workbench({ home, path }: { home: string; path: string }) {
   }, []);
   const greeting = useGreeting();
 
+  // The keys on this computer, read again after each use: what the AI said of one stands in the menu.
+  const [keys, setKeys] = useState<AiState | null>(null);
+  const [apiOpen, setApiOpen] = useState(false);
+  const readKeys = useCallback(() => void myux.ai.state().then(setKeys, () => undefined), []);
+  useEffect(readKeys, [readKeys]);
+  const partAi = useMemo<PartAi>(
+    () => ({
+      correct: async (text) => {
+        const r = await myux.ai.correct(text);
+        readKeys();
+        return r;
+      },
+      describe: async (repository, files) => {
+        const r = await myux.ai.describe(repository, files);
+        readKeys();
+        return r;
+      },
+      release: async (repository) => {
+        const r = await myux.ai.release(repository);
+        readKeys();
+        return r;
+      },
+      setUp: () => setApiOpen(true),
+    }),
+    [readKeys],
+  );
+  const models = useMemo(() => {
+    const keyed = Object.keys(keys?.keys ?? {}) as AiId[];
+    return Object.fromEntries(USES.map((u) => [u.id, modelFor(choices?.ai[u.id], keyed)]));
+  }, [keys, choices?.ai]);
+  const chooseModel = useCallback(async (use: AiUse, model: string) => {
+    setChoices((c) => (c ? { ...c, ai: { ...c.ai, [use]: model } } : c));
+    const r = await myux.choices.setModel(use, model);
+    if (r.ok) setChoices(r.value);
+  }, []);
+
+  // The colours given to files and folders: shown at once; what the engine wrote then stands.
+  const readColours = useCallback(
+    () =>
+      void myux.choices.read().then((r) => {
+        if (r.ok) setChoices((c) => (c ? { ...c, colours: r.value.colours } : c));
+      }),
+    [],
+  );
+  const given = choices?.colours;
+  const colours = useMemo<PartColours>(
+    () => ({
+      of: (at) => given?.[at] ?? {},
+      paths: Object.keys(given ?? {}),
+      choose: async (at, coloured) => {
+        setChoices((c) =>
+          c ? { ...c, colours: withColour(c.colours, at, coloured) as Choices["colours"] } : c,
+        );
+        const r = await myux.choices.setColour(at, coloured);
+        if (!r.ok) readColours();
+        return r;
+      },
+      follow: (from, to) => after(myux.choices.followColour(from, to), readColours),
+    }),
+    [given, readColours],
+  );
+
   // The switch moves at once; what the engine wrote into my.ux.json then stands.
   const switchPart = useCallback(async (id: string, on: boolean) => {
     setChoices((c) =>
@@ -227,10 +317,10 @@ export function Workbench({ home, path }: { home: string; path: string }) {
       new Map(
         on.map((p) => [
           p.card.id,
-          contextOf(p, { name: home, key: path }, go, shows, setNoteAsked),
+          contextOf(p, { name: home, key: path }, go, shows, setNoteAsked, partAi, readColours),
         ]),
       ),
-    [on, home, path, go, shows],
+    [on, home, path, go, shows, partAi, readColours],
   );
 
   // what the other parts add where notes are shown
@@ -289,121 +379,138 @@ export function Workbench({ home, path }: { home: string; path: string }) {
   ];
 
   return (
-    <>
-      {pictured && (
-        <>
-          <div
-            className="shell-picture"
-            aria-hidden="true"
-            style={{
-              backgroundImage: `url("${pictured.url}")`,
-              filter: `blur(${choices.look.soft * 24}px)`,
-            }}
-          />
-          <div
-            className="shell-quiet"
-            aria-hidden="true"
-            style={{ opacity: choices.look.quiet * 0.9 }}
-          />
-        </>
-      )}
-      <div className="shell-frame" data-pictured={pictured?.path}>
-        <TopBar
-          home={home}
-          tabs={tabs}
-          look={
-            <LookMenu
-              look={choices.look}
-              pictured={pictured}
-              onLook={(change) => void choose(change)}
-              onChoosePicture={() => {
-                void myux.look.choosePicture().then((r) => {
-                  if (r.ok && r.value) void choose({ picture: r.value });
-                });
+    <ColoursReact.Provider value={colours}>
+      <ModelsReact.Provider value={models}>
+        {pictured && (
+          <>
+            <div
+              className="shell-picture"
+              aria-hidden="true"
+              style={{
+                backgroundImage: `url("${pictured.url}")`,
+                filter: `blur(${choices.look.soft * 24}px)`,
               }}
             />
-          }
-        />
-        <div className="shell-page">
-          {where.to === "deck" && (
-            <>
-              <PageHead title={greeting}>
-                {home} · {on.length} {on.length === 1 ? "module" : "modules"} on
-              </PageHead>
-              <section className="shell-deck" aria-label="Deck">
-                {on.map((part, i) => {
-                  const {
-                    card,
-                    definition: { Tile, wide },
-                  } = part;
-                  return (
-                    <Panel
-                      key={card.id}
-                      as="article"
-                      aria-label={card.name}
-                      data-part={card.id}
-                      className={wide ? "wide" : undefined}
-                      title={card.name}
-                      order={i}
-                    >
-                      <PartFrame name={card.name} onSwitchOff={() => void switchOff(part)}>
-                        <PartReact.Provider value={contexts.get(card.id) ?? null}>
-                          <Tile />
-                        </PartReact.Provider>
-                      </PartFrame>
-                    </Panel>
-                  );
-                })}
-              </section>
-            </>
-          )}
-
-          {where.to === "part" && current && page && (
-            <>
-              <h1 className="mx-quiet">{`${current.card.name} — ${page.title}`}</h1>
-              <section
-                className="shell-part"
-                aria-label={current.card.name}
-                data-part={current.card.id}
-              >
-                <PartFrame
-                  key={`${current.card.id}/${page.id}`}
-                  name={current.card.name}
-                  onSwitchOff={() => {
-                    go({ to: "deck" });
-                    void switchOff(current);
-                  }}
-                >
-                  <PartReact.Provider value={contexts.get(current.card.id) ?? null}>
-                    <NoteAskedReact.Provider value={showing ? noteAsked : null}>
-                      <NotesAddedReact.Provider value={showing ? added : NOTHING}>
-                        <page.Page />
-                      </NotesAddedReact.Provider>
-                    </NoteAskedReact.Provider>
-                  </PartReact.Provider>
-                </PartFrame>
-              </section>
-            </>
-          )}
-
-          {where.to === "modules" && (
-            <Modules
-              parts={PARTS}
-              choices={choices}
-              onSwitch={(id, to) => void switchPart(id, to)}
-              onAdded={addModule}
-              onShow={
-                shows
-                  ? (path) => {
-                      setNoteAsked({ path, at: Date.now() });
-                      go({ to: "part", id: shows.card.id, page: firstPage(shows) });
-                    }
-                  : undefined
-              }
+            <div
+              className="shell-quiet"
+              aria-hidden="true"
+              style={{ opacity: choices.look.quiet * 0.9 }}
             />
-          )}
+          </>
+        )}
+        <div className="shell-frame" data-pictured={pictured?.path}>
+          <TopBar
+            home={home}
+            tabs={tabs}
+            api={
+              <ApiMenu
+                keys={keys}
+                models={models}
+                open={apiOpen}
+                onOpen={setApiOpen}
+                onKeys={setKeys}
+                onModel={(use, model) => void chooseModel(use, model)}
+              />
+            }
+            look={
+              <LookMenu
+                look={choices.look}
+                pictured={pictured}
+                onLook={(change) => void choose(change)}
+                onChoosePicture={() => {
+                  void myux.look.choosePicture().then((r) => {
+                    if (r.ok && r.value) void choose({ picture: r.value });
+                  });
+                }}
+              />
+            }
+          />
+          <div className="shell-page">
+            {where.to === "deck" && (
+              <>
+                <PageHead title={greeting}>
+                  {home} · {on.length} {on.length === 1 ? "module" : "modules"} on
+                </PageHead>
+                <section className="shell-deck" aria-label="Deck">
+                  {on.map((part, i) => {
+                    const {
+                      card,
+                      definition: { Tile, wide },
+                    } = part;
+                    return (
+                      <Panel
+                        key={card.id}
+                        as="article"
+                        aria-label={card.name}
+                        data-part={card.id}
+                        className={wide ? "wide" : undefined}
+                        title={card.name}
+                        order={i}
+                      >
+                        <PartFrame name={card.name} onSwitchOff={() => void switchOff(part)}>
+                          <PartReact.Provider value={contexts.get(card.id) ?? null}>
+                            <Tile />
+                          </PartReact.Provider>
+                        </PartFrame>
+                      </Panel>
+                    );
+                  })}
+                </section>
+              </>
+            )}
+
+            {where.to === "part" && current && page && (
+              <>
+                <h1 className="mx-quiet">{`${current.card.name} — ${page.title}`}</h1>
+                <section
+                  className="shell-part"
+                  aria-label={current.card.name}
+                  data-part={current.card.id}
+                >
+                  <PartFrame
+                    key={`${current.card.id}/${page.id}`}
+                    name={current.card.name}
+                    onSwitchOff={() => {
+                      go({ to: "deck" });
+                      void switchOff(current);
+                    }}
+                  >
+                    <PartReact.Provider value={contexts.get(current.card.id) ?? null}>
+                      <NoteAskedReact.Provider value={showing ? noteAsked : null}>
+                        <NotesAddedReact.Provider value={showing ? added : NOTHING}>
+                          <page.Page />
+                        </NotesAddedReact.Provider>
+                      </NoteAskedReact.Provider>
+                    </PartReact.Provider>
+                  </PartFrame>
+                </section>
+              </>
+            )}
+
+            {where.to === "modules" && (
+              <Modules
+                parts={PARTS}
+                choices={choices}
+                first={where.id}
+                onSwitch={(id, to) => void switchPart(id, to)}
+                onAdded={addModule}
+                onShow={
+                  shows
+                    ? (path) => {
+                        setNoteAsked({ path, at: Date.now() });
+                        go({ to: "part", id: shows.card.id, page: firstPage(shows) });
+                      }
+                    : undefined
+                }
+                onOpen={(id) => {
+                  const opened = FITTING.find((p) => p.card.id === id);
+                  if (opened) go({ to: "part", id, page: firstPage(opened) });
+                }}
+              />
+            )}
+          </div>
         </div>
-      </div>
-    </>
+      </ModelsReact.Provider>
+    </ColoursReact.Provider>
   );
 }

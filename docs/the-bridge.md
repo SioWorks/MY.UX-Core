@@ -24,12 +24,58 @@
 | `choices.read()`, `choices.switchPart(id, on)` | the parts switched off, kept in `my.ux.json` with everything else it holds (`docs/the-plug.md`) |
 | `choices.addModule(id, added)` | a module named in `my.ux.json` as added to this home, or no more; what it writes into the home goes through `notes.save` |
 | `choices.setLook(look)` | the look — a palette's name or *auto*; light, dark or as the computer; the picture behind, how soft, how quiet — kept in `my.ux.json` (`docs/the-look.md`) |
+| `choices.setModel(use, model)` | which model a use of the AI asks, kept in `my.ux.json`; only models MY.UX knows (`docs/the-ai.md`) |
+| `choices.setColour(path, given)` | the background and the text a file or folder is given, of the eight; `{}` takes them away. Only for what is there, a note or a folder inside a brain; the file is not touched. `notes.move`, `notes.trash` and `brains.trash` take the colours along by themselves |
+| `choices.followColour(from, to)` | a note renamed outside MY.UX and known again: its colours go along, once it is gone from the one place and there at the other |
 | `look.choosePicture()` | the file window, for a picture; the one chosen kept in the home's `look/` as a JPEG no wider than 2880 points; its path, or nothing when the window is closed. A file that is no picture is refused: *not-a-picture* |
 | `look.picture(path)` | a picture in `look/`, as the window may show it (a `data:` address — the window loads nothing from disk itself) |
 | `notes.foundation()` | the foundation in the order it is read: CLAUDE.md, CLAUDE.local.md, AGENTS.md, and every file they bring in with `@`, four deep — each with what brings it in, its words, whether it is there, and whether it lies outside the home |
 | `notes.makeFoundation(why)` | AGENTS.md and CLAUDE.md, where neither is there; a CLAUDE.local.md stays as it is |
 | `own.read()` | MY.UX's own README.md, AGENTS.md and CLAUDE.md, with its version, and what changed in each since it was last seen (`docs/the-desk.md`) |
 | `own.seen(names)` | these of the three were seen as they stand now; nothing is written to them |
+| `ai.state()` | the keys there are — how each begins and ends, how it did when last used — and where this computer would lock one. Never a key |
+| `ai.addKey(ai, key)`, `ai.removeKey(ai)` | a key tried with its AI, locked and kept on this computer; taken off it |
+| `ai.keysPage(ai)` | the maker's page for keys, in the browser: an address from MY.UX's own list, never one the window names |
+| `ai.correct(text)` | the text corrected by the model chosen, or why not (`docs/the-ai.md`) |
+| `ai.describe(repository, files)` | the words for a commit of these files: the engine lays out what they change and sends that, and nothing where it looks like a key is in it |
+| `ai.release(repository)` | the words for a version of it, from the words of the commits since the last one, laid out by the engine too |
+| `github.room()` | what of the repositories' room the home holds: the folder, the list, and whether the home's own git leaves the folder out — nothing, where the home is in no git (`docs/the-github.md`) |
+| `github.makeRoom()` | makes what is missing of it; what is there stays as it is |
+| `github.all()` | the home itself, where its git goes to GitHub; the repositories on the list, each with whether its folder is here, or it is only followed; the one on its way, and how far; the last that did not come, and why |
+| `github.offers()` | what the person has on GitHub to choose from: their own, those they forked, those they gave a star; asked through gh, refused with *no-gh*, *gh-sign-in* and the like |
+| `github.news()` | how many commits are new in the originals of the forks last listed there, by the fork's link |
+| `github.follow(link)` | puts a repository on the list without its files; refused with *no-link*, *listed*, *home-itself* |
+| `github.fetch(link)` | fetches the repository a GitHub link names into the home, and answers when it is there whole, or why it is not: *no-link*, *listed*, *home-itself*, *busy*, *no-git*, *not-found*, *sign-in*, *offline*, *files*, *stopped*, *list*, *git*, or a guard's own no |
+| `github.stop()` | ends the one on its way, and answers when nothing of it is left; one that did not come is let go of |
+| `github.forget(name)` | takes a repository off the list; refused while its folder is here |
+| `github.stand(name)` | how a repository stands, or the home itself, named `.` — here and in what follows: files to commit, commits to push, and what GitHub said last |
+| `github.ask(name)` | the same, GitHub asked first where its branch stands; nothing is written into the repository |
+| `github.inside(name)` | what is in it: its last commits, what an AI reads that starts there, its README |
+| `github.newest(name)` | gets what is new on GitHub into it; refused, *in-the-way* or *apart*, where the person's own work is there |
+| `github.changes(name)` | what waits to be committed, file by file, and whether the repository has checks of its own there |
+| `github.commit(name, files, words, seen)` | commits these files under these words; held back, with where, when something new in them looks like a key, unless `seen` is the mark of just that |
+| `github.lines(name, file, commit)` | what changed in a file that waits, line by line; with a commit named, what that one did to it; nothing is written by looking |
+| `github.undo(name, file)` | puts a file back as the last commit has it; what stood there goes into the computer's bin |
+| `github.takeBack(name, commit)` | takes the last commit back while GitHub does not have it: its files wait again, its words are handed back |
+| `github.history(name, from, after)`, `github.inCommit(name, commit)` | the commits, thirty at a time, the last one first; and what one of them did |
+| `github.outgoing(name)` | what a push would take along, and where to |
+| `github.push(name, upTo, seen)` | pushes what stands up to this commit, never by force; held back as a commit is |
+| `github.about(name, again)` | what GitHub knows of it beside its commits: its checks, what is live, its releases, what is new in the original of a fork; asked anew when the last answer is old, or `again` |
+| `github.showFolder(name)`, `github.showPage(name, of)` | opens its folder, and its page on GitHub or one GitHub named — *the release*, *what is live*, *the original*, *what is new in it* — with the computer's own programs; the window hands over no address |
+| `github.checks(name)`, `github.whyFailed(name, check)` | the checks of the version GitHub shows first, one by one; of one that failed the lines that say why |
+| `github.runAgain(name, check)`, `github.showCheck(name, check)` | has GitHub run one again; opens its page. A check is named by what `checks` called it, and only one that was told is taken |
+| `github.proposals(name)`, `github.proposedLines(name, number, file)` | what an AI or a person proposes for a repository on GitHub; what one would change in a file |
+| `github.takeIn(name, number)`, `github.turnDown(name, number, back?)`, `github.showProposal(name, number)` | takes one in there, as it was told and nothing added since; turns one down, or takes that back; opens its page |
+| `github.fromOriginal(name)` | has GitHub bring what is new in an original into the person's copy there |
+| `github.releases(name)`, `github.publish(name, wanted)`, `github.showRelease(name, id)` | the versions, what came since the last, and the number a next one would have; publishes one of what was shown, or lays it ready as a draft; opens its page |
+| `github.takeOut(name)` | puts a repository's folder into the computer's bin and takes it off the list; on GitHub nothing changes |
+| `github.year()` | the person's last twelve months on GitHub, day by day |
+| `github.who()` | whoever is signed in to GitHub in gh, or what is missing: the program, or anybody in it |
+| `github.signIn()`, `github.signInPage()`, `github.signedIn()`, `github.stopSignIn()`, `github.signOut()` | begins, and answers with a one-time code; puts it on the clipboard and opens GitHub's page for it; answers when it is done; gives it up; signs out again, git and a terminal along with it. No password and no sign-in passes the bridge |
+| `github.nameMe()` | tells git on this computer whose commits these are, as GitHub knows the person; only what it does not know |
+| `github.loose()`, `github.create(wanted)` | the folders among the repositories that are on no list; a new repository on the person's GitHub, empty or for one of them, private unless `isPublic` |
+| `github.gitPage()`, `github.ghPage()` | opens the page where git, and gh, are had; the addresses are fixed in the engine |
+| `github.onChange(listener)` | tells the window how the repositories stand, at every step of one on its way |
 | `onChange(listener)` | every change in the brains, and to a note at the home's top, from anyone: MY.UX, an AI, git |
 
 **Inside a brain only:** a folder is made, and a note or folder moved or binned, below `brains/<brain>/` — never `brains/` or a brain itself, which only `brains.trash` takes. A folder is never moved into itself, and no path inside the home may grow past 200 characters by a move.
@@ -50,7 +96,7 @@
 
 ## The watch
 
-`src/main/watch.ts`. **The whole home is watched, not single files** — an editor that saves by renaming a new file over the old one leaves a watch on a file looking at nothing. A change in the brains is told to every window once it has settled (120 ms), with whether the thing still exists. Hidden names — the saves' own swaps among them — are not told.
+`src/main/watch.ts`. **The whole home is watched, not single files** — an editor that saves by renaming a new file over the old one leaves a watch on a file looking at nothing. A change in the brains is told to every window once it has settled (120 ms), with whether the thing still exists. Hidden names — the saves' own swaps among them — are not told. **`github/` is left out of the watch itself,** not only of what is told: Linux watches folder by folder, and a repository with its tools installed holds thousands.
 
 ## How it is checked
 

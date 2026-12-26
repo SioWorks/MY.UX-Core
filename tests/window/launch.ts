@@ -1,3 +1,4 @@
+import path from "node:path";
 import {
   type ElectronApplication,
   _electron as electron,
@@ -6,10 +7,31 @@ import {
 } from "@playwright/test";
 
 // How the window's checks start MY.UX: the built program, with the program's
-// own data in a scratch folder made for the run — never a person's.
+// own data in a scratch folder made for the run — never a person's — and, on a
+// computer somebody works at, out of their way (`aside.cjs`). On GitHub nobody
+// looks, and the window comes up as it does for a person; `MYUX_SEEN=1` shows
+// it here too.
 
-export async function launch(userData: string): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: [".", `--user-data-dir=${userData}`] });
+const ASIDE =
+  process.env.CI || process.env.MYUX_SEEN
+    ? []
+    : [
+        "-r",
+        path.join(import.meta.dirname, "aside.cjs"),
+        // a window behind others is drawn all the same, and its clocks run on
+        "--disable-backgrounding-occluded-windows",
+        "--disable-renderer-backgrounding",
+      ];
+
+export async function launch(
+  userData: string,
+  /** Laid over the surroundings it starts in: the settings of a made-up GitHub. */
+  settings: Record<string, string> = {},
+): Promise<{ app: ElectronApplication; page: Page }> {
+  const app = await electron.launch({
+    args: [...ASIDE, ".", `--user-data-dir=${userData}`],
+    env: { ...(process.env as Record<string, string>), ...settings },
+  });
   const page = await app.firstWindow();
   // Every check starts from a window that is shown: on Linux it is shown later
   // than its page loads, and a window not yet shown cannot be pictured. The
@@ -63,5 +85,51 @@ export async function settled(page: Page): Promise<void> {
         .filter((a) => a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY)
         .map((a) => a.finished.catch(() => undefined)),
     ),
+  );
+}
+
+/** The window at a size the check names: a machine's own screen decides it otherwise — Windows' on GitHub is small. */
+export async function sized(
+  app: ElectronApplication,
+  width: number,
+  height: number,
+): Promise<void> {
+  await app.evaluate(
+    ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setSize(size.width, size.height),
+    { width, height },
+  );
+  // its page hears of it a moment later: whatever is scrolled to before that is gone again
+  const page = await app.firstWindow();
+  await expect
+    .poll(async () => {
+      const [wide, high] = await app.evaluate(
+        ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getContentSize() ?? [],
+      );
+      const inside = await page.evaluate(() => [innerWidth, innerHeight]);
+      return inside[0] === wide && inside[1] === high;
+    })
+    .toBe(true);
+}
+
+/** Has the engine start the stand-in where it would start gh: `answers` is the folder of what it says (`tests/github/gh.cjs`). */
+export async function withGh(app: ElectronApplication, answers: string): Promise<void> {
+  await app.evaluate(
+    (_electron, { script, folder, node }) => {
+      const programs = process.getBuiltinModule("node:child_process");
+      const start = programs.spawn;
+      programs.spawn = ((program: string, args: string[], options: { env: NodeJS.ProcessEnv }) =>
+        /[\\/]gh(?:\.exe)?$/.test(program)
+          ? start(node, [script, ...args], {
+              ...options,
+              env: { ...options.env, ELECTRON_RUN_AS_NODE: "1", MADE_UP_ANSWERS: folder },
+            })
+          : start(program, args, options)) as unknown as typeof start;
+      process.getBuiltinModule("node:module").syncBuiltinESMExports();
+    },
+    {
+      script: path.join(import.meta.dirname, "..", "github", "gh.cjs"),
+      folder: answers,
+      node: await app.evaluate(() => process.execPath),
+    },
   );
 }

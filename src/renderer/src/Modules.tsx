@@ -1,14 +1,33 @@
-import { Button, Field, type Module, Panel, Pill, REFUSED, type Refusal } from "@myux/kit";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  type BrainModule,
+  Button,
+  Field,
+  type Module,
+  Panel,
+  Pill,
+  REFUSED,
+  type Refusal,
+  type RoomModule,
+} from "@myux/kit";
+import { Fragment, type ReactNode, useCallback, useEffect, useState } from "react";
 import type { Choices } from "../../shared/bridge";
+import { APART_LINE, GITHUB, GITHUB_LINE, GITHUB_LIST } from "../../shared/github";
 import { relativeImport } from "../../shared/links";
 import "./modules.css";
-import { type Standing, standingOf, unwriteModule, writeModule } from "./adding";
+import {
+  type RoomStanding,
+  roomStanding,
+  type Standing,
+  standingOf,
+  unwriteModule,
+  writeModule,
+  writeRoom,
+} from "./adding";
 import type { Part } from "./plug/cards";
 import { Quiet } from "./plug/PartFrame";
 
 // THE MODULES PAGE: one list of what this MY.UX holds — what is built in, what may be added to
-// the Desk, what does not fit and why — and beside it the one chosen. A module says what it is,
+// the Desk or with a tab of its own, what does not fit and why — and beside it the one chosen. A module says what it is,
 // what it adds to the home, and how it is used, before "+ Add to home" writes anything. What is
 // switched off or added is kept in my.ux.json, and travels with the home.
 
@@ -19,6 +38,8 @@ type Pressed = {
   onAdded: (id: string, added: boolean) => Promise<Done>;
   /** Opens a note where notes are shown; absent while no part that shows notes is on. */
   onShow?: (path: string) => void;
+  /** Opens a part's own page. */
+  onOpen: (id: string) => void;
 };
 
 const line = {
@@ -32,17 +53,24 @@ const sign = (d: string) => (
     <path d={d} {...line} />
   </svg>
 );
-const BRAIN = sign(
+const FOLDER = sign(
   "M3.5 7A1.5 1.5 0 0 1 5 5.5h4l2 2h8A1.5 1.5 0 0 1 20.5 9v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z",
 );
 const NOTE = sign("M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6");
+const APART = sign("M5 5v14M19 5v14M9 12h6M9 12l2-2M9 12l2 2M15 12l-2-2M15 12l-2 2");
 const READ = sign("M4.5 12a7.5 7.5 0 1 0 15 0 7.5 7.5 0 1 0-15 0M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0");
 
 export function Modules({
   parts,
   choices,
+  first,
   ...pressed
-}: { parts: Part[]; choices: Choices } & Pressed) {
+}: {
+  parts: Part[];
+  choices: Choices;
+  /** The one it opens at; else the first not added yet. */
+  first?: string;
+} & Pressed) {
   const fitting = parts.filter((p): p is Fitting => p.fits);
   const builtIn = fitting.filter((p) => !p.definition.module);
   const offered = fitting.filter((p) => p.definition.module);
@@ -50,7 +78,7 @@ export function Modules({
   const isOn = (p: Fitting) =>
     p.definition.module ? choices.added.includes(p.card.id) : !choices.off.includes(p.card.id);
   const [chosen, setChosen] = useState(
-    () => (offered.find((p) => !isOn(p)) ?? offered[0] ?? builtIn[0])?.card.id,
+    () => first ?? (offered.find((p) => !isOn(p)) ?? offered[0] ?? builtIn[0])?.card.id,
   );
   const open = fitting.find((p) => p.card.id === chosen);
 
@@ -82,11 +110,17 @@ export function Modules({
         <h2 className="shell-modules-title">Modules</h2>
         <h3 className="shell-modules-group">Built in</h3>
         <ul>{builtIn.map(row)}</ul>
-        {offered.length > 0 && (
-          <>
-            <h3 className="shell-modules-group">For the Desk</h3>
-            <ul>{offered.map(row)}</ul>
-          </>
+        {[
+          { group: "For the Desk", of: offered.filter((p) => !p.definition.pages.length) },
+          { group: "With its own tab", of: offered.filter((p) => p.definition.pages.length) },
+        ].map(
+          ({ group, of }) =>
+            of.length > 0 && (
+              <Fragment key={group}>
+                <h3 className="shell-modules-group">{group}</h3>
+                <ul>{of.map(row)}</ul>
+              </Fragment>
+            ),
         )}
         {others.length > 0 && (
           <ul className="shell-modules-others">
@@ -148,74 +182,35 @@ function Top({ part, what, children }: { part: Fitting; what: string; children: 
 }
 
 /** The module's line as it will stand in AGENTS.md: its own words, so a module that breaks here takes nothing else with it. */
-function Line({ module, rules }: { module: Module; rules: string }) {
+function Line({ module, rules }: { module: BrainModule; rules: string }) {
   return <code>{module.line(`@${relativeImport("AGENTS.md", rules)}`)}</code>;
 }
 
-/** One module: what it is, what it adds, how it is used; added to the home, and taken out. */
-function ModulePage({
+/** One thing a module adds to the home: its sign, its name, and what stands under it. */
+type Adds = { sign: ReactNode; name: string; what: ReactNode };
+
+/** A module's page: what it is, what it adds, how it is used. */
+function ModuleFrame({
   part,
   module,
-  added: chosen,
-  onAdded,
-  onShow,
-}: { part: Fitting; module: Module; added: boolean } & Pressed) {
-  const [standing, setStanding] = useState<Standing | null>(null);
-  const [brain, setBrain] = useState(module.brain);
-  const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<string | null>(null);
-  const look = useCallback(() => standingOf(module).then(setStanding), [module]);
-  useEffect(() => void look(), [look]);
-  if (!standing) return <Panel className="shell-module-page" order={1} />;
-
-  const there = standing.rules;
-  // its brain deleted, there is nothing of it left in the home: it is offered anew
-  const added = chosen && there !== null;
-  const rules = there ?? `brains/${brain.trim() || module.brain}/${module.rules.name}`;
-  const holder = rules.split("/")[1] ?? "";
-
-  const act = async (what: () => Promise<Done>, to: boolean) => {
-    setBusy(true);
-    setRefused(null);
-    try {
-      const wrote = await what();
-      const r = wrote.ok ? await onAdded(part.card.id, to) : wrote;
-      if (!r.ok) setRefused(REFUSED[r.reason]);
-      await look();
-    } catch {
-      setRefused(REFUSED.computer);
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  added,
+  refused,
+  adds,
+  children,
+}: {
+  part: Fitting;
+  module: Module;
+  added: boolean;
+  refused: string | null;
+  adds: Adds[];
+  /** Its buttons. */
+  children: ReactNode;
+}) {
   return (
     <Panel aria-label={part.card.name} className="shell-module-page" order={1}>
       <Top part={part} what={module.what}>
-        {added ? (
-          <>
-            <Pill tone="good">Added</Pill>
-            <Button
-              disabled={busy}
-              onClick={() => void act(() => unwriteModule(module, part.card.name), false)}
-            >
-              Take it out
-            </Button>
-            {there && onShow && (
-              <Button main onClick={() => onShow(there)}>
-                Open in the Desk
-              </Button>
-            )}
-          </>
-        ) : (
-          <Button
-            main
-            disabled={busy || !(there || brain.trim())}
-            onClick={() => void act(() => writeModule(module, part.card.name, brain.trim()), true)}
-          >
-            + Add to home
-          </Button>
-        )}
+        {added && <Pill tone="good">Added</Pill>}
+        {children}
       </Top>
       {refused && (
         <p className="shell-module-refused" role="status">
@@ -226,43 +221,15 @@ function ModulePage({
         <section aria-label="What it adds to your home">
           <h2>{added ? "What it added to your home" : "What it adds to your home"}</h2>
           <ul className="shell-module-adds">
-            <li>
-              <span>{BRAIN}</span>
-              <div>
-                <b>{module.brainFor}</b>
-                {there ? (
-                  <small>{added ? holder : `${holder}, there already`}</small>
-                ) : (
-                  <Field
-                    aria-label="The brain's name"
-                    value={brain}
-                    onChange={(e) => {
-                      setBrain(e.target.value);
-                      setRefused(null);
-                    }}
-                  />
-                )}
-              </div>
-            </li>
-            <li>
-              <span>{NOTE}</span>
-              <div>
-                <b>{module.rules.name}</b>
-                <small>{there && !added ? "there already" : module.rules.what}</small>
-              </div>
-            </li>
-            <li>
-              <span>{READ}</span>
-              <div>
-                <b>One line in AGENTS.md</b>
-                <small>
-                  {standing.line && !added ? "there already" : "so that any AI knows those rules"}
-                </small>
-                <Quiet>
-                  <Line module={module} rules={rules} />
-                </Quiet>
-              </div>
-            </li>
+            {adds.map(({ sign, name, what }) => (
+              <li key={name}>
+                <span>{sign}</span>
+                <div>
+                  <b>{name}</b>
+                  {what}
+                </div>
+              </li>
+            ))}
           </ul>
         </section>
         {module.Picture && (
@@ -273,19 +240,227 @@ function ModulePage({
           </div>
         )}
       </div>
-      <section aria-label="How it works">
-        <h2>How it works</h2>
-        <ol className="shell-module-guide">
-          {module.guide.map((step, i) => (
-            <li key={step.title}>
-              <i>{i + 1}</i>
-              <b className="shell-module-step">{step.title}</b>
-              <p className="shell-module-said">{step.text}</p>
-            </li>
-          ))}
-        </ol>
+      {module.guide.length > 0 ? (
+        <section aria-label="How it works">
+          <h2>How it works</h2>
+          <ol className="shell-module-guide">
+            {module.guide.map((step, i) => (
+              <li key={step.title}>
+                <i>{i + 1}</i>
+                <b className="shell-module-step">{step.title}</b>
+                <p className="shell-module-said">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="shell-module-stays">{module.stays}</p>
+        </section>
+      ) : (
         <p className="shell-module-stays">{module.stays}</p>
-      </section>
+      )}
     </Panel>
+  );
+}
+
+/** What a press on a module's page does: one at a time, what refused it said, and the home looked at again after. */
+function useActing(id: string, onAdded: Pressed["onAdded"], look: () => Promise<unknown>) {
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const act = async (what: () => Promise<Done>, to: boolean) => {
+    setBusy(true);
+    setRefused(null);
+    try {
+      const wrote = await what();
+      const r = wrote.ok ? await onAdded(id, to) : wrote;
+      if (!r.ok) setRefused(REFUSED[r.reason]);
+      await look();
+    } catch {
+      setRefused(REFUSED.computer);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, refused, setRefused, act };
+}
+
+type PageOf<M> = { part: Fitting; module: M; added: boolean } & Pressed;
+
+function ModulePage({ module, ...page }: PageOf<Module>) {
+  return module.room ? (
+    <RoomPage module={module} {...page} />
+  ) : (
+    <BrainPage module={module} {...page} />
+  );
+}
+
+/** A module that brings a brain with its rules; added to the home, and taken out. */
+function BrainPage({ part, module, added: chosen, onAdded, onShow }: PageOf<BrainModule>) {
+  const [standing, setStanding] = useState<Standing | null>(null);
+  const [brain, setBrain] = useState(module.brain);
+  const look = useCallback(() => standingOf(module).then(setStanding), [module]);
+  useEffect(() => void look(), [look]);
+  const { busy, refused, setRefused, act } = useActing(part.card.id, onAdded, look);
+  if (!standing) return <Panel className="shell-module-page" order={1} />;
+
+  const there = standing.rules;
+  // its brain deleted, there is nothing of it left in the home: it is offered anew
+  const added = chosen && there !== null;
+  const rules = there ?? `brains/${brain.trim() || module.brain}/${module.rules.name}`;
+  const holder = rules.split("/")[1] ?? "";
+
+  return (
+    <ModuleFrame
+      part={part}
+      module={module}
+      added={added}
+      refused={refused}
+      adds={[
+        {
+          sign: FOLDER,
+          name: module.brainFor,
+          what: there ? (
+            <small>{added ? holder : `${holder}, there already`}</small>
+          ) : (
+            <Field
+              aria-label="The brain's name"
+              value={brain}
+              onChange={(e) => {
+                setBrain(e.target.value);
+                setRefused(null);
+              }}
+            />
+          ),
+        },
+        {
+          sign: NOTE,
+          name: module.rules.name,
+          what: <small>{there && !added ? "there already" : module.rules.what}</small>,
+        },
+        {
+          sign: READ,
+          name: "One line in AGENTS.md",
+          what: (
+            <>
+              <small>
+                {standing.line && !added ? "there already" : "so that any AI knows those rules"}
+              </small>
+              <Quiet>
+                <Line module={module} rules={rules} />
+              </Quiet>
+            </>
+          ),
+        },
+      ]}
+    >
+      {added ? (
+        <>
+          <Button
+            disabled={busy}
+            onClick={() => void act(() => unwriteModule(module, part.card.name), false)}
+          >
+            Take it out
+          </Button>
+          {there && onShow && (
+            <Button main onClick={() => onShow(there)}>
+              Open in the Desk
+            </Button>
+          )}
+        </>
+      ) : (
+        <Button
+          main
+          disabled={busy || !(there || brain.trim())}
+          onClick={() => void act(() => writeModule(module, part.card.name, brain.trim()), true)}
+        >
+          + Add to home
+        </Button>
+      )}
+    </ModuleFrame>
+  );
+}
+
+/** A module that needs the repositories' room: the engine makes it, and only what is missing of it. Taken out, all of it stays. */
+function RoomPage({ part, module, added, onAdded, onOpen }: PageOf<RoomModule>) {
+  const [room, setRoom] = useState<RoomStanding | null>(null);
+  const look = useCallback(() => roomStanding().then(setRoom), []);
+  useEffect(() => void look(), [look]);
+  const { busy, refused, act } = useActing(part.card.id, onAdded, look);
+  if (!room) return <Panel className="shell-module-page" order={1} />;
+
+  // a home copied without its empty folder, or in git only since: what is missing is said, and made
+  const whole = room.folder && room.list && room.told && room.apart !== false;
+  const said = (there: boolean | null, what: string) => (
+    <small>{added && !there ? "not there" : there && !added ? "there already" : what}</small>
+  );
+  const make = () => void act(() => writeRoom(part.card.name), true);
+  const adds: Adds[] = [
+    {
+      sign: FOLDER,
+      name: "A folder for your repositories",
+      what: (
+        <>
+          {said(room.folder, "a folder in it for each, with a git history of its own")}
+          <code>{GITHUB}/</code>
+        </>
+      ),
+    },
+    {
+      sign: NOTE,
+      name: "The list of what you add",
+      what: (
+        <>
+          {said(room.list, "it goes with your home; the repositories can be fetched again from it")}
+          <code>{GITHUB_LIST}</code>
+        </>
+      ),
+    },
+    {
+      sign: READ,
+      name: "One line in AGENTS.md",
+      what: (
+        <>
+          {said(room.told, "so that any AI knows that each repository has its own git")}
+          <code>{GITHUB_LINE}</code>
+        </>
+      ),
+    },
+  ];
+  // only a home that is in git has something to leave out
+  if (room.apart !== null)
+    adds.push({
+      sign: APART,
+      name: "One line in .gitignore",
+      what: (
+        <>
+          {said(room.apart, "so that your home's own git leaves the repositories to theirs")}
+          <code>{APART_LINE}</code>
+        </>
+      ),
+    });
+
+  return (
+    <ModuleFrame part={part} module={module} added={added} refused={refused} adds={adds}>
+      {added ? (
+        <>
+          <Button
+            disabled={busy}
+            onClick={() => void act(() => Promise.resolve({ ok: true }), false)}
+          >
+            Take it out
+          </Button>
+          {!whole && (
+            <Button main disabled={busy} onClick={make}>
+              Add what is missing
+            </Button>
+          )}
+          <Button main={whole} onClick={() => onOpen(part.card.id)}>
+            Open
+          </Button>
+        </>
+      ) : (
+        <Button main disabled={busy} onClick={make}>
+          + Add to home
+        </Button>
+      )}
+    </ModuleFrame>
   );
 }

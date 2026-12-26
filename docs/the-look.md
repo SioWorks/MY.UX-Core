@@ -33,6 +33,8 @@
 
 **Everything written reads.** In every palette, light and dark: every ink on every ground, every meaning on its own soft tint, the buttons' writing, and the writing on the bright tile reach **4.5 : 1** — ordinary text's contrast (WCAG AA). `tests/unit/look.test.ts` measures all of it, from the files themselves.
 
+**Eight colours beside the palettes,** in `palettes/eight.json`: those a person gives a file or a folder (`docs/the-desk.md`). The same in every palette, eight hues round the wheel on the ladder's steps, each in light and in dark: **a background**, soft; **a text**; and **the full colour**, for the file that is open. Laid with the look as `--mx-<colour>-background`, `-text`, `-full`, and `-pill`, the text's tone on a lit row. They mean nothing by themselves: green here is not *done*.
+
 **To change a palette,** change its file in `palettes/`; the program follows, and the test says whether every pairing still reads. **A new palette** is a new file with the same roles, added to the list in `src/kit/palettes.ts`.
 
 **The roles** — what each colour is for, and only that:
@@ -68,11 +70,13 @@ Both under the SIL Open Font Licence. **MY.UX needs no internet to look right.**
 
 ## The pieces
 
-`Panel` — a card: a label, a title, a hint at its corner; `glow` fills it with the palette's colour, for the one thing that matters now · `Label` — `live` with a breathing dot · `Title` · `Button` — round; `main` for the one main action of a screen · `Field`, `Select`, `TextArea` — on the nest's ground · `Segments` — a few ways to see one thing in a capsule, the one pressed filled · `Pill` — a short state on its own soft tint, coloured by a `Tone`: good, ai, now, needs, info · `Count` — a short count, as on a tab · `Figure` — a large number.
+`Panel` — a card: a label, a title, a hint at its corner; `glow` fills it with the palette's colour, for the one thing that matters now · `Label` — `live` with a breathing dot · `Title` · `Button` — round; `main` for the one main action of a screen · `Field`, `Select`, `TextArea` — on the nest's ground · `Segments` — a few ways to see one thing in a capsule, the one pressed filled; `note` says beside a name what is to be known before it is pressed · `Pill` — a short state on its own soft tint, coloured by a `Tone`: good, ai, now, needs, info · `Count` — a short count, as on a tab · `Figure` — a large number.
 
 ## Corners, space
 
 `--mx-radius-frame` 32 px for the frame · `--mx-radius` 24 px for a card · `--mx-radius-inner` 16 px inside a card · `--mx-radius-small` 12 px for fields and rows · `--mx-round` for capsules and buttons. Spaces from 4 to 32 px. **In light, a card lifts with a soft shadow; in dark, with a lighter surface.**
+
+**In a narrower window the top bar gives way in steps:** under 1100 px the names go and their signs stay; under 900 the time goes, and the menus hang from the bar's own end; under 740 the places draw closer.
 
 ## Motion — three speeds
 
@@ -84,8 +88,10 @@ Both under the SIL Open Font Licence. **MY.UX needs no internet to look right.**
 
 **What moves:** the curve under the bar glides to the place pressed, and its edge lands with a short glow; a menu pops open from where it was pressed, its rows rising one after another; a count that changes ticks; a palette or mode chosen washes over the window from the pointer.
 
+**A correction is the one motion made for itself — the drop** (`docs/the-logs.md`): the wrong words come loose and fall, the right ones drop into their place. Longer than the three speeds, since it is there to be watched, and ended by any key.
+
 **Things only move and fade** — what the graphics card does for free. **A move between places keeps its place:** the shell carries the change across (the browser's view transitions). **"Reduce motion",** on every system, stops all of it: checked in the real window.
 
 ## How it is checked
 
-`tests/unit/look.test.ts` — the five palettes, the same roles in each, the meanings the same in each, every pairing at 4.5 : 1, and `look.css` naming no colour of its own. `tests/window/look.spec.ts` — a new home follows the computer, light and dark; every palette chosen in the dropdown, light and dark, its colour laid on the page and a picture taken; the choice in `my.ux.json`; found again when MY.UX opens next. **A picture behind:** made by the check and chosen through the file window, which the check answers; kept in `look/` as a JPEG, shown behind the frame; Auto takes an orange from it, nothing of Iris; *Soft* blurs it and is kept; *Remove* takes it away, and Auto says it needs a picture. `tests/unit/ladder.test.ts` — a palette made from every hue, every 15°, reads at 4.5 : 1 in every pairing, and a hue too near a meaning is turned away.
+`tests/unit/look.test.ts` — the five palettes, the same roles in each, the meanings the same in each, every pairing at 4.5 : 1, and `look.css` naming no colour of its own. `tests/window/look.spec.ts` — a new home follows the computer, light and dark; every palette chosen in the dropdown, light and dark, its colour laid on the page and a picture taken; the choice in `my.ux.json`; found again when MY.UX opens next. **A picture behind:** made by the check and chosen through the file window, which the check answers; kept in `look/` as a JPEG, shown behind the frame; Auto takes an orange from it, nothing of Iris; *Soft* blurs it and is kept; *Remove* takes it away, and Auto says it needs a picture. `tests/unit/colours.test.ts` — the eight: every text on every background, white on the full colour, and both with the writing and the surfaces of all five palettes and of Auto's from every hue, at 4.5 : 1. `tests/unit/ladder.test.ts` — a palette made from every hue, every 15°, reads at 4.5 : 1 in every pairing, and a hue too near a meaning is turned away.

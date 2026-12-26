@@ -35,6 +35,16 @@ export const seen = shared<ReadonlySet<number>>(new Set());
 /** The page's way to a turn, while a log is shown as a log. */
 export const way = shared<{ go: (n: number) => void } | null>(null);
 
+const FOLDED = "myux.logs.turns-folded";
+/** Whether the list of turns is folded away: how this computer shows logs. */
+export const folded = shared(
+  typeof localStorage !== "undefined" && localStorage.getItem(FOLDED) === "true",
+);
+export function foldTurns(to: boolean): void {
+  localStorage.setItem(FOLDED, String(to));
+  folded.set(to);
+}
+
 /** What was typed into a log's box and not taken into the log, by the log's folder, its session and the turn: it stands when the log is opened again, under a new title too. */
 export const notTaken = new Map<string, string>();
 
