@@ -13,8 +13,8 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { keepRepositories } from "../../src/main/fetching";
-import { keepStanding, startReads, statusOf } from "../../src/main/standing";
+import { keepRepositories } from "../../src/main/github/fetching";
+import { keepStanding, startReads, statusOf } from "../../src/main/github/standing";
 import { type MadeUpGitHub, madeUpGitHub } from "../github/github";
 
 // How a repository stands, and what is in it: git itself asked, on repositories fetched from a made-up

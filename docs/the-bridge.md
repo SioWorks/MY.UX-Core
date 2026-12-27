@@ -1,17 +1,19 @@
 # The bridge, and notes, safely
 
-**The bridge is the one list of requests the window may make** (`src/shared/bridge.ts`). The window is given that list and nothing else — `window.myux`, put there by the preload (`src/preload/index.ts`). The engine answers it (`src/main/bridge.ts`); a web version later answers the same list, and the window does not change.
+**The bridge is the one list of requests the window may make** (`src/shared/bridge.ts`). The window is given that list and nothing else — `window.myux`, put there by the preload (`src/preload/index.ts`). The engine answers it (`src/main/bridge/`, a file for each subject); a web version later answers the same list, and the window does not change.
 
 | Request | What it does |
 |---|---|
 | `home.current()` | where this computer's home stands: none, missing, or ready |
 | `home.make()`, `home.open()` | the first run's two buttons (`docs/the-home.md`) |
+| `home.disconnect()` | this computer forgets where its home is; what is on its way into it — a repository, a push — is ended first, the watch with it. The folder is not touched |
 | `brains.list()` | the brains of the home, A to Z |
 | `brains.make(name)` | a new, empty brain — never over one that exists, or one differing only in capitals |
 | `brains.holds(name)` | what goes along when a brain is deleted: its notes, its other files, whether it holds a git history, how many notes elsewhere point into it |
 | `brains.trash(name)` | a brain, its whole folder, into the system's bin — a real folder right under `brains/`, never `brains/` itself, never a shortcut |
 | `notes.list(brain)` | every note and folder in one brain; a note with when it last changed — for showing, never for saving |
 | `notes.read(path)` | a note's text, and the fingerprint it was read at |
+| `notes.look(path)` | opens a note for the person to see: the same, and its text as they last saw it — nothing, for one never met. From now on it is seen as it stands (`docs/the-desk.md`: *What changed outside*) |
 | `notes.save(path, text, basedOn, why)` | saves a note over the fingerprint it was read at; `null` for a new note. **`why` — a few words — is given when it is not the person who writes,** and marks what is written until it is accepted (`docs/the-desk.md`) |
 | `notes.written()` | every file with such marks that is there: each place, with what stood there before and why |
 | `notes.accept(paths)` | takes the marks off these files; the files are not touched |
@@ -23,16 +25,26 @@
 | `notes.trash(path)` | a note or folder into the system's bin |
 | `choices.read()`, `choices.switchPart(id, on)` | the parts switched off, kept in `my.ux.json` with everything else it holds (`docs/the-plug.md`) |
 | `choices.addModule(id, added)` | a module named in `my.ux.json` as added to this home, or no more; what it writes into the home goes through `notes.save` |
+| `choices.setProfile(picture)` | which of the pictures in `look/profile/` is the person's own, or none, kept in `my.ux.json` |
 | `choices.setLook(look)` | the look — a palette's name or *auto*; light, dark or as the computer; the picture behind, how soft, how quiet — kept in `my.ux.json` (`docs/the-look.md`) |
 | `choices.setModel(use, model)` | which model a use of the AI asks, kept in `my.ux.json`; only models MY.UX knows (`docs/the-ai.md`) |
 | `choices.setColour(path, given)` | the background and the text a file or folder is given, of the eight; `{}` takes them away. Only for what is there, a note or a folder inside a brain; the file is not touched. `notes.move`, `notes.trash` and `brains.trash` take the colours along by themselves |
-| `choices.followColour(from, to)` | a note renamed outside MY.UX and known again: its colours go along, once it is gone from the one place and there at the other |
+| `choices.setOrder(folder, names)` | puts what is in a folder of the brains in this order, by name, kept in `my.ux.json`; `null` puts it A to Z again. No file is touched. `notes.move`, `notes.trash` and `brains.trash` take the order along by themselves |
+| `choices.follow(from, to)` | a note renamed outside MY.UX and known again: its colours and its place go along, once it is gone from the one place and there at the other |
+| `update.here()` | the version of MY.UX that is here, and what became of an update just before this start (`docs/the-update.md`) |
+| `update.look()` | the newest version released, what it brings, and what stands in its way; GitHub is asked for it now |
+| `update.now()` | closes MY.UX, for the starter to put the version shown in place |
+| `update.page()` | MY.UX's page on GitHub, in the computer's own browser |
 | `look.choosePicture()` | the file window, for a picture; the one chosen kept in the home's `look/` as a JPEG no wider than 2880 points; its path, or nothing when the window is closed. A file that is no picture is refused: *not-a-picture* |
-| `look.picture(path)` | a picture in `look/`, as the window may show it (a `data:` address — the window loads nothing from disk itself) |
+| `look.chooseProfile()` | the same for the person's own picture: the square in its middle, 512 points wide, kept in `look/profile/` (`docs/the-bar.md`) |
+| `look.profiles()` | the pictures kept there, the last chosen first |
+| `look.picture(path)` | a picture in `look/`, or in its `profile/`, as the window may show it (a `data:` address — the window loads nothing from disk itself) |
 | `notes.foundation()` | the foundation in the order it is read: CLAUDE.md, CLAUDE.local.md, AGENTS.md, and every file they bring in with `@`, four deep — each with what brings it in, its words, whether it is there, and whether it lies outside the home |
 | `notes.makeFoundation(why)` | AGENTS.md and CLAUDE.md, where neither is there; a CLAUDE.local.md stays as it is |
+| `clipboard.read()` | the words on the computer's clipboard, for *Paste* in a text's menu (`docs/the-look.md`) |
 | `own.read()` | MY.UX's own README.md, AGENTS.md and CLAUDE.md, with its version, and what changed in each since it was last seen (`docs/the-desk.md`) |
 | `own.seen(names)` | these of the three were seen as they stand now; nothing is written to them |
+| `own.workshop()` | whether this MY.UX is the workshop, worked on beside the one that is used (`docs/the-home.md`) |
 | `ai.state()` | the keys there are — how each begins and ends, how it did when last used — and where this computer would lock one. Never a key |
 | `ai.addKey(ai, key)`, `ai.removeKey(ai)` | a key tried with its AI, locked and kept on this computer; taken off it |
 | `ai.keysPage(ai)` | the maker's page for keys, in the browser: an address from MY.UX's own list, never one the window names |
@@ -84,7 +96,7 @@
 
 ## The guards
 
-`src/main/guard.ts`, used by `src/main/notes.ts`. **The engine trusts nothing the window sends.**
+`src/main/disk/guard.ts`, used by `src/main/notes/notes.ts`. **The engine trusts nothing the window sends.**
 
 - **Only MY.UX's own window may ask** — the main page of one of its windows, nothing embedded — and what it hands over is checked for its kind before anything else.
 - **Inside the home only.** Each name of a path is checked; `..`, `.`, empty steps, a `/` at the start, and `\` are refused. **Shortcuts (symlinks) are followed:** where one leads out of the home, it is refused. A shortcut to another note of the home stays one: what it leads to is written. Hidden names (`.git`) are neither listed nor written.
@@ -92,11 +104,11 @@
 - **A new note never shares its name with a neighbour that differs only in capitals,** or only in how its letters are composed — macOS and Windows take those for one.
 - **Text only:** UTF-8, no zero byte, **at most 5 MB**. The invisible mark some Windows programs put before the first letter is kept. A note is a `.md` file.
 - **A save names the fingerprint it read** — SHA-256 of the note's bytes, not a time, since git and copying change times. **A note that changed since is refused, never written over:** it is looked at again right before each try to swap the new text in. Saves are done one after another, so of two based on the same fingerprint the second is refused.
-- **A save is whole or nothing:** written beside the note under a hidden name, then swapped in (`src/main/swap.ts`, which `my.ux.json`, the picture behind and this computer's record use too). **On Windows a file just written may be held a moment** — by a virus scanner, the search indexer, a reader — and the swap or a move refused; it is tried again, a little later each time, for about two and a half seconds. **What this computer keeps for MY.UX** is read the same way (`src/main/kept.ts`): there and not to be read, it is never taken for empty and written over. *(GitHub's Windows check lost a picture's save to it once.)*
+- **A save is whole or nothing:** written beside the note under a hidden name, then swapped in (`src/main/disk/swap.ts`, which `my.ux.json`, the picture behind and this computer's record use too). **On Windows a file just written may be held a moment** — by a virus scanner, the search indexer, a reader — and the swap or a move refused; it is tried again, a little later each time, for about two and a half seconds. **What this computer keeps for MY.UX** is read the same way (`src/main/disk/kept.ts`): there and not to be read, it is never taken for empty and written over. *(GitHub's Windows check lost a picture's save to it once.)*
 
 ## The watch
 
-`src/main/watch.ts`. **The whole home is watched, not single files** — an editor that saves by renaming a new file over the old one leaves a watch on a file looking at nothing. A change in the brains is told to every window once it has settled (120 ms), with whether the thing still exists. Hidden names — the saves' own swaps among them — are not told. **`github/` is left out of the watch itself,** not only of what is told: Linux watches folder by folder, and a repository with its tools installed holds thousands.
+`src/main/notes/watch.ts`. **The whole home is watched, not single files** — an editor that saves by renaming a new file over the old one leaves a watch on a file looking at nothing. A change in the brains is told to every window once it has settled (120 ms), with whether the thing still exists. Hidden names — the saves' own swaps among them — are not told. **`github/` is left out of the watch itself,** not only of what is told: Linux watches folder by folder, and a repository with its tools installed holds thousands.
 
 ## How it is checked
 

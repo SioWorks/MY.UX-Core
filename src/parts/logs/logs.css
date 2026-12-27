@@ -233,130 +233,14 @@
   font: 400 12px var(--mx-face-label);
 }
 
-/* WHERE A PROMPT IS WRITTEN: a box on the page, as tall as its words */
-.logs-write {
-  position: relative;
-  display: flex;
-}
-/* the field, and what is drawn over it word for word: the marks, the drop, the gauge that measures both */
-.logs-write .mx-textarea,
-.logs-marks,
-.logs-gauge,
-.logs-stage {
+/* WHERE A PROMPT IS WRITTEN: a box on the page, as tall as its words (the kit's writing field) */
+.logs-asked .mx-textarea {
   font: 400 15px / 1.7 var(--mx-face-text);
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-}
-.logs-write .mx-textarea {
   min-height: 84px;
   max-height: 46vh;
   field-sizing: content;
   border-color: transparent;
   background: none;
-}
-.logs-marks,
-.logs-gauge {
-  position: absolute;
-  inset: 0 0 auto;
-  padding: 14px 16px;
-  border: 1px solid transparent;
-  color: transparent;
-  pointer-events: none;
-}
-.logs-marks {
-  bottom: 0;
-  overflow: hidden;
-}
-.logs-marks mark {
-  background: none;
-  color: inherit;
-  border-bottom: 2px solid color-mix(in srgb, var(--mx-accent-text) 70%, transparent);
-}
-.logs-gauge {
-  visibility: hidden;
-}
-.logs-stage {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  color: var(--mx-ink);
-  pointer-events: none;
-}
-.logs-stage span {
-  position: absolute;
-  white-space: pre;
-  will-change: transform, opacity;
-}
-.logs-stage b {
-  display: inline-block;
-  font-weight: inherit;
-}
-/* while the drop is drawn over them, the words and their marks wait underneath */
-.logs-write.correcting .mx-textarea {
-  color: transparent;
-  caret-color: transparent;
-}
-.logs-write.correcting .logs-marks {
-  visibility: hidden;
-}
-/* while the AI reads, a light runs round the box */
-@property --logs-turn {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-@keyframes logs-turn {
-  to {
-    --logs-turn: 360deg;
-  }
-}
-.logs-ring {
-  position: absolute;
-  inset: 0;
-  padding: 2px;
-  border-radius: inherit;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 260ms;
-  background: conic-gradient(
-    from var(--logs-turn),
-    transparent 0 62%,
-    var(--mx-accent) 78%,
-    var(--mx-accent-text) 97%,
-    transparent 100%
-  );
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
-}
-.logs-asked.reading > .logs-ring {
-  opacity: 1;
-  animation: logs-turn 1.5s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .logs-ring {
-    background: var(--mx-accent-text);
-  }
-}
-/* the person's own words, over the place that was corrected */
-.logs-was {
-  position: absolute;
-  z-index: 9;
-  translate: 0 calc(-100% - 2px);
-  max-width: 60%;
-  padding: 2px 9px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  border-radius: 8px;
-  background: var(--mx-raised);
-  box-shadow:
-    var(--mx-float),
-    inset 0 0 0 1px var(--mx-line);
-  color: var(--mx-dim);
-  font: 400 13px / 1.6 var(--mx-face-text);
-  white-space: pre;
-  pointer-events: none;
 }
 .logs-refused {
   margin: 8px 0 0;
@@ -520,7 +404,7 @@
 }
 /* in a narrow column the marks alone say how many, then the signs alone what each does: the box never moves */
 @container (max-width: 440px) {
-  .logs-corrected span {
+  .logs-over .mx-corrected span {
     display: none;
   }
 }
@@ -534,31 +418,40 @@
     font-size: 0;
   }
 }
-.logs-corrected {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-left: auto;
-  color: var(--mx-dim);
-  font: 500 12.5px var(--mx-face-text);
-  white-space: nowrap;
-  animation: mx-fade var(--mx-move) ease-out both;
-}
-.logs-corrected button {
-  appearance: none;
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  color: var(--mx-accent-text);
-  font: inherit;
-  cursor: pointer;
-}
-.logs-corrected button:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .logs-said.answer {
   color: var(--mx-accent-text);
+}
+/* what changed since the log was last seen: a word beside the part's name, and the answer marked whole */
+.logs-changed {
+  --kind: var(--mx-good);
+  padding: 1px 9px;
+  border-radius: var(--mx-round);
+  background: color-mix(in srgb, var(--kind) 14%, transparent);
+  color: var(--kind);
+  font: 600 11.5px / 1.6 var(--mx-face-text);
+}
+.logs-changed.changed,
+.logs-answer.changed,
+.logs-ix-changed.changed {
+  --kind: var(--mx-now);
+}
+.logs-changed.deleted,
+.logs-ix-changed.deleted {
+  --kind: var(--mx-needs);
+}
+.logs-answer.marked {
+  margin-left: -15px;
+  padding: 4px 12px;
+  border-left: 3px solid var(--kind, var(--mx-good));
+  border-radius: 3px 10px 10px 3px;
+  background: color-mix(in srgb, var(--kind, var(--mx-good)) 11%, transparent);
+}
+.logs-ix-changed {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--kind, var(--mx-good));
 }
 .logs-prompt {
   padding: 12px 16px 14px;
@@ -799,7 +692,7 @@ button.logs-index-head .mx-pill {
   display: flex;
   flex-direction: column;
 }
-.logs-sheet.draft .logs-write {
+.logs-sheet.draft .mx-writing {
   flex: 1;
 }
 .logs-sheet.draft .mx-textarea {
@@ -997,6 +890,13 @@ button.logs-index-head .mx-pill {
 .logs-tile-log {
   padding: 8px 10px;
   background: var(--mx-nest);
+}
+/* the words give way, never the count after them */
+.logs-row-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
 }
 .logs-tile-log:hover {
   background: var(--mx-raised);

@@ -56,7 +56,7 @@ export function DeskTile() {
         <div className="desk-tile-stats">
           <div className="desk-tile-stat glow">
             <Label>Changed outside</Label>
-            <div className="mx-figure">{glance.outside}</div>
+            <div className="mx-figure">{glance.outside.length}</div>
             <span>since you looked</span>
           </div>
           <div className="desk-tile-stat">
@@ -85,8 +85,18 @@ export function DeskTile() {
   );
 }
 
-/** The Desk's count on its tab: its notes — none shown while there are none. */
+/** The Desk's count at its tab: the notes that changed outside since they were looked at. */
 export function DeskBadge() {
+  const changed = useGlance()?.outside.length;
+  return changed ? <Count key={changed}>{changed}</Count> : null;
+}
+
+/** How the Desk stands, in a few words. */
+export function DeskNow() {
   const glance = useGlance();
-  return glance?.notes ? <Count key={glance.notes}>{glance.notes}</Count> : null;
+  if (!glance) return null;
+  const changed = glance.outside.length;
+  return changed
+    ? `${plural(changed, "note", "notes")} changed outside`
+    : plural(glance.notes, "note", "notes");
 }

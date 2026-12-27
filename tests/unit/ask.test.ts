@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ask, type Fetch, whyNot } from "../../src/main/ask";
+import { ask, type Fetch, whyNot } from "../../src/main/ai/ask";
 import type { AiId } from "../../src/shared/ai";
 
 // ASKING AN AI, with a stand-in at the other end: each asked its own way, by its maker's shapes,

@@ -1,6 +1,6 @@
 // THE AIs MY.UX CAN ASK, each with a key of the person's own: their names, where a key is made,
 // and the models offered — a short list, the least costly first — and what in MY.UX uses them.
-// Plain data, the same for the engine and the window. How each is asked: `src/main/ask.ts`.
+// Plain data, the same for the engine and the window. How each is asked: `src/main/ai/ask.ts`.
 
 export type AiId = "claude" | "chatgpt" | "gemini";
 

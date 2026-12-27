@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Refused } from "../../src/main/guard";
+import { Refused } from "../../src/main/disk/guard";
 import {
   allNotes,
   listBrains,
@@ -21,7 +21,7 @@ import {
   readNote,
   saveNote,
   searchNotes,
-} from "../../src/main/notes";
+} from "../../src/main/notes/notes";
 
 let home: string;
 

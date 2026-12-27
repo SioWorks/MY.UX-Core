@@ -34,13 +34,16 @@ import type {
   WhyFailed,
   Year,
 } from "./github";
+import type { Orders } from "./order";
+import type { Here, Newest, NotAsked } from "./update";
 import type { Written, WrittenPlace } from "./written";
 
 /** Where this computer's home folder stands. */
 export type HomeState =
   | { state: "none" }
   | { state: "missing"; path: string }
-  | { state: "ready"; path: string; name: string };
+  /** `shown`: where it is, as a person reads it — `~/Documents/Mine`. */
+  | { state: "ready"; path: string; name: string; shown: string };
 
 /** Why making or opening a home did not happen. */
 export type HomeRefusal = "canceled" | "not-empty" | "not-a-home" | "newer";
@@ -72,6 +75,9 @@ export type NoteEntry = { path: string; kind: "note" | "folder"; changed?: numbe
 
 /** A note as read: its text, and the fingerprint of that text. */
 export type Note = { path: string; text: string; version: string };
+
+/** A note opened: as it stands, and its text as this person last saw it here; null for one never met before. */
+export type Looked = Note & { was: string | null };
 
 /** A place a search found: a note, and the line — 0 for its name. */
 export type Hit = { path: string; line: number; text: string };
@@ -128,13 +134,16 @@ export type Look = {
   quiet: number;
 };
 
-/** The person's choices that travel with the home, kept in `my.ux.json`: the parts switched off, the modules added, the look, the model each use of an AI asks, and the colours given to files and folders. */
+/** The person's choices that travel with the home, kept in `my.ux.json`: the parts switched off, the modules added, the look, their own picture, the model each use of an AI asks, the colours given to files and folders, and the order given to what is in a folder. */
 export type Choices = {
   off: string[];
   added: string[];
   look: Look;
+  /** The person's own picture at the bar's beginning, home-relative in `look/profile/`; null for none: MY.UX's own mark. */
+  profile: string | null;
   ai: AiChoice;
   colours: Colours;
+  order: Orders;
 };
 
 /** Something in the home's brains was made, changed or removed. */
@@ -145,6 +154,8 @@ export interface Bridge {
     current(): Promise<HomeState>;
     make(): Promise<HomeResult>;
     open(): Promise<HomeResult>;
+    /** This computer forgets where its home is; the folder and all in it stay as they are. */
+    disconnect(): Promise<HomeState>;
   };
   brains: {
     list(): Promise<Result<string[]>>;
@@ -158,6 +169,8 @@ export interface Bridge {
   notes: {
     list(brain: string): Promise<Result<NoteEntry[]>>;
     read(path: string): Promise<Result<Note>>;
+    /** Opens a note for the person to see: read, with how it was last seen. From now on it is seen as it stands. */
+    look(path: string): Promise<Result<Looked>>;
     /**
      * Saves a note. `basedOn` is the version it was read at, or null for a new note. `why` is
      * given when it is not the person who writes — "Session logs added": what is written is then
@@ -195,10 +208,31 @@ export interface Bridge {
     read(): Promise<OwnFiles>;
     /** The person has seen these as they stand now: what changed in them is marked no more. */
     seen(names: string[]): Promise<null>;
+    /** Whether this is the workshop: a MY.UX that is worked on, beside the one that is used. */
+    workshop(): Promise<boolean>;
+  };
+  clipboard: {
+    /** The words on the computer's clipboard, for Paste; nothing where it holds none. */
+    read(): Promise<string>;
+  };
+  /** A newer MY.UX. GitHub is asked only when the person presses for it. */
+  update: {
+    /** The version that is here, and what became of an update just before this start. */
+    here(): Promise<Here>;
+    /** Asks for the newest version released; or why it is not known. */
+    look(): Promise<Newest | NotAsked>;
+    /** Closes MY.UX, for the starter to put the version shown in place; false, where it cannot. */
+    now(): Promise<boolean>;
+    /** Opens MY.UX's own page on GitHub, in the computer's own browser. */
+    page(): Promise<null>;
   };
   look: {
     /** The computer's own file window; the picture chosen is kept in the home's `look/`. Null when nothing was chosen. */
     choosePicture(): Promise<Result<string | null>>;
+    /** The same for the person's own picture: the square in its middle is kept in `look/profile/`. */
+    chooseProfile(): Promise<Result<string | null>>;
+    /** The person's own pictures kept there, the last chosen first. */
+    profiles(): Promise<Result<string[]>>;
     /** A picture from `look/`, as a data URL the window may show. */
     picture(path: string): Promise<Result<string>>;
   };
@@ -210,12 +244,16 @@ export interface Bridge {
     addModule(id: string, added: boolean): Promise<Result<Choices>>;
     /** Keeps the look in `my.ux.json`. */
     setLook(look: Look): Promise<Result<Choices>>;
+    /** Keeps which of the pictures in `look/profile/` is the person's own; null, none. */
+    setProfile(picture: string | null): Promise<Result<Choices>>;
     /** Gives a use of an AI — "correct" — its model. */
     setModel(use: AiUse, model: string): Promise<Result<Choices>>;
     /** Gives a note, or a folder inside a brain, its colours; `{}` takes them away. A move, a new name and the bin take them along by themselves. */
     setColour(path: string, given: Coloured): Promise<Result<Choices>>;
-    /** A note renamed outside MY.UX and known again: its colours go along, once it is gone from `from` and there at `to`. */
-    followColour(from: string, to: string): Promise<Result<Choices>>;
+    /** Puts what is in a folder of the brains in this order, by name; `null` puts it A to Z again. A move, a new name and the bin take it along by themselves. */
+    setOrder(folder: string, names: string[] | null): Promise<Result<Choices>>;
+    /** A note renamed outside MY.UX and known again: its colours and its place go along, once it is gone from `from` and there at `to`. */
+    follow(from: string, to: string): Promise<Result<Choices>>;
   };
   /** The AIs, asked with the person's own keys. A key goes in and never comes back out. */
   ai: {
@@ -357,6 +395,7 @@ export interface Bridge {
 export const CHANNEL = {
   homeCurrent: "myux:home:current",
   homeMake: "myux:home:make",
+  homeDisconnect: "myux:home:disconnect",
   homeOpen: "myux:home:open",
   brainsList: "myux:brains:list",
   brainsMake: "myux:brains:make",
@@ -364,6 +403,7 @@ export const CHANNEL = {
   brainsTrash: "myux:brains:trash",
   notesList: "myux:notes:list",
   notesRead: "myux:notes:read",
+  notesLook: "myux:notes:look",
   notesSave: "myux:notes:save",
   notesWritten: "myux:notes:written",
   notesAccept: "myux:notes:accept",
@@ -375,14 +415,18 @@ export const CHANNEL = {
   notesTrash: "myux:notes:trash",
   notesFoundation: "myux:notes:foundation",
   notesMakeFoundation: "myux:notes:make-foundation",
+  clipboardRead: "myux:clipboard:read",
   ownRead: "myux:own:read",
   ownSeen: "myux:own:seen",
+  ownWorkshop: "myux:own:workshop",
   choicesRead: "myux:choices:read",
   choicesSwitch: "myux:choices:switch",
   choicesAdd: "myux:choices:add",
   choicesLook: "myux:choices:look",
+  choicesProfile: "myux:choices:profile",
   choicesModel: "myux:choices:model",
   choicesColour: "myux:choices:colour",
+  choicesOrder: "myux:choices:order",
   choicesFollow: "myux:choices:follow",
   aiState: "myux:ai:state",
   aiAddKey: "myux:ai:add-key",
@@ -443,7 +487,13 @@ export const CHANNEL = {
   githubGitPage: "myux:github:git-page",
   githubGhPage: "myux:github:gh-page",
   githubChanged: "myux:github:changed",
+  updateHere: "myux:update:here",
+  updateLook: "myux:update:look",
+  updateNow: "myux:update:now",
+  updatePage: "myux:update:page",
   lookChoose: "myux:look:choose",
+  lookChooseProfile: "myux:look:choose-profile",
+  lookProfiles: "myux:look:profiles",
   lookPicture: "myux:look:picture",
   changed: "myux:changed",
 } as const;

@@ -10,12 +10,12 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { keepCreating, nameFor, whyNotMade } from "../../src/main/creating";
-import { keepRepositories } from "../../src/main/fetching";
-import { askGit, helperOf } from "../../src/main/git";
-import type { Asked } from "../../src/main/github";
-import { type Asking, askProgram, type Said } from "../../src/main/programs";
-import { keepSigning, whyNotSigned } from "../../src/main/signing";
+import { keepCreating, nameFor, whyNotMade } from "../../src/main/github/creating";
+import { keepRepositories } from "../../src/main/github/fetching";
+import type { Asked } from "../../src/main/github/github";
+import { keepSigning, whyNotSigned } from "../../src/main/github/signing";
+import { askGit, helperOf } from "../../src/main/programs/git";
+import { type Asking, askProgram, type Said } from "../../src/main/programs/programs";
 import { type MadeUpGitHub, madeUpGitHub } from "../github/github";
 
 // Signing in to GitHub, and a repository made there: gh stood in for at every step. Nobody is

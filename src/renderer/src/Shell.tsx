@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { HomeState } from "../../shared/bridge";
 import { FirstRun } from "./FirstRun";
 import { myux } from "./myux";
-import { Workbench } from "./Workbench";
+import { Workbench } from "./workbench/Workbench";
 import "./shell.css";
 
 // THE SHELL: the window's frame for everything else. Until there is a home it
@@ -10,20 +10,23 @@ import "./shell.css";
 
 export function Shell() {
   const [home, setHome] = useState<HomeState | null>(null);
+  const [workshop, setWorkshop] = useState<boolean | null>(null);
 
   useEffect(() => {
     void myux.home.current().then(setHome);
+    void myux.own.workshop().then(setWorkshop);
   }, []);
 
   useEffect(() => {
-    document.title = home?.state === "ready" ? `MY.UX — ${home.name}` : "MY.UX";
-  }, [home]);
+    const name = workshop ? "MY.UX Workshop" : "MY.UX";
+    document.title = home?.state === "ready" ? `${name} — ${home.name}` : name;
+  }, [home, workshop]);
 
-  if (!home) return <main id="shell" className="shell" />;
+  if (!home || workshop === null) return <main id="shell" className="shell" />;
   return (
-    <main id="shell" className="shell" data-home={home.state}>
+    <main id="shell" className="shell" data-home={home.state} data-workshop={workshop || undefined}>
       {home.state === "ready" ? (
-        <Workbench key={home.path} home={home.name} path={home.path} />
+        <Workbench key={home.path} home={home.name} path={home.path} shown={home.shown} />
       ) : (
         <FirstRun home={home} onReady={setHome} />
       )}

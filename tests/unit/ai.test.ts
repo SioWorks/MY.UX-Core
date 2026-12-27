@@ -2,11 +2,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { aiService } from "../../src/main/ai";
-import type { Fetch } from "../../src/main/ask";
-import { correctedOf } from "../../src/main/correct";
-import { describedOf } from "../../src/main/describe";
-import { keepKeys, type Locks } from "../../src/main/safe";
+import { aiService } from "../../src/main/ai/ai";
+import type { Fetch } from "../../src/main/ai/ask";
+import { correctedOf } from "../../src/main/ai/correct";
+import { describedOf } from "../../src/main/ai/describe";
+import { keepKeys, type Locks } from "../../src/main/ai/safe";
 import { AIS, LONGEST, modelFor, shownKey, whoseKey } from "../../src/shared/ai";
 
 // THE KEY SAFE AND THE AI SERVICE, on a scratch folder, with stand-ins for the system's lock and

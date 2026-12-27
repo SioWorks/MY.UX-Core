@@ -1,6 +1,7 @@
 import { type ComponentType, createContext, type ReactNode, useContext } from "react";
 import type { AiUse, ModelUsed } from "../shared/ai";
 import type { Bridge } from "../shared/bridge";
+import type { Changed, ToldChange } from "../shared/changed";
 
 /** The plug this core offers. A part's card names the plug it fits. */
 export const PLUG = 1;
@@ -46,8 +47,12 @@ export type PartContext = {
   ai?: PartAi;
   /** Given only to a part whose card names "github". */
   github?: PartGitHub;
-  /** Opens one of the part's pages; its first, when none is named. A part without pages opens the part that shows notes. */
-  open(page?: string): void;
+  /**
+   * Opens one of the part's pages; its first, when none is named. A part without pages opens the
+   * part that shows notes. `place`, in words the part chose itself, is where in the page: its page
+   * reads it with `useAsked()`.
+   */
+  open(page?: string, place?: string): void;
   /**
    * Shows a note in the part that shows notes — the Desk — opening its page, at a line if one
    * is named; `where` is that part's name, for a button's words. Given to a part whose card
@@ -78,10 +83,16 @@ export type NotesAddition = {
   name: string;
   /** Whether the note at `now` is the one that stood at `was`, renamed from outside: open, it is followed. */
   same?(was: string, now: string): boolean;
-  /** The note, shown its own way. `onText` is typing: the Desk's Save keeps it. */
+  /**
+   * What changed from outside since the note was last seen, told as this way shows it — a log's
+   * answers, not their lines. Left out, it is told line by line.
+   */
+  told?(text: string, changed: readonly Changed[]): ToldChange[];
+  /** The note, shown its own way. `onText` is typing: the Desk's Save keeps it. `changed`, as told: marked while the note is open. */
   View: ComponentType<{
     path: string;
     text: string;
+    changed?: readonly ToldChange[];
     jump?: Jump;
     onText(text: string): void;
     /** A few words for the note's foot: where the person is. */
@@ -90,7 +101,7 @@ export type NotesAddition = {
   /** The note's name, over it. */
   Head?: ComponentType<{ path: string; text: string }>;
   /** Beside the note, above its links. */
-  Side?: ComponentType<{ path: string; text: string }>;
+  Side?: ComponentType<{ path: string; text: string; changed?: readonly ToldChange[] }>;
   /** Such a note's row in the tree. */
   Row?: ComponentType<{ path: string }>;
   /** Above a brain's tree; nothing for a brain it has nothing to say about. `page`: its page is open. */
@@ -101,6 +112,8 @@ export type NotesAddition = {
     onOpen(path: string): void;
     onPage(): void;
   }>;
+  /** In the menu of the part that shows notes, under what that part says itself; `onPage` opens the page of its own, at a brain. */
+  Menu?: ComponentType<{ onPage(brain: string): void }>;
   /** A page of its own, in the note's place, and what stands beside it. */
   Page?: ComponentType<{ onOpen(path: string): void; onClose(): void }>;
   PageSide?: ComponentType;
@@ -144,12 +157,17 @@ export type RoomModule = AnyModule & { room: "github" };
 
 /**
  * What a part gives the core: its tile for the deck, its pages — the first opens from its tab;
- * without a page it has no tab — and, if it has one, a short count for its tab.
+ * without a page it has no tab — and, if it has them, what stands at its tab.
  */
 export type PartDefinition = {
   Tile: ComponentType;
   pages: PartPage[];
+  /** A short count at its tab: what waits for the person there, and nothing while nothing does. */
   Badge?: ComponentType;
+  /** What its tab opens under the pointer: a few rows out of what it knows, each leading to where it is done. */
+  Menu?: ComponentType;
+  /** How it stands now, in a few words, for the deck's menu: "3 notes changed outside". */
+  Now?: ComponentType;
   /** Its tile takes the deck's whole width. */
   wide?: boolean;
   /** Its icon on the top bar, 24 by 24, drawn in currentColor. */
@@ -179,6 +197,16 @@ export const NoteAskedReact = createContext<NoteAsked | null>(null);
 /** Inside the part that shows notes: the note another part asked it to show, while its page is open. */
 export function useNoteAsked(): NoteAsked | null {
   return useContext(NoteAskedReact);
+}
+
+/** A place in the part's page that was asked for as it was opened; `at` tells two asks for the same place apart. */
+export type Asked = { place: string; at: number };
+
+export const AskedReact = createContext<Asked | null>(null);
+
+/** Inside a part's page: the place in it that was asked for — by the part's own menu — while the page is open. */
+export function useAsked(): Asked | null {
+  return useContext(AskedReact);
 }
 
 export const NotesAddedReact = createContext<NotesAdded[]>([]);

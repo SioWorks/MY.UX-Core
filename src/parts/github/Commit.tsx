@@ -5,10 +5,10 @@ import {
   type GitHubRefusal,
   type Held,
   type Standing,
-  TextArea,
   type ToCommit,
   useModel,
   usePart,
+  Writing,
 } from "@myux/kit";
 import { useEffect, useRef, useState } from "react";
 import { HeldBack } from "./Held";
@@ -178,14 +178,15 @@ export function Commit({
         />
       </div>
       <section className="github-foot">
-        <TextArea
+        <Writing
+          name={`commit:${draft}`}
           autoFocus
-          aria-label="What you did, in a sentence"
+          label="What you did, in a sentence"
           placeholder="What you did, in a sentence"
           rows={1}
           value={words}
           readOnly={busy !== null}
-          onChange={(e) => say(e.target.value)}
+          onChange={say}
         />
         {held ? (
           <HeldBack

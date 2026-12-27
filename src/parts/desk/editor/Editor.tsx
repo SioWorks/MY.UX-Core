@@ -10,8 +10,20 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { Annotation, Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { linesOf, linksIn, linkTo, nameOf, placeOf, resolve, type WrittenPlace } from "@myux/kit";
+import {
+  changedIn,
+  holdsMod,
+  linesOf,
+  linksIn,
+  linkTo,
+  nameOf,
+  ownText,
+  placeOf,
+  resolve,
+  type WrittenPlace,
+} from "@myux/kit";
 import { type CSSProperties, useEffect, useRef } from "react";
+import { correctedIn, correctionsOf, leave } from "./corrected";
 import { wrap } from "./format";
 import { type LinkContext, linkContext, liveView } from "./live";
 import { marks, showMarks } from "./marks";
@@ -39,8 +51,14 @@ type Props = {
   size?: number;
   /** What MY.UX wrote in it by itself, marked until it is accepted. */
   wrote?: readonly WrittenPlace[];
+  /** What changed in it from outside since it was last seen, marked while it is open. */
+  changed?: readonly WrittenPlace[];
   /** Only read: nothing typed goes in. */
   still?: boolean;
+  /** Has the words from here to there corrected; asked for by a right-click. */
+  onCorrect?: (from: number, to: number) => void;
+  /** How many places stand corrected, at every change; `typed`, when words changed. */
+  onCorrected?: (places: number, typed: boolean) => void;
 };
 
 const NONE: readonly WrittenPlace[] = [];
@@ -115,7 +133,10 @@ export function Editor({
   onView,
   size,
   wrote = NONE,
+  changed = NONE,
   still = false,
+  onCorrect,
+  onCorrected,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -124,8 +145,8 @@ export function Editor({
   const file = useRef(text);
   // emptied, it is still the file it was
   if (text.includes("\n")) file.current = text;
-  const handlers = useRef({ onText, onFollow, onCursor, onView });
-  handlers.current = { onText, onFollow, onCursor, onView };
+  const handlers = useRef({ onText, onFollow, onCursor, onView, onCorrect, onCorrected });
+  handlers.current = { onText, onFollow, onCursor, onView, onCorrect, onCorrected };
 
   // made once: text, mode and links reach it through the effects below
   useEffect(() => {
@@ -161,12 +182,13 @@ export function Editor({
           known.current.of(linkContext.of(context)),
           live.current.of(mode === "live" ? liveView : []),
           marks,
+          correctionsOf(context.path),
           EditorState.readOnly.of(still),
           autocompletion({ override: [linkPicker], icons: false }),
           EditorView.contentAttributes.of({ "aria-label": "The note", spellcheck: "false" }),
           EditorView.domEventHandlers({
             mousedown: (event, v) => {
-              if (!(event.metaKey || event.ctrlKey)) return false;
+              if (event.button !== 0 || !holdsMod(event)) return false;
               const pos = v.posAtCoords({ x: event.clientX, y: event.clientY });
               const to = pos === null ? null : linkAt(v, pos);
               if (!to) return false;
@@ -182,6 +204,8 @@ export function Editor({
               const line = u.state.doc.lineAt(u.state.selection.main.head).number;
               handlers.current.onCursor?.(line, words(u.state.doc.toString()));
             }
+            if (u.docChanged || correctedIn(u.state) !== correctedIn(u.startState))
+              handlers.current.onCorrected?.(correctedIn(u.state), u.docChanged);
           }),
         ],
       }),
@@ -189,7 +213,40 @@ export function Editor({
     view.current = v;
     handlers.current.onCursor?.(1, words(text));
     handlers.current.onView?.(v);
+    handlers.current.onCorrected?.(correctedIn(v.state), false);
+    const disown = ownText(v.dom, {
+      text: () => v.state.doc.toString(),
+      still: () => v.state.readOnly,
+      at: (x, y) => v.posAtCoords({ x, y }, false),
+      chosen: () => [v.state.selection.main.from, v.state.selection.main.to],
+      choose(from, to) {
+        v.dispatch({ selection: { anchor: from, head: to } });
+        v.focus();
+      },
+      // whole lines are shown as they stand, their signs hidden or not
+      places(from, to) {
+        const [a, b] = [v.domAtPos(from), v.domAtPos(to)];
+        const range = document.createRange();
+        range.setStart(a.node, a.offset);
+        range.setEnd(b.node, b.offset);
+        return [...range.getClientRects()].filter((r) => r.width > 0);
+      },
+      frame: () => v.scrollDOM.getBoundingClientRect(),
+      put(words, from, to) {
+        const insert = v.state.toText(flat(words));
+        v.dispatch({
+          changes: { from, to, insert },
+          selection: { anchor: from + insert.length },
+          userEvent: "input.paste",
+          scrollIntoView: true,
+        });
+        v.focus();
+      },
+      correct: handlers.current.onCorrect && ((from, to) => handlers.current.onCorrect?.(from, to)),
+    });
     return () => {
+      disown();
+      leave(context.path, v.state);
       handlers.current.onView?.(null);
       v.destroy();
       view.current = null;
@@ -198,21 +255,24 @@ export function Editor({
 
   // the marks, drawn anew when they change; a file opened with some shows the first of them
   const shownFirst = useRef(false);
-  const marked = useRef(wrote);
-  marked.current = wrote;
+  const marked = useRef({ wrote, changed });
+  marked.current = { wrote, changed };
   useEffect(() => {
     const v = view.current;
     if (!v) return;
-    v.dispatch({ effects: showMarks.of(wrote) });
-    const [first] = wrote;
-    if (!first || shownFirst.current || jump) return;
+    v.dispatch({ effects: showMarks.of({ wrote, changed }) });
+    if ((!wrote.length && !changed.length) || shownFirst.current || jump) return;
     shownFirst.current = true;
-    const at = placeOf(linesOf(v.state.doc.toString()), first);
-    if (at !== null)
+    const text = v.state.doc.toString();
+    const at = [
+      ...wrote.slice(0, 1).map((place) => (placeOf(linesOf(text), place) ?? -1) + 1),
+      ...changedIn(text, changed).map((place) => Math.max(1, place.line)),
+    ].filter((line) => line > 0);
+    if (at.length)
       v.dispatch({
-        effects: EditorView.scrollIntoView(v.state.doc.line(at + 1).from, { yMargin: 80 }),
+        effects: EditorView.scrollIntoView(v.state.doc.line(Math.min(...at)).from, { yMargin: 80 }),
       });
-  }, [wrote]);
+  }, [wrote, changed]);
 
   // a text from outside — read from disk, taken in — replaces what is shown
   useEffect(() => {

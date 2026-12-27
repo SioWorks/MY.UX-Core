@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { clearAside, keepRepositories, stepOf, whyNot } from "../../src/main/fetching";
+import { clearAside, keepRepositories, stepOf, whyNot } from "../../src/main/github/fetching";
 import { onGitHub, type Repositories, sameRepository } from "../../src/shared/github";
 import { type MadeUpGitHub, madeUpGitHub } from "../github/github";
 

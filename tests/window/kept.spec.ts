@@ -100,11 +100,15 @@ test("unsaved words: the same row pressed, another tab, the window loaded anew, 
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   expect(readFileSync(at("brains/Work/plan.md"), "utf8")).toBe("Mine, not saved.");
 
-  // Saved, nothing is held for the next start.
+  // Saved, nothing is held for the next start: the note that was open is, as it is on disk.
   await page.reload();
+  expect(
+    await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes("unsaved"))),
+  ).toEqual([]);
+  writeFileSync(at("brains/Work/plan.md"), "Written while the Desk was away.\n");
   await goTo(page, /^Desk/);
-  await expect(tree(page, "Work")).toBeVisible();
-  await expect(note).toHaveCount(0);
+  await expect(note).toHaveText("Written while the Desk was away.");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
   await app.close();
 });

@@ -2,11 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { releasedOf } from "../../src/main/describe";
-import type { Asked } from "../../src/main/github";
-import type { Asking, askProgram, Said } from "../../src/main/programs";
-import { keepReleasing, nextAfter, whyNotPublished } from "../../src/main/releasing";
-import { keepYear, readYear } from "../../src/main/year";
+import { releasedOf } from "../../src/main/ai/describe";
+import type { Asked } from "../../src/main/github/github";
+import { keepReleasing, nextAfter, whyNotPublished } from "../../src/main/github/releasing";
+import { keepYear, readYear } from "../../src/main/github/year";
+import type { Asking, askProgram, Said } from "../../src/main/programs/programs";
 import type { ToPublish } from "../../src/shared/github";
 import { HEAD, OLDER, releasesOf, sinceOf, yearOf } from "../github/answers";
 

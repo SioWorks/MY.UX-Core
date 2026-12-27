@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { gitHubRoom, leavesOut, makeGitHubRoom, withApart } from "../../src/main/room";
+import { gitHubRoom, leavesOut, makeGitHubRoom, withApart } from "../../src/main/github/room";
 
 // The repositories' room in a home: the folder, the list, and the line that keeps them out of
 // the home's own git — made where missing, and nothing that is there touched.

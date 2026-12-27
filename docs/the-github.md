@@ -18,23 +18,23 @@
 
 ## The room
 
-**The folder, the list and the line for git** are made by `src/main/room.ts` when the module is added, and only what is missing of them: `github.room()` says what is there, `github.makeRoom()` makes the rest (`docs/the-bridge.md`). What it writes is shown on the modules page first.
+**The folder, the list and the line for git** are made by `src/main/github/room.ts` when the module is added, and only what is missing of them: `github.room()` says what is there, `github.makeRoom()` makes the rest (`docs/the-bridge.md`). What it writes is shown on the modules page first.
 
 - **The line in `.gitignore`, first:** `/github/`, where the home is in git — its own repository, or a folder of a larger one. Without it the home's git takes each repository for a pointer and keeps none of its files. It goes to the end of what stands there, in the file's own line ends; a file that leaves `github/` out already, however written, stays as it is. **A home in no git gets no hidden file.** One that comes into git later is asked for the line on the modules page, and gets it whenever the room is made again.
 - **The folder,** `github/`. A file of that name, a neighbour differing only in capitals, or a shortcut leading out of the home is refused, and said.
 - **The list,** `{ "format": 1, "repositories": [] }`. One that is there is never written over.
 
-**And one line in `AGENTS.md`, so that any AI knows what the folder is** (`writeRoom`, `src/renderer/src/adding.ts`): *"`github/` — my repositories from GitHub, each with a git of its own. Read its own rules before you work in it, and commit there, not in this home."* An AI started in the home would take a repository's changes for the home's own otherwise. It stands in the person's own voice, in the list that says what lies where, right under `parts/`; where there is no such list, as a module's line does; in `CLAUDE.md` where that is all there is. It is marked as what MY.UX wrote until the person accepts it. **Told in the person's own words, it is told:** any line that names `github/` counts, and is left as it is.
+**And one line in `AGENTS.md`, so that any AI knows what the folder is** (`writeRoom`, `src/renderer/src/modules/adding.ts`): *"`github/` — my repositories from GitHub, each with a git of its own. Read its own rules before you work in it, and commit there, not in this home."* An AI started in the home would take a repository's changes for the home's own otherwise. It stands in the person's own voice, in the list that says what lies where, right under `parts/`; where there is no such list, as a module's line does; in `CLAUDE.md` where that is all there is. It is marked as what MY.UX wrote until the person accepts it. **Told in the person's own words, it is told:** any line that names `github/` counts, and is left as it is.
 
 **Git keeps no empty folder, and the line leaves this one out:** a home cloned onto another computer has the list and no `github/`. So fetching makes the room first.
 
-**The watch leaves `github/` out** (`src/main/watch.ts`). With its tools installed one site held about 2,400 folders; Linux watches a home folder by folder.
+**The watch leaves `github/` out** (`src/main/notes/watch.ts`). With its tools installed one site held about 2,400 folders; Linux watches a home folder by folder.
 
 **Taken out,** the module's tab and tile go. The folder, the list and both lines stay: the repositories are the person's, and what the lines say still holds.
 
 ## Fetching
 
-**A GitHub link is pasted, and the repository arrives in `github/`, on the list** (`src/main/fetching.ts`). One comes at a time.
+**A GitHub link is pasted, and the repository arrives in `github/`, on the list** (`src/main/github/fetching.ts`). One comes at a time.
 
 - **The link** (`onGitHub`, `src/shared/github.ts`) — read in every way GitHub gives one: the repository's page or any page in it, the addresses behind the green button, SSH's among them, `owner/repository`. All become one: `https://github.com/owner/repository`. A name and a password standing before the address are left behind. An SSH link is fetched over HTTPS too; a person whose git always goes over SSH has told git so (`insteadOf`), and that holds.
 - **Aside first, then in its place.** Git clones into a hidden folder in `github/`, `.<eight signs>.myux-coming`; only when all of it is here is it renamed into its place, and then put on the list. **So a repository is there whole or not at all:** stopped, refused, the line broken, the list not writable — what came is cleared away. MY.UX closed meanwhile ends git first (`will-quit`). After a crash the next start clears what it finds (`clearAside`).
@@ -42,7 +42,7 @@
 - **On the list and not here** — a home on another computer, a folder thrown away: its card says so, *Fetch it* brings it back into the same folder, *Take it off the list* lets go of it. Only one that is not here can be taken off, so no file ever goes with it.
 - **The list** is read anew before each write, and written whole. What it holds beside names and links stays, and so does a line this MY.UX cannot use. A list of a later form, or one that is no JSON, is refused and left alone.
 
-**Git is asked in one place** (`src/main/git.ts`; how a program is found, started and ended, `programs.ts`): the computer's own, with the person's own settings and sign-in. MY.UX brings no git and sees no password.
+**Git is asked in one place** (`src/main/programs/git.ts`; how a program is found, started and ended, `programs.ts`): the computer's own, with the person's own settings and sign-in. MY.UX brings no git and sees no password.
 
 - **Found** on the computer's path and in the places it is usually put, since a program opened from the Dock knows few. A Mac without Apple's tools has a `git` that only opens a window to install them: that one is not taken for git.
 - **Nothing it asks can hold it:** no question in a terminal, no window for a password; a line quiet for a minute is given up.
@@ -52,7 +52,7 @@
 
 ## The choice
 
-**What the person has on GitHub, to choose from** — `github.offers()`, in `src/main/offers.ts`; on the page the panel under *+ Add from GitHub* (`Add.tsx`).
+**What the person has on GitHub, to choose from** — `github.offers()`, in `src/main/github/offers.ts`; on the page the panel under *+ Add from GitHub* (`Add.tsx`).
 
 - **Asked when the panel is opened, never by itself,** through gh as all that GitHub knows (below), with two questions that only read (`LISTS`): what is theirs and what belongs to an organisation they are in, the one changed last first; and what they gave a star, the last one first. A hundred at a time, five hundred of each at most; where GitHub has more, the count says *500+*. A list that breaks off halfway is no list.
 - **Three columns, *Mine*, *Forked*, *Followed*,** each with its count, each scrolling in itself; a kind there is none of has no column. **Followed is what has the person's star on GitHub;** a star on one's own shows it once, among one's own. A row says the name, before it the owner where that is not the person, whether it is private or at rest, where it was forked from and how much is new there, what it says of itself, when it was changed; one followed says whose it is and its last version. What is in the home says so in green, and so does the home itself, and what is on the page; every other has its button: *Fetch it*, or for one followed *Put on the page*.
@@ -64,7 +64,7 @@
 
 ## Followed
 
-**A repository can be on the page without its files** — `github.follow(link)`, `src/main/fetching.ts`. Its line on the list says `"followed": true`, beside its name and its link, so it travels with the home; an older MY.UX reads it as one not on this computer. It gets the name its folder would have. No git is asked for it, but where there is one the home itself is refused, and a repository whose files are here already is put on the list as it stands.
+**A repository can be on the page without its files** — `github.follow(link)`, `src/main/github/fetching.ts`. Its line on the list says `"followed": true`, beside its name and its link, so it travels with the home; an older MY.UX reads it as one not on this computer. It gets the name its folder would have. No git is asked for it, but where there is one the home itself is refused, and a repository whose files are here already is put on the list as it stands.
 
 - **Fetched later,** it is a repository like the others, in its place on the list; the mark goes. Files that came by hand count too: what is here is here, whatever the list says.
 - **Its card** (`Followed.tsx`) has the one stop out in the world, with the eye: its last version, or without one when it was last changed. Opened: its last releases, *Fetch it*, its pages, *Take it off the page*. Its checks are not shown; they are its own people's business.
@@ -73,7 +73,7 @@
 
 ## How a repository stands
 
-`src/main/standing.ts` — asked for each repository by its name on the list; the window hands over no folder and no address.
+`src/main/github/standing.ts` — asked for each repository by its name on the list; the window hands over no folder and no address.
 
 - **What waits here** — `github.stand(name)`: files changed, new or gone since the last commit, the first six by name; commits, **on any branch,** that no branch of GitHub has, as this computer knows them; the branch, where it is another than the one GitHub shows first.
 - **What GitHub has** — `github.ask(name)`: GitHub is asked where the branch stands, and nothing else (`git ls-remote`). The answer is kept while MY.UX runs. **Before it was asked, nothing is claimed of it.** A commit there that this computer has not got means *new there*, without a number: nobody can count what is not here. Not reached, or not shown to this computer, is said at GitHub's stop, and what is known here stands all the same.
@@ -96,7 +96,7 @@
 
 ## What GitHub knows
 
-`src/main/github.ts` — `github.about(name)`: what the repository is in its own words, whether it is private and the person's own, what is new in its original where it is a fork; whether its checks passed; the version that is live; its last three releases.
+`src/main/github/github.ts` — `github.about(name)`: what the repository is in its own words, whether it is private and the person's own, what is new in its original where it is a fork; whether its checks passed; the version that is live; its last three releases.
 
 - **Asked through GitHub's own program, gh,** with the sign-in it holds. **MY.UX never sees that sign-in,** nor does it ask for one. One question, the same for every repository, which only reads (`QUESTION`).
 - **The checks** are those of the version GitHub shows first, both kinds GitHub has. One left out counts for nothing.
@@ -110,7 +110,7 @@
 
 ## Why a check failed
 
-`src/main/checking.ts`; on the page `Checks.tsx`, beside *About* and *History* in a repository opened, and opened there by a press on what the way says of the checks.
+`src/main/github/checking.ts`; on the page `Checks.tsx`, beside *About* and *History* in a repository opened, and opened there by a press on what the way says of the checks.
 
 - **Each check by itself** (`github.checks()`): how it went, how long it took, its steps; the failed ones first. Asked when it is opened, when the way tells of something else, and every round while one runs; what is new there is told the way.
 - **The lines that say why** (`github.whyFailed()`), out of the hundreds a check writes: only those of the step that failed, from the first line that tells of something wrong, in the words of the usual tools (`TELLS`); without times and colours; of thousands the beginning and the end. **How many are left out is said,** and where no line tells of anything, the last ones stand there. It is a guess at where to begin reading, and never says more than that.
@@ -122,7 +122,7 @@
 
 ## What others made, taken in
 
-`src/main/taking.ts`. All of it changes the repository on GitHub and none of it the one here, which gets it like anything else that is new there: *Get the newest* stands ready where it is done.
+`src/main/github/taking.ts`. All of it changes the repository on GitHub and none of it the one here, which gets it like anything else that is new there: *Get the newest* stands ready where it is done.
 
 **Requests** (`Requests.tsx`, beside *Checks* in a repository opened; how many there are stands under its name) — what an AI or a person proposes there, *pull requests* as GitHub calls them.
 
@@ -138,7 +138,7 @@
 
 ## A version
 
-`src/main/releasing.ts`; on the page `Releases.tsx`, beside *Requests*, for whoever runs the repository, and for everybody where there are versions to read.
+`src/main/github/releasing.ts`; on the page `Releases.tsx`, beside *Requests*, for whoever runs the repository, and for everybody where there are versions to read.
 
 - **The next one** stands first, where something came since the last: its number, one more than the last one's in the middle place (`nextAfter`), to be changed by hand; what came since, commit by commit; and what is new in it, in the person's words. What is begun waits while something else is looked at.
 - **It is made of what GitHub shows, as it was shown,** and says so with the last commit's words; what is here and not pushed is not in it, and that is said too. **A tag of that name on another commit is asked for first and refused,** for GitHub would make the version of that commit and say nothing.
@@ -153,7 +153,7 @@ On top of the page, over the repositories, and gone by with them under the hand;
 
 - **What waits, from all repositories** (`Waits.tsx`, `whatWaits` in `words.ts`): files to commit, commits to push, what is new on GitHub to get, checks that failed, requests to look at, what is new in an original, a new version of something followed. **Only what waits stands there;** with nothing waiting there is no row. A press leads to where it is done with, the tray or the repository opened at its place; where it waits in several, each can be pressed by its name. It is put together from what the cards know, and asks GitHub nothing more.
 - **A version of something followed is new until it is looked at:** which were seen is kept on this computer, for each home. The one there is when one begins to follow is no news.
-- **The year** (`YearOf.tsx`, `src/main/year.ts`): a mark for every day of the last twelve months, a column for each week, in five steps of the palette's colour as GitHub itself sets them; a day under the hand says how much it was. It is GitHub's own count, in all of the person's repositories, asked every quarter of an hour. Not shown where nothing was done, where nobody is signed in, or in a low window.
+- **The year** (`YearOf.tsx`, `src/main/github/year.ts`): a mark for every day of the last twelve months, a column for each week, in five steps of the palette's colour as GitHub itself sets them; a day under the hand says how much it was. It is GitHub's own count, in all of the person's repositories, asked every quarter of an hour. Not shown where nothing was done, where nobody is signed in, or in a low window.
 
 ## Taken out
 
@@ -161,18 +161,18 @@ On top of the page, over the repositories, and gone by with them under the hand;
 
 ## Signed in
 
-`src/main/signing.ts`; on the page `SignIn.tsx`, from *Sign in to GitHub* at the right of the page's top. Signed in, it says as whom.
+`src/main/github/signing.ts`; on the page `SignIn.tsx`, from *Sign in to GitHub* at the right of the page's top. Signed in, it says as whom.
 
 - **Through gh, and gh keeps it.** `gh auth login` asks GitHub for a one-time code; MY.UX shows it large, puts it on the clipboard, and opens GitHub's page that asks for it, an address of its own and never one a program said. The person allows it there, gh goes on by itself, and so does the page. **MY.UX sees no password and no sign-in, and writes none down.** What gh asks for is what it always asks for, and the right to change what GitHub runs (`workflow`), for a commit that does is refused without it.
 - **Where the computer has no safe,** as a Linux without a keyring, gh keeps the sign-in in a plain file; the page says so.
 - **Given up, turned down, too late, not reached** are told apart. Another page opened ends the waiting; pressed twice, it is one sign-in. Who is signed in is asked once; that nobody is, each time, for it may be mended in a terminal too.
 - **Sign out** stands beside the name, asked first: gh lets go of the sign-in, and with it git and a terminal on this computer.
-- **Git uses the same sign-in:** with every question MY.UX asks git, gh stands behind the person's own ways as one more to ask, for github.com alone (`helperOf`, `src/main/git.ts`). Nothing is written into git's settings for it, and a terminal's git is as it was.
+- **Git uses the same sign-in:** with every question MY.UX asks git, gh stands behind the person's own ways as one more to ask, for github.com alone (`helperOf`, `src/main/programs/git.ts`). Nothing is written into git's settings for it, and a terminal's git is as it was.
 - **Whose commits these are:** where git does not know, the commit's tray offers *Use my name from GitHub* (`github.nameMe()`). That writes git's own settings on this computer, the name and the address GitHub gives everybody, which shows no real one, and only what is not there yet.
 
 ## A new repository
 
-`src/main/creating.ts`; on the page `New.tsx`. On the person's own GitHub, made with gh. **Private, unless they choose *Public*;** where it goes and who sees it stands there before it is made.
+`src/main/github/creating.ts`; on the page `New.tsx`. On the person's own GitHub, made with gh. **Private, unless they choose *Public*;** where it goes and who sees it stands there before it is made.
 
 - **An empty one** begins with a README and is fetched like any other.
 - **For a folder that is here already** (`github.loose()`): whatever lies in `github/` and is on no list, made by hand or by an AI. It gets a git where it has none, and its place on GitHub, empty; **nothing of it is sent.** Its files wait to be committed and pushed like any other's, looked through for keys before both. One whose git leads to GitHub already is put on the page as it stands; one whose git leads elsewhere is refused before GitHub is asked.
@@ -180,7 +180,7 @@ On top of the page, over the repositories, and gone by with them under the hand;
 
 ## Commit
 
-`src/main/committing.ts`; on the page the tray under the stop at home (`Commit.tsx`). **Two steps, each asked for by itself:** a commit stays on this computer; only a push sends.
+`src/main/github/committing.ts`; on the page the tray under the stop at home (`Commit.tsx`). **Two steps, each asked for by itself:** a commit stays on this computer; only a push sends.
 
 - **What goes into it** — `github.changes(name)`: every file that waits, new, changed or gone. What stood there when the tray opened is ticked; what somebody makes meanwhile is seen, and waits for a hand. A repository of its own lying inside has no box: git would keep a pointer to it and none of its files. More than a thousand files are not shown but said: as a rule a folder git should leave out.
 - **Laid out at the side, looked through, and only then made** (`laidOut`): git writes the files ticked into its own store under an index of its own, outside the repository; those very bytes are looked through for keys, and a commit is made of them. So nobody can write something in between. The branch is moved only from where it stood: somebody else's commit meanwhile stands, and this one is refused. Refused at any point, the repository is as it was. What was laid ready by hand and not ticked stays laid ready.
@@ -191,18 +191,18 @@ On top of the page, over the repositories, and gone by with them under the hand;
 
 ## A look inside
 
-`src/main/looking.ts`; on the page `Look.tsx`, in the commit's tray and in the history.
+`src/main/github/looking.ts`; on the page `Look.tsx`, in the commit's tray and in the history.
 
 - **The lines of a file** — `github.lines(name, file, commit)`: what goes, red, and what comes, green, with three lines around each place and the number each line has. In a line written anew the words that are other are marked (`piecesBetween`, `src/shared/pieces.ts`, the same that marks a correction). A note's paragraph is one line: it breaks where the window ends. 1,500 lines of a file are told, 4,000 signs of a line; a file over 2 MB, and one that is no text, say so with their size.
 - **The files say how many lines come and go,** up to 400 of them.
-- **Looking writes nothing into the repository.** To compare a file with the last commit git has to write it into its store first; for a look that store is a folder at the side, which reads from the repository's own and goes again (`laidOut`, `src/main/waiting.ts`). Only a commit uses the repository's.
+- **Looking writes nothing into the repository.** To compare a file with the last commit git has to write it into its store first; for a look that store is a folder at the side, which reads from the repository's own and goes again (`laidOut`, `src/main/github/waiting.ts`). Only a commit uses the repository's.
 - **Undo this file** — `github.undo(name, file)`, asked first: it goes back to the last commit, and **what stood there goes into the computer's bin.** Where the bin does not take it, nothing happens. A new file goes into the bin; one that is gone comes back.
 - **Take it back** — `github.takeBack(name, commit)`: the last commit, while GitHub does not have it. Its files wait again as before, nothing in the folder changes, and its words stand ready in the tray, unless others were begun there. One that joins two sides is not taken back. It stands beside the commit in the push's tray and in the history.
 - **The history** (`History.tsx`), beside *About* in a repository opened — `github.history(name, from, after)`, thirty commits a page, counted from the one the first page began with, so that a commit made meanwhile moves nothing; `github.inCommit(name, commit)`: all its words, whose it is, its files. Of one that joins two sides, what it brought to the side it was made on.
 
 ## Push
 
-`src/main/pushing.ts`; the tray under the line (`Push.tsx`).
+`src/main/github/pushing.ts`; the tray under the line (`Push.tsx`).
 
 - **What goes along** — `github.outgoing(name)`: the commits on the branch the repository is on that no branch of GitHub's has, and where they go: `owner/name`, read from the repository's own git; the branch, where it is not the one shown first; whether GitHub has it yet. Commits on other branches stay, and that is said. A repository whose git pushes to another place than it comes from is refused.
 - **What was shown is what goes:** the window hands back the newest commit it showed, and that is pushed, to the branch of the same name, whatever the branch follows. One made meanwhile stays.
@@ -212,10 +212,14 @@ On top of the page, over the repositories, and gone by with them under the hand;
 
 ## The look for keys
 
-`src/main/secrets.ts` — before a commit and before a push, every line that is new is held against the shapes of keys: Claude's, ChatGPT's, Google's, GitHub's, Amazon's, Slack's, Supabase's, Stripe's, Vercel's, npm's, signed passes, private keys, a password in an address, one beside its name. A new `.env` or `id_rsa` counts by its name. **At a push every commit on its way is looked through, whoever made it:** a key taken out again later is still in the one before.
+`src/main/github/secrets.ts` — before a commit and before a push, every line that is new is held against the shapes of keys: Claude's, ChatGPT's, Google's, GitHub's, Amazon's, Slack's, Supabase's, Stripe's, Vercel's, npm's, signed passes, private keys, a password in an address, one beside its name. A new `.env` or `id_rsa` counts by its name. **At a push every commit on its way is looked through, whoever made it:** a key taken out again later is still in the one before.
 
 - **It stops, and says where:** the file, the line, which kind, and how the key begins, never the whole. Then the files are left out, or the person has looked and lets it through. What they let through is exactly that: the window hands back its mark, and another key since then stops it anew.
 - **It knows shapes, not secrets.** One of a shape it does not know goes through, and so does one in a file git does not take for text. Now and then it stops at something harmless; in the 45 commits of MY.UX itself, on 25.12.2026, it did not once.
+
+## In the bar
+
+**Its menu** (`GitHubMenu.tsx`, `docs/the-bar.md`): the home itself, where it is on GitHub, and every repository, each with what waits in it; a press opens it on the page, *+ Add from GitHub* the field for a new one. **The count at its place is in how many of them something waits.** It is there whatever page is looked at, so it asks this computer's own git alone, once a minute while the window is seen, when it is come back to, and at once when the page finds a repository standing otherwise; GitHub itself is asked by the page and the menu.
 
 ## The page
 

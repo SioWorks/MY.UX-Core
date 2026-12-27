@@ -5,6 +5,7 @@ import {
   HOME_ITSELF,
   Panel,
   sameRepository,
+  useAsked,
   usePart,
 } from "@myux/kit";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -77,6 +78,19 @@ export function GitHubPage() {
   }, [all, known, seen, see, opened]);
   const [go, setGo] = useState<{ name: string; tray: Tray } | null>(null);
   const places = useRef(new Map<string, HTMLLIElement>());
+  // asked for by the menu at the tab: one repository, opened where it stands once the list is there; or the field for a new one
+  const place = useAsked();
+  const reached = useRef<number | null>(null);
+  useEffect(() => {
+    if (!place || !now || reached.current === place.at) return;
+    reached.current = place.at;
+    if (place.place === "add") setDoing("add");
+    else {
+      const name = place.place.slice("repository:".length);
+      setOpened(name);
+      requestAnimationFrame(() => places.current.get(name)?.scrollIntoView({ block: "start" }));
+    }
+  }, [place, now]);
   if (unread)
     return (
       <Panel className="github-page empty">

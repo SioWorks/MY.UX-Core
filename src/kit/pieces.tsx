@@ -118,6 +118,34 @@ export function Segments<T extends string>({
   );
 }
 
+/** A row that leads somewhere, as in a place's menu: its sign, its words, and at its end how it stands. */
+export function Entry({
+  sign,
+  end,
+  tone,
+  className,
+  children,
+  ...props
+}: { sign?: ReactNode; end?: ReactNode; tone?: Tone } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" className={cx("mx-entry", className)} {...props}>
+      {sign && <span className="mx-entry-sign">{sign}</span>}
+      <span className="mx-entry-name">{children}</span>
+      {end && <small className={cx("mx-entry-end", tone)}>{end}</small>}
+    </button>
+  );
+}
+
+/** A label over a menu's rows, and at its end the button for one more of them. */
+export function Heading({ action, children }: { action?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="mx-heading">
+      <span className="mx-label">{children}</span>
+      {action}
+    </div>
+  );
+}
+
 /** A short state, coloured by what it means. */
 export function Pill({ tone, children }: { tone?: Tone; children: ReactNode }) {
   return <span className={cx("mx-pill", tone)}>{children}</span>;

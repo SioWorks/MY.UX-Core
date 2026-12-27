@@ -35,12 +35,14 @@ test("the window opens, empty and without rights", async () => {
       "ai",
       "brains",
       "choices",
+      "clipboard",
       "github",
       "home",
       "look",
       "notes",
       "onChange",
       "own",
+      "update",
     ]);
 
     // The window's process is sandboxed by the system. Electron reports this on

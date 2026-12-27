@@ -1,5 +1,6 @@
-import { Panel, Pill } from "@myux/kit";
+import { Panel, Pill, type ToldChange } from "@myux/kit";
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { changedIn, type InTurn, SAID } from "./changed";
 import { Dial } from "./Dial";
 import { useInfo } from "./info";
 import { folded, foldTurns, seen, way } from "./place";
@@ -70,8 +71,28 @@ export function Hollow({ from, to }: { from?: number; to?: number }) {
   );
 }
 
+/** A turn with something new in it since the log was last seen: its answer before its prompt. */
+function ChangedDot({ in: { answer, prompt } }: { in: InTurn }) {
+  const kind = answer ?? prompt;
+  return (
+    kind && (
+      <span className={`logs-ix-changed ${kind}`}>
+        <span className="mx-quiet">{SAID[kind]}</span>
+      </span>
+    )
+  );
+}
+
 /** The log's turns, listed by their first words; a press goes there. */
-export function LogTurns({ path, text }: { path: string; text: string }) {
+export function LogTurns({
+  path,
+  text,
+  changed,
+}: {
+  path: string;
+  text: string;
+  changed?: readonly ToldChange[];
+}) {
   const info = useInfo(path, text);
   const turns = useMemo(() => parseLog(text).turns, [text]);
   const on = seen.use();
@@ -110,6 +131,7 @@ export function LogTurns({ path, text }: { path: string; text: string }) {
             >
               <span className="n">{t.n}</span>
               <span className="w">{written(t) ? firstWords(t.prompt) || "—" : ""}</span>
+              <ChangedDot in={changedIn(t, changed)} />
               {t.prompt && !t.answer && (
                 <span className="logs-row-state now">
                   <span className="mx-quiet">answer to come</span>

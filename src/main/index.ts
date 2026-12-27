@@ -1,8 +1,9 @@
 import { join } from "node:path";
 import { app, BrowserWindow, nativeTheme } from "electron";
 import iris from "../../palettes/iris.json";
-import { comesBack } from "./again";
 import { openBridge } from "./bridge";
+import { comesBack } from "./itself/again";
+import { isWorkshop, setUpWorkshop } from "./itself/workshop";
 
 // THE ENGINE. It starts the program, makes the window, and is the only half
 // that may touch the computer. The window gets no rights of its own: no Node,
@@ -58,6 +59,8 @@ function start(): void {
   void app.whenReady().then(() => {
     openBridge();
     createWindow();
+    // in the Dock two copies carry the same sign
+    if (isWorkshop()) app.dock?.setBadge("W");
     // On macOS a program stays running with no window; its Dock icon opens one again.
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -69,8 +72,10 @@ function start(): void {
   });
 }
 
-// One copy of MY.UX at a time: two copies would read and write the same files,
-// and neither would know of the other.
+// One copy of MY.UX at a time: two copies would read and write the same files
+// in its own place, and neither would know of the other. The workshop has a
+// place of its own, and so counts for itself.
+setUpWorkshop();
 if (app.requestSingleInstanceLock()) {
   start();
 } else {

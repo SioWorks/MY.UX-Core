@@ -41,11 +41,13 @@ export function addedBy(
     fits: addition.fits,
     same: addition.same,
     name: addition.name,
+    told: addition.told,
     View: held(addition.View) ?? addition.View,
     Head: named(addition.Head),
     Side: held(addition.Side),
     Row: named(addition.Row),
     Block: held(addition.Block),
+    Menu: held(addition.Menu),
     Page: held(addition.Page),
     PageSide: held(addition.PageSide),
   };

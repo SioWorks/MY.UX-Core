@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { AGENTS } from "../../src/main/foundation";
+import { AGENTS } from "../../src/main/notes/foundation";
 import { BESIDE_GITHUB, GITHUB_LINE, tellsOfGitHub } from "../../src/shared/github";
 import { withItem, withLine, withoutImport } from "../../src/shared/lines";
 

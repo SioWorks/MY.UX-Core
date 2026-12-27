@@ -10,10 +10,10 @@ import {
   type Release,
   type Releases as ReleasesOf,
   type Standing,
-  TextArea,
   useModel,
   useNewest,
   usePart,
+  Writing,
 } from "@myux/kit";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { some, when } from "./words";
@@ -332,12 +332,13 @@ function Next({
         </section>
         <section aria-label="What is new in it">
           <h3>What is new in it</h3>
-          <TextArea
-            aria-label="What is new in it, in your words"
+          <Writing
+            name={`version:${key}`}
+            label="What is new in it, in your words"
             placeholder="What is new in it, in your words"
             value={words}
             readOnly={busy !== null}
-            onChange={(e) => say({ words: e.target.value })}
+            onChange={(next) => say({ words: next })}
           />
         </section>
       </div>

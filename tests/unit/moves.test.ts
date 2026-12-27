@@ -10,9 +10,15 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Refused } from "../../src/main/guard";
-import { brainHolds, makeFolder, moveEntry, trashBrain, trashEntry } from "../../src/main/moves";
-import { listNotes } from "../../src/main/notes";
+import { Refused } from "../../src/main/disk/guard";
+import {
+  brainHolds,
+  makeFolder,
+  moveEntry,
+  trashBrain,
+  trashEntry,
+} from "../../src/main/notes/moves";
+import { listNotes } from "../../src/main/notes/notes";
 
 let home: string;
 const at = (relative: string) => path.join(home, ...relative.split("/"));

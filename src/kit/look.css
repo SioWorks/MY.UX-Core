@@ -237,6 +237,316 @@ body {
   outline: none;
 }
 
+/* WHERE A TEXT IS WRITTEN, with Correct: the field, and what is drawn over it word for word — the
+   marks, the drop, the gauge that measures both. They take the field's letters and edges from it. */
+.mx-writing {
+  position: relative;
+  display: flex;
+}
+.mx-marks,
+.mx-gauge,
+.mx-stage {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.mx-marks,
+.mx-gauge {
+  position: absolute;
+  inset: 0 0 auto;
+  border: 1px solid transparent;
+  color: transparent;
+  pointer-events: none;
+}
+.mx-marks {
+  bottom: 0;
+  overflow: hidden;
+}
+.mx-marks mark {
+  background: none;
+  color: inherit;
+  border-bottom: 2px solid color-mix(in srgb, var(--mx-accent-text) 70%, transparent);
+}
+.mx-gauge {
+  visibility: hidden;
+}
+.mx-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  color: var(--mx-ink);
+  pointer-events: none;
+}
+.mx-stage span {
+  position: absolute;
+  white-space: pre;
+  will-change: transform, opacity;
+}
+.mx-stage b {
+  display: inline-block;
+  font-weight: inherit;
+}
+/* while the drop is drawn over them, the words and their marks wait underneath */
+.mx-writing.correcting .mx-textarea {
+  color: transparent;
+  caret-color: transparent;
+}
+.mx-writing.correcting .mx-marks {
+  visibility: hidden;
+}
+/* the person's own words, over the place that was corrected */
+.mx-was {
+  position: absolute;
+  z-index: 9;
+  translate: 0 calc(-100% - 2px);
+  max-width: 60%;
+  padding: 2px 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 8px;
+  background: var(--mx-raised);
+  box-shadow:
+    var(--mx-float),
+    inset 0 0 0 1px var(--mx-line);
+  color: var(--mx-dim);
+  font: 400 13px / 1.6 var(--mx-face-text);
+  white-space: pre;
+  pointer-events: none;
+}
+/* what stands of a correction, and the way back */
+.mx-corrected {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  color: var(--mx-dim);
+  font: 500 12.5px var(--mx-face-text);
+  white-space: nowrap;
+  animation: mx-fade var(--mx-move) ease-out both;
+}
+.mx-corrected-back {
+  appearance: none;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--mx-accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+.mx-corrected-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* on its own, what is said stands under the field */
+.mx-writing-field {
+  position: relative;
+  border-radius: var(--mx-radius-small);
+}
+.mx-writing-box > .mx-corrected {
+  margin: 6px 0 0 2px;
+}
+.mx-refused {
+  margin: 8px 0 0;
+  color: var(--mx-now);
+  font-size: 13.5px;
+}
+/* while the AI reads, a light runs round the box */
+@property --mx-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes mx-turn {
+  to {
+    --mx-turn: 360deg;
+  }
+}
+.mx-ring {
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms;
+  background: conic-gradient(
+    from var(--mx-turn),
+    transparent 0 62%,
+    var(--mx-accent) 78%,
+    var(--mx-accent-text) 97%,
+    transparent 100%
+  );
+  mask:
+    linear-gradient(black 0 0) content-box exclude,
+    linear-gradient(black 0 0);
+}
+.reading > .mx-ring,
+.reading > .mx-writing-field > .mx-ring {
+  opacity: 1;
+  animation: mx-turn 1.5s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mx-ring {
+    background: var(--mx-accent-text);
+  }
+}
+
+/* A PLACE'S MENU: rows that lead somewhere, and buttons at its foot */
+.mx-entry {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 0;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+  font: 500 14px var(--mx-face-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--mx-fast);
+}
+.mx-entry:hover {
+  background: var(--mx-soft);
+}
+.mx-entry-sign {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--mx-dim);
+}
+.mx-entry-sign > svg {
+  width: 18px;
+  height: 18px;
+}
+.mx-entry-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mx-entry-end {
+  flex: none;
+  max-width: 58%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 12.5px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.mx-entry-end.now {
+  color: var(--mx-now);
+}
+.mx-entry-end.good {
+  color: var(--mx-good);
+}
+.mx-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+}
+.mx-heading > button {
+  min-height: 30px;
+  padding: 3px 13px;
+  font-size: 13px;
+}
+
+/* A TEXT asked about by a right-click: what is meant lies in light, and flashes once it is copied */
+.mx-meant {
+  position: fixed;
+  z-index: 45;
+  pointer-events: none;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--mx-accent) 20%, transparent);
+  animation: mx-fade var(--mx-fast) ease-out both;
+  transition: background-color var(--mx-fast);
+}
+.mx-meant.whole {
+  border-radius: 8px;
+  box-shadow: inset 2px 0 0 var(--mx-accent-text);
+}
+.mx-meant.done {
+  background: color-mix(in srgb, var(--mx-good) 34%, transparent);
+}
+
+/* THE MENU, where it was asked for */
+.mx-menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: var(--mx-radius-inner);
+  background: var(--mx-raised);
+  border: 1px solid var(--mx-line);
+  box-shadow: var(--mx-float);
+  transform-origin: top left;
+  animation: mx-pop var(--mx-move) var(--mx-spring) both;
+}
+.mx-menu-item {
+  appearance: none;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  padding: 8px 12px;
+  text-align: left;
+  font: 400 14px var(--mx-face-text);
+  color: var(--mx-text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  animation: mx-rise var(--mx-move) var(--mx-spring) both;
+}
+.mx-menu-item:nth-child(2) {
+  animation-delay: 25ms;
+}
+.mx-menu-item:nth-child(3) {
+  animation-delay: 50ms;
+}
+.mx-menu-item:nth-child(4) {
+  animation-delay: 75ms;
+}
+/* rows of choices in it */
+.mx-menu-rows:not(:first-child) {
+  margin: 5px 0;
+  padding: 4px 0;
+  border: solid var(--mx-line);
+  border-width: 1px 0;
+}
+.mx-menu-item:focus,
+.mx-menu-item:hover,
+.mx-menu-item[data-chosen] {
+  outline: none;
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+}
+.mx-menu-item > svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--mx-dim);
+}
+.mx-menu-side {
+  margin-left: auto;
+  padding-left: 18px;
+  color: var(--mx-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mx-menu-item[disabled] {
+  background: none;
+  opacity: 0.45;
+  cursor: default;
+}
+
 .mx-pill {
   display: inline-flex;
   align-items: center;

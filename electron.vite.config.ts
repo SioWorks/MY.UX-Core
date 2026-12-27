@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "electron-vite";
@@ -27,7 +28,8 @@ export default defineConfig(({ mode }) => ({
     },
     // Every font stays a file of its own: the window's safety rules (its CSP) refuse one packed into the page.
     build: { assetsInlineLimit: 0 },
-    server: { port: 4760, strictPort: true },
+    // the workshop is served beside the MY.UX that is used (`src/main/itself/workshop.ts`)
+    server: { port: existsSync("WORKSHOP.md") ? 4761 : 4760, strictPort: true },
     plugins: [react()],
   },
 }));

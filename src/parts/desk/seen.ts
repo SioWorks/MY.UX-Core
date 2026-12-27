@@ -1,4 +1,5 @@
 import type { NoteEntry } from "@myux/kit";
+import { useCallback, useState } from "react";
 
 // WHAT WAS LOOKED AT: when each note was last opened here. A note changed
 // after that — or after the Desk first opened on this computer — carries the
@@ -24,10 +25,42 @@ export function readSeen(key: string): Seen {
   return fresh;
 }
 
+/** Said when something was looked at: what counts the changed notes counts again. */
+export const SEEN = "myux:desk:seen";
+
+export function writeSeen(key: string, seen: Seen): void {
+  localStorage.setItem(key, JSON.stringify(seen));
+  window.dispatchEvent(new Event(SEEN));
+}
+
 /** Whether a note changed outside since it was last looked at here. */
 export function changedSince(entry: NoteEntry, seen: Seen): boolean {
   return (
     entry.kind === "note" &&
     (entry.changed ?? 0) > (seen.notes[entry.path] ?? seen.since) + LOOK_SLACK
   );
+}
+
+/** The same for the Desk's page: read once, kept with every look. */
+export function useSeen(home: string) {
+  const key = seenKey(home);
+  const [seen, setSeen] = useState<Seen>(() => readSeen(key));
+  const keepSeen = useCallback(
+    (change: (notes: Record<string, number>) => Record<string, number>) =>
+      setSeen((s) => {
+        const next = { since: s.since, notes: change({ ...s.notes }) };
+        writeSeen(key, next);
+        return next;
+      }),
+    [key],
+  );
+  const markSeen = useCallback(
+    (paths: string[]) =>
+      keepSeen((n) => {
+        for (const p of paths) n[p] = Date.now();
+        return n;
+      }),
+    [keepSeen],
+  );
+  return { seen, keepSeen, markSeen };
 }

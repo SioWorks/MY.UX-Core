@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import type { Asked } from "../../src/main/github";
-import type { askProgram, Said } from "../../src/main/programs";
-import { keepTaking, readProposals, whyNotTaken } from "../../src/main/taking";
+import type { Asked } from "../../src/main/github/github";
+import { keepTaking, readProposals, whyNotTaken } from "../../src/main/github/taking";
+import type { askProgram, Said } from "../../src/main/programs/programs";
 import { proposalsOf } from "../github/answers";
 
 // What others made, taken in: GitHub's answer read, the lines of what is proposed, and what goes

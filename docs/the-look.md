@@ -2,11 +2,11 @@
 
 **What MY.UX looks like, and the rules it keeps.** Every colour comes from a palette, a file in `palettes/`; every other value is in one file the kit owns, `src/kit/look.css`; every part takes its look from the kit's pieces (`src/kit/pieces.tsx`) and never styles them itself — so a change to the look reaches every part at once.
 
-**In one line:** a soft ground with one large rounded frame on it; cards with big round corners, cards inside cards; the places in a glass bar on top, each with its sign, the place you are in held by a curve that glides beneath it; the look's dropdown at the top right — light or dark, the palette, a picture behind; a large greeting on the deck, and no heading on a part's page — the bar already says where you are; space used with care, the work starting right under the bar; figures large in the same plain face; one bright tile, in the palette's colour, for what matters now; colour only where it means something. **Light and dark,** following the computer unless the person chooses.
+**In one line:** a soft ground with one large rounded frame on it; cards with big round corners, cards inside cards; one frame on top that holds the places and comes down into their menus (`docs/the-bar.md`); the look's menu in it — light or dark, the palette, a picture behind; a large greeting on the deck, and no heading on a part's page — the bar already says where you are; space used with care, the work starting right under the bar; figures large in the same plain face; one bright tile, in the palette's colour, for what matters now; colour only where it means something. **Light and dark,** following the computer unless the person chooses.
 
 ## Light, dark, and the palettes
 
-**The look's dropdown,** at the top right, holds the choice, in the open: light, dark, or as the computer is set; **Auto** and the five palettes, each shown in its own colour; and the picture behind. The choice is kept in `my.ux.json` as `"look": { "palette", "mode", "picture", "soft", "quiet" }` and travels with the home (`docs/the-home.md`). Left to the computer, MY.UX turns as the computer turns. A palette or a mode chosen washes over the window in a circle from where it was pressed.
+**The look's menu,** in the bar, holds the choice, in the open: light, dark, or as the computer is set; **Auto** and the five palettes, each shown in its own colour; and the picture behind. The choice is kept in `my.ux.json` as `"look": { "palette", "mode", "picture", "soft", "quiet" }` and travels with the home (`docs/the-home.md`). Left to the computer, MY.UX turns as the computer turns. A palette or a mode chosen washes over the window in a circle from where it was pressed.
 
 **A picture behind,** your own: *Choose a picture…* opens the file window; the picture is kept in the home's `look/`, as a JPEG no wider than 2880 points, so it travels with the home. It lies behind the frame, which turns to frosted glass over it. **Soft** blurs it, **Quiet** lays the ground's colour over it, both kept with the look. *Remove* takes it away; the file stays in `look/`.
 
@@ -68,15 +68,28 @@ In the look they are `--mx-<role>` (`lineStrong` is `--mx-line-strong`), laid on
 
 Both under the SIL Open Font Licence. **MY.UX needs no internet to look right.** Every font stays a file of its own in the build (`assetsInlineLimit: 0`): the window's safety rules refuse a font packed into the page as text.
 
+## A right-click on a text
+
+**Copy, Paste and Correct, in every text of MY.UX** (`src/renderer/src/TextMenu.tsx`), made once, so that a part has it without asking.
+
+- **What it works on: what is chosen.** Where nothing is, or the pointer is elsewhere, **the paragraph under the pointer** — a line of the text — which lies in light, so that it is seen before it is pressed. The menu opens under it. An empty line holds nothing to copy or correct.
+- **Where one writes** — a note, a prompt, the words for a commit or a version — all three. **A field of one line,** a name or the search: Copy and Paste, for a name has nothing to correct. **The field of a key: Paste alone,** so that a key never comes out of it. **Where one only reads** — an earlier prompt, an answer, a README, MY.UX's own files: Copy.
+- **Left alone:** what somebody else answers — a file's row and its colours (`docs/the-desk.md`) — and what is pressed: a button, a tab, a menu.
+- **The field keeps its keys** while the menu is open: a name being typed is not left by asking. Up and down choose, Enter does it, Esc closes; any other key closes it and goes on to the field.
+- **Copied, the light turns green for a moment. Pasted, the words stand where the pointer was,** or over what was chosen, and one step of undo takes them back. **Correct** is that of `docs/the-ai.md`: in a field as in a prompt (`src/kit/Writing.tsx`), in a note as the Desk draws it (`docs/the-desk.md`).
+- **A Mac chooses the word under the pointer by itself at a right-click.** What was chosen before the press is kept, and stands again.
+
+**Checked:** `tests/window/texts.spec.ts` — the paragraph lit and copied, chosen words, an empty line, pasted and undone, with the keys, closed four ways; a part of a prompt; an earlier prompt and an answer; a name still being typed after a paste; a key never copied; a file's row and a button left alone. `tests/unit/texts.test.ts` — which paragraph is meant; corrected part by part.
+
 ## The pieces
 
-`Panel` — a card: a label, a title, a hint at its corner; `glow` fills it with the palette's colour, for the one thing that matters now · `Label` — `live` with a breathing dot · `Title` · `Button` — round; `main` for the one main action of a screen · `Field`, `Select`, `TextArea` — on the nest's ground · `Segments` — a few ways to see one thing in a capsule, the one pressed filled; `note` says beside a name what is to be known before it is pressed · `Pill` — a short state on its own soft tint, coloured by a `Tone`: good, ai, now, needs, info · `Count` — a short count, as on a tab · `Figure` — a large number.
+`Panel` — a card: a label, a title, a hint at its corner; `glow` fills it with the palette's colour, for the one thing that matters now · `Label` — `live` with a breathing dot · `Title` · `Button` — round; `main` for the one main action of a screen · `Field`, `Select`, `TextArea` — on the nest's ground · `Segments` — a few ways to see one thing in a capsule, the one pressed filled; `note` says beside a name what is to be known before it is pressed · `Pill` — a short state on its own soft tint, coloured by a `Tone`: good, ai, now, needs, info · `Count` — a short count, as on a tab · `Figure` — a large number · `Entry` — a row that leads somewhere, as in a place's menu: its sign, its words, how it stands at its end · `Heading` — a label over such rows, and at its end the button for one more.
 
 ## Corners, space
 
 `--mx-radius-frame` 32 px for the frame · `--mx-radius` 24 px for a card · `--mx-radius-inner` 16 px inside a card · `--mx-radius-small` 12 px for fields and rows · `--mx-round` for capsules and buttons. Spaces from 4 to 32 px. **In light, a card lifts with a soft shadow; in dark, with a lighter surface.**
 
-**In a narrower window the top bar gives way in steps:** under 1100 px the names go and their signs stay; under 900 the time goes, and the menus hang from the bar's own end; under 740 the places draw closer.
+**Where there is less room the bar gives way in steps:** `docs/the-bar.md`.
 
 ## Motion — three speeds
 
@@ -86,11 +99,11 @@ Both under the SIL Open Font Licence. **MY.UX needs no internet to look right.**
 | `--mx-move` | 340 ms, on a spring's curve | a move between states; cards arriving, one after another |
 | `--mx-breath` | 8 s | the ambient breath: the live dot |
 
-**What moves:** the curve under the bar glides to the place pressed, and its edge lands with a short glow; a menu pops open from where it was pressed, its rows rising one after another; a count that changes ticks; a palette or mode chosen washes over the window from the pointer.
+**What moves:** the bar's frame comes down into a menu and glides on to the next place, its rows rising one after another (`docs/the-bar.md`); a right-click's menu pops open from where it was pressed; a count that changes ticks; a palette or mode chosen washes over the window from the pointer.
 
 **A correction is the one motion made for itself — the drop** (`docs/the-logs.md`): the wrong words come loose and fall, the right ones drop into their place. Longer than the three speeds, since it is there to be watched, and ended by any key.
 
-**Things only move and fade** — what the graphics card does for free. **A move between places keeps its place:** the shell carries the change across (the browser's view transitions). **"Reduce motion",** on every system, stops all of it: checked in the real window.
+**Things only move and fade** — what the graphics card does for free. The one outline drawn anew while it moves is the bar's, and only then. **A move between places keeps its place:** the shell carries the change across (the browser's view transitions). **"Reduce motion",** on every system, stops all of it: checked in the real window.
 
 ## How it is checked
 

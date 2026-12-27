@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { keepOwn, OWN } from "../../src/main/own";
+import { keepOwn, OWN } from "../../src/main/notes/own";
 import { tallyOf } from "../../src/shared/written";
 
 // MY.UX'S OWN FILES: read as they stand; met for the first time nothing is marked; after an

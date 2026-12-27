@@ -781,56 +781,40 @@
   background: var(--mx-raised);
   color: var(--mx-ink);
 }
-.desk-tree.desk-drop,
 .desk-item.desk-drop {
   background: var(--mx-tint-accent);
   outline: 1px dashed var(--mx-accent-text);
   outline-offset: -1px;
 }
+/* where a dragged row will stand: a line with a point at its start, between the two */
+.desk-item.desk-dragged {
+  opacity: 0.4;
+}
+.desk-before,
+.desk-after {
+  position: relative;
+}
+.desk-before::before,
+.desk-after::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  height: 9px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 4.5px 50%, var(--mx-accent-text) 4.5px, transparent 5px),
+    linear-gradient(var(--mx-accent-text), var(--mx-accent-text)) 4px 50% / 100% 3px no-repeat;
+}
+.desk-before::before {
+  top: -5.5px;
+}
+.desk-after::before {
+  bottom: -5.5px;
+}
 
-/* a row's actions, where they were asked for */
-.desk-menu {
-  position: fixed;
-  z-index: 50;
-  min-width: 190px;
-  display: flex;
-  flex-direction: column;
-  padding: 6px;
-  border-radius: var(--mx-radius-inner);
-  background: var(--mx-raised);
-  border: 1px solid var(--mx-line);
-  box-shadow: var(--mx-float);
-  transform-origin: top left;
-  animation: mx-pop var(--mx-move) var(--mx-spring) both;
-}
-.desk-menu-item {
-  appearance: none;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  padding: 8px 12px;
-  text-align: left;
-  font: 400 14px var(--mx-face-text);
-  color: var(--mx-text);
-  cursor: pointer;
-  animation: mx-rise var(--mx-move) var(--mx-spring) both;
-}
-.desk-menu-item:nth-child(2) {
-  animation-delay: 25ms;
-}
-.desk-menu-item:nth-child(3) {
-  animation-delay: 50ms;
-}
-.desk-menu-item:nth-child(4) {
-  animation-delay: 75ms;
-}
 /* a file's colours in its menu: the background's eight, the name's eight, and none */
-.desk-menu-rows:not(:first-child) {
-  margin: 5px 0;
-  padding: 4px 0;
-  border: solid var(--mx-line);
-  border-width: 1px 0;
-}
 .desk-colours {
   padding: 6px 12px 8px;
   animation: mx-rise var(--mx-move) var(--mx-spring) both;
@@ -886,12 +870,6 @@
 .desk-colour:focus-visible {
   outline: 2px dashed var(--mx-accent-text);
   outline-offset: 2px;
-}
-.desk-menu-item:hover,
-.desk-menu-item:focus {
-  outline: none;
-  background: var(--mx-nest);
-  color: var(--mx-ink);
 }
 .desk-confirm {
   display: flex;
@@ -1080,9 +1058,181 @@
   margin-right: 0.4em;
   color: var(--mx-dim);
 }
+/* what changed from outside since the note was last seen, in the colours of a change: added, changed, deleted */
+.desk-editor .cm-line.cm-changed {
+  --kind: var(--mx-good);
+  margin-left: -13px;
+  padding-left: 10px;
+  border-left: 3px solid var(--kind);
+  border-radius: 3px 8px 8px 3px;
+  background: color-mix(in srgb, var(--kind) 11%, transparent);
+}
+.desk-editor .cm-line.cm-changed.changed {
+  --kind: var(--mx-now);
+}
+.desk-editor .cm-changed-now {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--mx-now) 16%, transparent);
+}
+.desk-editor .cm-changed-out {
+  margin-left: -13px;
+}
+.desk-editor .cm-changed-out > div {
+  padding-left: 10px;
+  border-left: 3px dashed var(--mx-needs);
+  border-radius: 3px 8px 8px 3px;
+  background: color-mix(in srgb, var(--mx-needs) 11%, transparent);
+  color: var(--mx-dim);
+}
+.desk-editor.live .cm-changed-out > .point::before {
+  content: "•";
+  display: inline-block;
+  width: 1.2em;
+}
+.desk-editor .cm-changed-was {
+  margin-right: 0.35em;
+  color: var(--mx-needs);
+}
+/* the words that are gone are drawn, not written into the page: copied, only the note's own come along */
+.desk-editor :is(.cm-changed-out, .cm-changed-was) del::before {
+  content: attr(data-read);
+}
+.desk-editor.source :is(.cm-changed-out, .cm-changed-was) del::before {
+  content: attr(data-was);
+}
 .desk-editor.source .cm-content {
   font-family: var(--mx-face-label);
   font-size: calc(var(--desk-size, 15px) - 1px);
+}
+
+/* a correction in the note: the words being read lie in a moving light; a corrected place is underlined, the
+   person's own words over it when it is pointed at; the wrong word falls out and the right one drops in */
+.desk-editor .cm-reading {
+  border-radius: 4px;
+  background:
+    linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--mx-accent-text) 34%, transparent) 50%,
+      transparent 70%
+    )
+    0 0 / 260% 100%;
+  animation: desk-reading 1.5s linear infinite;
+}
+@keyframes desk-reading {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.desk-editor .cm-corrected {
+  position: relative;
+  border-bottom: 2px solid color-mix(in srgb, var(--mx-accent-text) 70%, transparent);
+}
+.desk-editor .cm-corrected:hover::after {
+  content: attr(data-was);
+  position: absolute;
+  z-index: 9;
+  left: 0;
+  bottom: calc(100% + 3px);
+  max-width: 320px;
+  padding: 2px 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 8px;
+  background: var(--mx-raised);
+  box-shadow:
+    var(--mx-float),
+    inset 0 0 0 1px var(--mx-line);
+  color: var(--mx-dim);
+  font: 400 13px / 1.6 var(--mx-face-text);
+  text-decoration: line-through;
+  white-space: pre;
+  pointer-events: none;
+}
+.desk-editor .cm-corrected[data-added]:hover::after {
+  text-decoration: none;
+}
+.desk-editor .cm-corrected.arrives {
+  display: inline-block;
+  white-space: pre-wrap;
+  animation:
+    desk-arrives 1s ease-out calc(240ms + var(--turn) * var(--drop-step)) both,
+    desk-room 420ms var(--mx-spring) calc(200ms + var(--turn) * var(--drop-step)) both;
+}
+/* the words after it keep the old one's room until it falls */
+@keyframes desk-room {
+  from {
+    margin-right: var(--room);
+  }
+  to {
+    margin-right: 0;
+  }
+}
+@keyframes desk-arrives {
+  0% {
+    opacity: 0;
+    color: var(--mx-accent-text);
+    transform: translateY(-30px);
+  }
+  34% {
+    opacity: 1;
+    transform: translateY(3px);
+  }
+  46% {
+    transform: translateY(-1px);
+  }
+  70% {
+    color: var(--mx-accent-text);
+    transform: none;
+  }
+}
+.desk-editor .cm-fell {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  pointer-events: none;
+}
+/* as high as a word, so that what falls begins where it stood */
+.desk-editor .cm-fell::before {
+  content: "\200b";
+}
+.desk-editor .cm-falls {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-weight: inherit;
+  white-space: pre;
+  color: var(--mx-needs);
+  transform-origin: 0 100%;
+  animation: desk-fell 760ms ease-out calc(var(--turn) * var(--drop-step)) both;
+}
+@keyframes desk-fell {
+  0% {
+    color: inherit;
+  }
+  32% {
+    opacity: 1;
+    transform: rotate(var(--lean));
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(120px) rotate(calc(var(--lean) * 2.6));
+  }
+}
+.desk-foot .mx-corrected {
+  margin-left: 0;
+}
+.desk-foot .mx-corrected.desk-no {
+  color: var(--mx-now);
+  white-space: normal;
+}
+.desk-reading {
+  color: var(--mx-accent-text);
+  font: 500 12.5px var(--mx-face-text);
 }
 
 /* the [[ picker */
@@ -1175,6 +1325,65 @@
   margin: 0;
   color: var(--mx-ink);
 }
+/* over a note opened after a change from outside: how much, and the way from place to place */
+.desk-changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 6px 7px 6px 15px;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+  font: 500 13.5px var(--mx-face-text);
+}
+.desk-changed b {
+  font-weight: 600;
+}
+.desk-changed-count::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.desk-changed-count.added {
+  color: var(--mx-good);
+}
+.desk-changed-count.changed {
+  color: var(--mx-now);
+}
+.desk-changed-count.deleted {
+  color: var(--mx-needs);
+}
+.desk-changed-do {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.desk-changed-button {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mx-soft);
+  color: var(--mx-ink);
+  cursor: pointer;
+}
+.desk-changed-button:hover {
+  background: var(--mx-raised);
+}
+.desk-changed-button > svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* over a file MY.UX wrote in: what it did, why, and the person's yes */
 .desk-wrote-bar {
   display: flex;
@@ -1477,4 +1686,37 @@
 .desk-note-name > [data-own~="background"] {
   padding: 2px 11px;
   border-radius: 9px;
+}
+
+/* THE DESK'S MENU: every brain in its own colour, as on the spine */
+.desk-menu-brains {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 8px;
+}
+.desk-menu-brain {
+  appearance: none;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 11px 13px 12px;
+  border: 0;
+  border-radius: var(--mx-radius-small);
+  background: var(--brain);
+  color: var(--mx-accent-ink);
+  font: 600 14px var(--mx-face-text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--mx-move) var(--mx-spring);
+}
+.desk-menu-brain:hover {
+  transform: translateY(-2px);
+}
+.desk-menu-brain span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-menu-brain b {
+  font: 600 24px / 1 var(--mx-face-text);
 }

@@ -37,7 +37,7 @@ test("the API: a key added, tried, kept locked on this computer, and a model cho
 
   // Between the clock and the look; without a key there is nothing to choose.
   const order = await page
-    .locator(".shell-top > *")
+    .locator(".shell-ends > *")
     .evaluateAll((all) => all.map((e) => e.textContent ?? ""));
   expect(order.indexOf("API")).toBe(order.indexOf("Look") - 1);
   await api(page).click();
@@ -87,10 +87,10 @@ test("the API: a key added, tried, kept locked on this computer, and a model cho
     await sized(app, width, 700);
     const at = await page.evaluate(() => {
       const box = (e: Element) => e.getBoundingClientRect();
-      const across = [...document.querySelectorAll(".shell-top > :not(nav), .shell-tab")]
+      const across = [...document.querySelectorAll(".shell-name, .shell-tab, .shell-ends > *")]
         .map(box)
         .filter((b) => b.width > 0);
-      const menu = box(document.querySelector(".shell-drop-menu") as Element);
+      const menu = box(document.querySelector(".shell-pour") as Element);
       return {
         over: across.filter((b, i) => i > 0 && b.left < (across[i - 1]?.right ?? 0) - 1).length,
         out: across.filter((b) => b.right > innerWidth).length,
@@ -172,7 +172,7 @@ test("Correct: the drop, the places marked, Put mine back; Copy", async () => {
   const turn = note.getByRole("region", { name: "Turn 2" });
   const prompt = turn.getByRole("textbox", { name: `Prompt ${2}` });
   const correct = turn.getByRole("button", { name: /^(Correct|Reading|Correcting)$/ });
-  const stage = turn.locator(".logs-stage");
+  const stage = turn.locator(".mx-stage");
 
   // Every prompt can be copied, as it was written; only the one being written is corrected.
   const first = note.getByRole("region", { name: "Turn 1" });
@@ -211,7 +211,7 @@ test("Correct: the drop, the places marked, Put mine back; Copy", async () => {
   expect((await stood(app)).asked.at(-1)).toMatchObject({ model: "claude-haiku-5-5", text: WAS });
 
   // The marks lie word for word under the field.
-  const marks = turn.locator(".logs-marks mark");
+  const marks = turn.locator(".mx-marks mark");
   await expect(marks).toHaveText(["I", "than", ",", "can", "the", "grammar"]);
   // what can be done stands within the box's width
   const right = async (of: Locator) => {
@@ -219,19 +219,19 @@ test("Correct: the drop, the places marked, Put mine back; Copy", async () => {
     return b ? b.x + b.width : Number.NaN;
   };
   const back = turn.getByRole("button", { name: "Put mine back" });
-  expect(await right(back)).toBeLessThanOrEqual((await right(turn.locator(".logs-write"))) + 1);
+  expect(await right(back)).toBeLessThanOrEqual((await right(turn.locator(".mx-writing"))) + 1);
   const [field, under] = await Promise.all([
     prompt.evaluate((e) => e.scrollHeight),
-    turn.locator(".logs-marks").evaluate((e) => e.scrollHeight),
+    turn.locator(".mx-marks").evaluate((e) => e.scrollHeight),
   ]);
   expect(Math.abs(field - under)).toBeLessThanOrEqual(2);
   const at = await marks.last().boundingBox();
   if (!at) throw new Error("the mark has no place");
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
-  await expect(turn.locator(".logs-was")).toHaveText("gramar");
+  await expect(turn.locator(".mx-was")).toHaveText("gramar");
   await page.screenshot({ path: test.info().outputPath(`corrected-${process.platform}.png`) });
   await page.mouse.move(at.x + at.width / 2, at.y + 200);
-  await expect(turn.locator(".logs-was")).toHaveCount(0);
+  await expect(turn.locator(".mx-was")).toHaveCount(0);
 
   // Nothing in the file before Save. Written on, the marks go along; Put mine back leaves what is new.
   expect(readFileSync(file, "utf8")).toBe(saved);
@@ -308,16 +308,16 @@ test("a new log's first prompt is corrected too", async () => {
   await prompt.fill(long);
   await prompt.evaluate((e) => e.scrollTo(0, 300));
   await draft.getByRole("button", { name: "Correct", exact: true }).click();
-  await expect(draft.locator(".logs-stage")).toBeVisible();
+  await expect(draft.locator(".mx-stage")).toBeVisible();
   await page.waitForTimeout(700);
   await page.screenshot({ path: test.info().outputPath(`draft-${process.platform}.png`) });
-  await expect(draft.locator(".logs-stage")).toHaveCount(0);
+  await expect(draft.locator(".mx-stage")).toHaveCount(0);
   await expect(prompt).toHaveValue(Array.from({ length: 40 }, () => IS).join("\n\n"));
   await expect(draft).toContainText("240 corrected");
   expect(await prompt.evaluate((e) => e.scrollTop)).toBe(300);
   const [field, under] = await Promise.all([
     prompt.evaluate((e) => [e.scrollHeight, e.scrollTop]),
-    draft.locator(".logs-marks").evaluate((e) => [e.scrollHeight, e.scrollTop]),
+    draft.locator(".mx-marks").evaluate((e) => [e.scrollHeight, e.scrollTop]),
   ]);
   expect(under).toEqual(field);
   await page.screenshot({ path: test.info().outputPath(`draft-after-${process.platform}.png`) });

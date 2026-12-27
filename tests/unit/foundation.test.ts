@@ -2,16 +2,16 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Refused } from "../../src/main/disk/guard";
 import {
   AGENTS,
   CLAUDE,
   foundationSet,
   makeFoundation,
   readFoundation,
-} from "../../src/main/foundation";
-import { Refused } from "../../src/main/guard";
-import { moveEntry } from "../../src/main/moves";
-import { allNotes, pointedFrom } from "../../src/main/notes";
+} from "../../src/main/notes/foundation";
+import { moveEntry } from "../../src/main/notes/moves";
+import { allNotes, pointedFrom } from "../../src/main/notes/notes";
 
 let home: string;
 const at = (relative: string) => path.join(home, ...relative.split("/"));

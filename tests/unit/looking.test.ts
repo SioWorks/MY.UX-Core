@@ -13,9 +13,9 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { keepCommitting } from "../../src/main/committing";
-import { keepRepositories } from "../../src/main/fetching";
-import { keepLooking, linesIn } from "../../src/main/looking";
+import { keepCommitting } from "../../src/main/github/committing";
+import { keepRepositories } from "../../src/main/github/fetching";
+import { keepLooking, linesIn } from "../../src/main/github/looking";
 import type { FileLines } from "../../src/shared/github";
 import { type MadeUpGitHub, madeUpGitHub } from "../github/github";
 

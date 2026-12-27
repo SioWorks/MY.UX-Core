@@ -50,11 +50,11 @@ test("the Desk: a brain, a note, saving, and changes from outside", async () => 
   await expect(note).toBeVisible();
   const file = path.join(home, "brains", "Work", "today.md");
   expect(readFileSync(file, "utf8")).toBe("");
-  // The Desk's count on its tab follows: one note.
+  // Its place counts what changed outside: the person's own note is none of it.
   const tab = page
     .getByRole("navigation", { name: "MY.UX" })
     .getByRole("button", { name: /^Desk/ });
-  await expect(tab).toHaveText("Desk1");
+  await expect(tab).toHaveText("Desk");
 
   await writeOver(note, "written by hand");
   await expect(page.getByText("Not saved")).toBeVisible();
@@ -259,6 +259,14 @@ test("the tree: folders, renaming and moving with links mended, the bin, the dot
   expect(read("plan.md")).toBe("See [palette](palette.md) and [[day]].\n");
   expect(read("palette.md")).toBe("Back to [plan](plan.md).\n");
 
+  // the tree stands in its new order first: rows that move while a note is in the hand are no
+  // longer where it aimed
+  await expect
+    .poll(async () => {
+      const at = async (name: string) => (await row(name).boundingBox())?.y ?? 0;
+      return (await at("palette")) > (await at("day"));
+    })
+    .toBe(true);
   // Dragged onto a folder: into it. A link by name still leads, so nothing is written.
   await row("day").dragTo(row("Ideas"));
   await expect(said).toHaveText("Moved.");

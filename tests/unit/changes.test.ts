@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { marksOf, movedTo, putBack } from "../../src/parts/logs/changes";
+import { marksOf, movedTo, putBack } from "../../src/kit/changes";
 import { piecesBetween } from "../../src/shared/pieces";
 
 // WHAT A CORRECTION CHANGED: the pieces give back both texts; every change can be pointed at; the

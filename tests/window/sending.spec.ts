@@ -151,6 +151,43 @@ test("a commit from the stop at home, a push from the line: each asked for by it
   await app.close();
 });
 
+test("in the bar: in how many something waits, which, and the way there", async () => {
+  const { app, page } = await start();
+  const place = page.getByRole("navigation", { name: "MY.UX" }).getByRole("button", {
+    name: /^GitHub/,
+  });
+  const menu = page.getByRole("dialog", { name: "GitHub", exact: true });
+  await expect(place).toHaveText("GitHub");
+  write("README.md", "# Beans\n\nBed by bed.\n");
+  await back(page);
+  await expect(place).toHaveText("GitHub1");
+  // from another page the menu leads to it, opened
+  await page.getByRole("button", { name: "Deck", exact: true }).click();
+  await place.hover();
+  await expect(menu.getByRole("button", { name: /^beans/ })).toContainText("1 file to commit");
+  await settled(page);
+  await page.screenshot(picture("menu"));
+  await menu.getByRole("button", { name: /^beans/ }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(beans(page)).toContainText("Last changes");
+  // committed and pushed, nothing waits any more
+  await beans(page).getByRole("button", { name: "Commit in beans" }).click();
+  await words(page).fill("Bed by bed");
+  await commits(page).getByRole("button", { name: "Commit 1 file" }).click();
+  await beans(page).getByRole("button", { name: "1 to push" }).click();
+  await expect(place).toHaveText("GitHub1");
+  await pushes(page).getByRole("button", { name: "Push 1 commit" }).click();
+  await expect(place).toHaveText("GitHub");
+  // and the field for another is a press away from anywhere
+  await page.getByRole("button", { name: "Deck", exact: true }).click();
+  await place.hover();
+  await menu.getByRole("button", { name: "+ Add from GitHub" }).click();
+  await expect(
+    page.getByRole("textbox", { name: "The repository's link on GitHub" }),
+  ).toBeVisible();
+  await app.close();
+});
+
 test("something that looks like a key stops both; left out, or looked at and let through", async () => {
   const { app, page } = await start();
   write("notes.md", `One\n${KEY}\n`);
@@ -237,12 +274,19 @@ test("Write it for me: only when pressed, only what is ticked, and nothing where
   expect(asked?.text).not.toContain("Not to be told");
   // it is the person's to change, and nothing is committed by it
   expect(here()).toEqual(["The first"]);
+  // written by hand, it is corrected by a right-click, as any text is
+  await words(page).fill("The second bed is sown, and i cann see it");
+  await words(page).click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^Correct/ }).click();
+  await expect(words(page)).toHaveValue("The second bed is sown, and I can see it");
+  await expect(commits(page)).toContainText("2 corrected");
+  const sent = (await stood(app)).asked.length;
   await words(page).fill("The second bed is sown, in rain");
 
   write("beds/two.md", `Two rows of beans\n${KEY}\n`);
   await ask.click();
   await expect(commits(page).getByRole("status")).toContainText("nothing was sent");
-  expect((await stood(app)).asked).toHaveLength(before + 1);
+  expect((await stood(app)).asked).toHaveLength(sent);
   await expect(words(page)).toHaveValue("The second bed is sown, in rain");
   write("beds/two.md", "Two rows of beans\n");
   await commits(page).getByRole("button", { name: "Commit 1 file" }).click();

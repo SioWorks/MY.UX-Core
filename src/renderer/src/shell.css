@@ -46,101 +46,237 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mx-ink) 10%, transparent);
 }
 
-/* a capsule: things that belong together, on one rounded ground */
-.shell-cap {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px;
-  border-radius: var(--mx-round);
-  background: var(--mx-card);
-  box-shadow: var(--mx-lift);
-}
-
-/* the top bar */
+/* THE TOP BAR, one frame: its outline is drawn (bar/outline.ts) — the frame, and what pours out of it */
 .shell-top {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: var(--mx-space-3);
+  position: relative;
+  z-index: 30;
+  height: 60px;
   min-width: 0;
 }
-.shell-brand {
-  gap: 10px;
-  padding-right: 18px;
+.shell-ground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
 }
-.shell-brand b {
-  font: 600 16px var(--mx-face-text);
-  color: var(--mx-ink);
-  letter-spacing: 0.02em;
+.shell-ground .fill {
+  fill: var(--mx-card);
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.22));
+}
+.shell-ground .edge {
+  fill: none;
+  stroke: var(--mx-line-strong);
+  stroke-width: 1;
+}
+.shell-ground .light {
+  fill: none;
+  stroke: var(--mx-accent-text);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px var(--mx-accent-text)) drop-shadow(0 0 12px var(--mx-accent));
+}
+:root[data-mode="light"] .shell-ground .light {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--mx-accent) 45%, transparent));
+}
+.shell-row {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  column-gap: 10px;
+  padding: 0 14px 0 86px;
+}
+.shell-row > * {
+  flex: none;
+}
+
+/* the person's own picture, larger than the bar; the ring round it is the day, from midnight on */
+.shell-you {
+  position: absolute;
+  left: 0;
+  top: -6px;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--mx-accent-text) var(--day), var(--mx-line-strong) 0);
+  box-shadow:
+    0 0 0 4px var(--mx-card),
+    0 6px 16px 3px rgba(0, 0, 0, 0.22);
+}
+button.shell-you {
+  cursor: pointer;
+}
+.shell-you > span {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--mx-card);
+  transition: transform var(--mx-move) var(--mx-spring);
+}
+button.shell-you:hover > span {
+  transform: scale(1.04);
+}
+.shell-you img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .shell-logo {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
+  width: 100%;
+  height: 100%;
   display: grid;
   place-items: center;
   background: var(--mx-gradient);
   color: var(--mx-accent-ink);
 }
 .shell-logo svg {
-  width: 22px;
-  height: 22px;
+  width: 58%;
+  height: 58%;
 }
-/* the places, in a glass bar; the curve under the one you are in glides to the next */
-.shell-bar {
-  position: relative;
+/* the workshop: its name beside MY.UX's, and the mark as a line, not filled */
+[data-workshop] .shell-logo {
+  background: none;
+  color: var(--mx-accent-text);
+}
+.shell-name {
   display: flex;
-  align-items: stretch;
-  gap: 2px;
-  padding: 5px 8px;
-  border-radius: 34px;
-  background: color-mix(in srgb, var(--mx-card) 72%, transparent);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--mx-ink) 9%, transparent),
-    var(--mx-lift);
-  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  font: 600 16px var(--mx-face-text);
+  color: var(--mx-ink);
+  white-space: nowrap;
 }
-.shell-tab {
+.shell-name b {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+/* the name leads to MY.UX itself: its version, and a newer one */
+.shell-itself {
   appearance: none;
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  padding: 0;
   border: 0;
   background: none;
+  color: inherit;
+  font: inherit;
   cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-width: 80px;
-  padding: 6px 12px 7px;
-  border-radius: 26px;
+}
+.shell-itself:focus-visible {
+  outline-offset: -8px;
+  border-radius: var(--mx-radius-small);
+}
+.shell-itself-new {
+  width: 8px;
+  height: 8px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--mx-good);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--mx-good) 70%, transparent);
+}
+.shell-workshop {
+  display: none;
+}
+[data-workshop] .shell-workshop {
+  display: block;
+  font-weight: 500;
+  color: var(--mx-accent-text);
+}
+.shell-fold {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
   color: var(--mx-dim);
-  font: 500 12.5px var(--mx-face-text);
+  cursor: pointer;
+}
+.shell-fold:hover {
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+}
+.shell-fold svg {
+  width: 17px;
+  height: 17px;
+  transition: transform var(--mx-move) var(--mx-spring);
+}
+.shell-fold:where([aria-expanded="false"]) svg {
+  transform: rotate(180deg);
+}
+
+/* the places, and what stands at the bar's end */
+.shell-bar,
+.shell-ends {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+.shell-ends {
+  margin-left: auto;
+}
+.shell-tab,
+.shell-end {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 100%;
+  padding: 0 15px;
+  border: 0;
+  background: none;
+  color: var(--mx-dim);
+  font: 500 14px var(--mx-face-text);
   white-space: nowrap;
+  cursor: pointer;
   transition: color var(--mx-fast);
 }
+.shell-tab:focus-visible,
+.shell-end:focus-visible {
+  outline-offset: -8px;
+  border-radius: var(--mx-round);
+}
 .shell-tab:hover,
+.shell-end:hover,
+.shell-tab[aria-expanded="true"],
+.shell-end[aria-expanded="true"],
 .shell-tab[aria-current="page"] {
   color: var(--mx-ink);
 }
-.shell-tab-icon {
+.shell-tab-icon,
+.shell-end-icon {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+  flex: none;
   transition: transform var(--mx-move) var(--mx-spring);
 }
-.shell-tab-icon svg {
-  width: 21px;
-  height: 21px;
+.shell-tab-icon svg,
+.shell-end-icon svg {
+  width: 20px;
+  height: 20px;
 }
-.shell-tab:hover .shell-tab-icon {
+.shell-tab:hover .shell-tab-icon,
+.shell-end:hover .shell-end-icon {
   transform: translateY(-2px);
 }
 .shell-tab[aria-current="page"] .shell-tab-icon {
   color: var(--mx-accent-text);
-  transform: translateY(-1px) scale(1.08);
 }
 .shell-tab-letter {
   display: grid;
@@ -152,9 +288,6 @@
   font: 700 11px var(--mx-face-text);
 }
 .shell-tab .mx-count {
-  position: absolute;
-  top: 3px;
-  left: calc(50% + 6px);
   min-width: 18px;
   padding: 0 5px;
   text-align: center;
@@ -164,32 +297,11 @@
   color: var(--mx-accent-ink);
   animation: mx-tick var(--mx-move) var(--mx-spring);
 }
-.shell-bump {
-  position: absolute;
-  left: 0;
-  top: calc(100% - 1.5px);
-  overflow: visible;
-  pointer-events: none;
-  transition: transform var(--mx-move) var(--mx-spring);
-}
-.shell-bump .fill {
-  fill: color-mix(in srgb, var(--mx-card) 72%, transparent);
-}
-.shell-bump .edge {
-  fill: none;
-  stroke: var(--mx-accent-text);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  filter: drop-shadow(0 0 5px var(--mx-accent-text)) drop-shadow(0 0 12px var(--mx-accent));
-  animation: mx-land 900ms var(--mx-spring);
-}
 .shell-clock {
-  margin-left: auto;
+  display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 0;
-  padding: 6px 18px;
-  border-radius: var(--mx-radius-small);
+  padding: 0 14px;
   line-height: 1.25;
   white-space: nowrap;
 }
@@ -202,74 +314,221 @@
   font-size: 11.5px;
   color: var(--mx-dim);
 }
-.shell-home {
-  gap: 10px;
-  padding-right: 18px;
-}
-.shell-home b {
-  font: 500 14px var(--mx-face-text);
-  color: var(--mx-ink);
-  white-space: nowrap;
-}
-.shell-home-icon {
-  width: 38px;
-  height: 38px;
+.shell-swatch {
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--mx-nest);
-  color: var(--mx-ink);
 }
-.shell-home-icon svg {
-  width: 19px;
-  height: 19px;
+.shell-end.home .shell-word {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* a dropdown of the top bar — the look, the API: a capsule, its menu growing out of it */
-.shell-drop {
-  position: relative;
+/* less room, whatever takes it — a narrower window, one more place: what goes, one after another, is
+   worked out in bar/usePour.ts and named in `data-gone`. A word out of sight is still what its
+   button is called. */
+:where([data-gone~="signs"]) .shell-end:not(.home) .shell-word,
+:where([data-gone~="home"]) .shell-end.home .shell-word,
+:where([data-gone~="places"]) .shell-tab:not([aria-current="page"]) .shell-word,
+:where([data-gone~="all"]) .shell-tab[aria-current="page"] .shell-word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-.shell-drop-button {
-  appearance: none;
-  border: 0;
-  cursor: pointer;
+:where([data-workshop] [data-gone~="signs"], [data-gone~="name"]) .shell-name b,
+[data-gone~="name"] .shell-workshop,
+[data-gone~="time"] .shell-clock {
+  display: none;
+}
+[data-gone~="places"] :is(.shell-tab, .shell-end) {
+  padding: 0 10px;
+}
+[data-gone~="all"] .shell-row {
+  column-gap: 2px;
+  padding-right: 8px;
+}
+
+/* an open menu: the pour's ground is the frame's own, this is what stands on it */
+.shell-pour {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.shell-pour:focus {
+  outline: none;
+}
+.shell-pour-in {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  padding: 5px 14px 5px 5px;
-  font: 500 14px var(--mx-face-text);
+  padding: 14px 18px 20px;
+  transition: opacity var(--mx-fast);
+}
+.shell-pour[inert] .shell-pour-in {
+  opacity: 0;
+}
+.shell-pour-in > * {
+  animation: mx-rise var(--mx-move) var(--mx-spring) both;
+}
+.shell-pour-in > :nth-child(2) {
+  animation-delay: 30ms;
+}
+.shell-pour-in > :nth-child(3) {
+  animation-delay: 60ms;
+}
+.shell-pour-in > :nth-child(n + 4) {
+  animation-delay: 90ms;
+}
+.shell-pour-in > .mx-heading:not(:first-child) {
+  margin-top: 6px;
+}
+/* MY.UX's own menu: the version, and what a newer one brings */
+.shell-version {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  padding: 2px 0;
+}
+.shell-version-sign {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--mx-nest);
+}
+.shell-version b {
+  margin-right: 8px;
   color: var(--mx-ink);
+  font: 600 24px / 1.1 var(--mx-face-text);
+  font-variant-numeric: tabular-nums;
 }
-.shell-drop-button[aria-expanded="true"] {
-  box-shadow: 0 0 0 2px var(--mx-accent-text);
+.shell-version small {
+  display: block;
+  margin-top: 3px;
+  color: var(--mx-dim);
+  font-size: 13px;
 }
-.shell-chevron {
-  width: 16px;
-  height: 16px;
+.shell-version-why {
+  margin: 0;
+  padding: 9px 13px;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.shell-version-note {
+  margin: 2px 0 0;
+  color: var(--mx-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.shell-version-brings {
+  display: grid;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-nest);
+}
+.shell-version-brings h3 {
+  margin: 0 0 2px;
+  color: var(--mx-ink);
+  font: 600 13.5px var(--mx-face-text);
+}
+.shell-version-brings ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 17px;
+  color: var(--mx-text);
+  font: 400 13.5px / 1.45 var(--mx-face-text);
+}
+.shell-version-brings li::marker {
+  color: var(--mx-accent-text);
+}
+/* the person's own picture: those kept in the home, and MY.UX's mark */
+.shell-you-kept {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 4px 4px 6px;
+}
+.shell-you-one {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--mx-nest);
+  cursor: pointer;
   transition: transform var(--mx-move) var(--mx-spring);
 }
-.shell-drop-button[aria-expanded="true"] .shell-chevron {
-  transform: rotate(180deg);
+.shell-you-one:hover {
+  transform: translateY(-2px);
 }
-.shell-swatch {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  flex: none;
+.shell-you-one img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.shell-drop-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 10px);
-  z-index: 40;
-  width: 380px;
-  max-height: calc(100vh - 110px);
-  overflow-y: auto;
-  padding: 14px 16px;
-  border-radius: var(--mx-radius);
-  background: var(--mx-raised);
-  border: 1px solid var(--mx-line);
-  box-shadow: var(--mx-float);
-  transform-origin: top right;
-  animation: mx-pop var(--mx-move) var(--mx-spring) both;
+.shell-you-one:has(input:checked) {
+  box-shadow:
+    0 0 0 3px var(--mx-card),
+    0 0 0 5px var(--mx-accent-text);
+}
+.shell-you-one:has(input:focus-visible) {
+  outline: 2px solid var(--mx-ink);
+  outline-offset: 6px;
+}
+.shell-you-no {
+  margin: 0;
+  color: var(--mx-needs);
+  font-size: 13px;
+}
+
+/* the home's menu: where it lies, and the way back to the start */
+.shell-home-where {
+  display: grid;
+  gap: 4px;
+  margin: 2px 2px 6px;
+  overflow-wrap: anywhere;
+}
+.shell-home-name {
+  font: 600 15px var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.shell-home-where code {
+  font: 400 12.5px / 1.5 var(--mx-face-label);
+  color: var(--mx-dim);
+}
+.shell-home-ask {
+  margin: 0 2px 6px;
+  font: 400 14px / 1.5 var(--mx-face-text);
+  color: var(--mx-text);
+}
+.shell-home-ask strong {
+  font-weight: 600;
+  color: var(--mx-ink);
+}
+.shell-home-answers {
+  display: flex;
+  gap: 8px;
+}
+/* on the menu's ground a quiet button is told by its edge */
+.shell-home-answer {
+  flex: 1;
+  justify-content: center;
+}
+.shell-home-answer.quiet {
+  background: var(--mx-nest);
+  box-shadow: inset 0 0 0 1px var(--mx-line-strong);
 }
 .shell-drop-section {
   margin: 0;
@@ -277,13 +536,6 @@
   border: 0;
   border-bottom: 1px solid var(--mx-line);
   min-inline-size: 0;
-  animation: mx-rise var(--mx-move) var(--mx-spring) both;
-}
-.shell-drop-section:nth-child(2) {
-  animation-delay: 40ms;
-}
-.shell-drop-section:nth-child(3) {
-  animation-delay: 80ms;
 }
 .shell-drop-section:last-child {
   border-bottom: 0;
@@ -378,7 +630,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--mx-raised);
+  background: var(--mx-card);
   color: var(--mx-ink);
   font: 700 12px var(--mx-face-text);
 }
@@ -390,7 +642,7 @@
 }
 .shell-look-swatch:has(input:checked) i {
   box-shadow:
-    0 0 0 2px var(--mx-raised),
+    0 0 0 2px var(--mx-card),
     0 0 0 4px var(--mx-ink);
 }
 .shell-look-swatch:has(input:focus-visible) i,
@@ -449,22 +701,6 @@
 }
 
 /* the API: a key for each AI, and the model each use of them asks */
-.shell-drop-menu.wide {
-  width: 440px;
-}
-.shell-drop-menu.wide .shell-drop-section + .shell-drop-section {
-  margin-top: 12px;
-}
-.shell-api-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  flex: none;
-  background: var(--mx-nest);
-  color: var(--mx-ink);
-}
 .shell-api-live {
   width: 8px;
   height: 8px;
@@ -601,66 +837,6 @@
   min-height: 36px;
   padding: 5px 34px 5px 12px;
   font-size: 13px;
-}
-
-/* a narrower window: the names go and their signs stay, then the time goes, then the places draw closer */
-@media (max-width: 1100px) {
-  .shell-brand {
-    padding-right: 5px;
-  }
-  .shell-brand b {
-    display: none;
-  }
-  .shell-drop-button {
-    gap: 6px;
-    padding-right: 9px;
-    font-size: 0;
-  }
-  .shell-home b {
-    max-width: 120px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-@media (max-width: 900px) {
-  /* the menus hang from the bar's own end, not from their capsule: inside the window */
-  .shell-top {
-    position: relative;
-  }
-  .shell-drop {
-    position: static;
-  }
-  .shell-drop-menu {
-    max-width: 100%;
-  }
-  .shell-bar {
-    margin-right: auto;
-  }
-  .shell-clock,
-  .shell-home b {
-    display: none;
-  }
-  .shell-home {
-    padding-right: 5px;
-  }
-}
-@media (max-width: 740px) {
-  .shell-top {
-    gap: 6px;
-  }
-  .shell-tab {
-    min-width: 0;
-    padding-inline: 8px;
-  }
-  .shell-drop-button {
-    padding-right: 5px;
-  }
-  .shell-drop-button .shell-chevron {
-    display: none;
-  }
-  .shell-drop-button:has(.shell-api-live) {
-    padding-right: 12px;
-  }
 }
 
 /* the page */

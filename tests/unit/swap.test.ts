@@ -3,8 +3,8 @@ import { type readFile, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readKept } from "../../src/main/kept";
-import { swapIn } from "../../src/main/swap";
+import { readKept } from "../../src/main/disk/kept";
+import { swapIn } from "../../src/main/disk/swap";
 
 // A file written in whole: swapped in by one rename, tried again on Windows
 // while the file is held, never leaving the aside file behind.

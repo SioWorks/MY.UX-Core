@@ -1,7 +1,9 @@
 import { definePart } from "@myux/kit";
+import { toldInLog } from "./changed";
 import { DraftPage, DraftReads } from "./Draft";
 import { Example } from "./Example";
 import { LogBlock, LogRow } from "./List";
+import { LogsMenu, LogsNow } from "./LogsMenu";
 import { LogHead, LogView } from "./LogView";
 import { isLog, sameLog } from "./read";
 import { RULES, RULES_TEXT } from "./rules";
@@ -15,16 +17,19 @@ import "./logs.css";
 // you open belongs in the Desk. It takes everything from the kit, as any part does.
 export default definePart({
   Tile: LogsTile,
+  Now: LogsNow,
   pages: [],
   forNotes: {
     fits: isLog,
     name: "Log",
     same: sameLog,
+    told: toldInLog,
     View: LogView,
     Head: LogHead,
     Side: LogTurns,
     Row: LogRow,
     Block: LogBlock,
+    Menu: LogsMenu,
     Page: DraftPage,
     PageSide: DraftReads,
   },

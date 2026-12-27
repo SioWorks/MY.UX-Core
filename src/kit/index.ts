@@ -14,6 +14,7 @@ export type {
   FoundationFile,
   Hit,
   Look,
+  Looked,
   Mode,
   Moved,
   Note,
@@ -24,6 +25,14 @@ export type {
   Refusal,
   Result,
 } from "../shared/bridge";
+export {
+  type Changed,
+  type ChangeKind,
+  changedIn,
+  type ToldChange,
+  tellChanges,
+  toldLines,
+} from "../shared/changed";
 export { COLOURS, type Coloured, type ColourId } from "../shared/colours";
 export type {
   AboutGitHub,
@@ -74,14 +83,16 @@ export { withoutImport } from "../shared/lines";
 export type { Link } from "../shared/links";
 export { linksIn, linkTo, nameOf, relativeLink, resolve } from "../shared/links";
 export { type Piece, piecesBetween, tokensIn } from "../shared/pieces";
-export type { Written, WrittenPlace } from "../shared/written";
-export { linesOf, placeOf, tallyOf } from "../shared/written";
+export type { Marks, Written, WrittenPlace } from "../shared/written";
+export { linesOf, placeOf, tallyOf, typedIn, wroteIn } from "../shared/written";
 export { useCopied } from "./copied";
 export { type PartColours, useColoured, useColours } from "./eight";
-export { shortcutLabel, useShortcut } from "./keys";
+export { holdsMod, shortcutLabel, useShortcut } from "./keys";
 export { colourOfName, type NameColour, paletteFrom } from "./ladder";
+export { Menu, type MenuItem } from "./Menu";
 export { markdown, markdownWords } from "./markdown";
 export { useNewest } from "./newest";
+export { inOrder, type PartOrder, useOrder } from "./order";
 export type { Palette, Tokens } from "./palettes";
 export {
   AUTO,
@@ -98,6 +109,7 @@ export {
   varsOf,
 } from "./palettes";
 export type {
+  Asked,
   BrainModule,
   Jump,
   Module,
@@ -114,13 +126,23 @@ export type {
   PartPage,
   RoomModule,
 } from "./part";
-export { definePart, PLUG, useModel, useNoteAsked, useNotesAdded, usePart } from "./part";
+export {
+  definePart,
+  PLUG,
+  useAsked,
+  useModel,
+  useNoteAsked,
+  useNotesAdded,
+  usePart,
+} from "./part";
 export type { Tone } from "./pieces";
 export {
   Button,
   Count,
+  Entry,
   Field,
   Figure,
+  Heading,
   Label,
   Panel,
   Pill,
@@ -129,4 +151,6 @@ export {
   TextArea,
   Title,
 } from "./pieces";
+export { ownText, type TextOwner } from "./texts";
+export { CorrectedWords, useWriting, Writing, type WritingState } from "./Writing";
 export { AI_REFUSED, GITHUB_REFUSED, REFUSED } from "./words";

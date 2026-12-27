@@ -8,8 +8,8 @@ import {
   readLines,
   whyNotAgain,
   whyNotRead,
-} from "../../src/main/checking";
-import type { Asking, askProgram, Said } from "../../src/main/programs";
+} from "../../src/main/github/checking";
+import type { Asking, askProgram, Said } from "../../src/main/programs/programs";
 import { forAnAi, long } from "../../src/parts/github/words";
 import type { Check } from "../../src/shared/github";
 import { checksOf, HEAD, wroteOf } from "../github/answers";

@@ -1,6 +1,7 @@
-import { markdown } from "@myux/kit";
+import { type ChangeKind, markdown, type ToldChange } from "@myux/kit";
 import { memo, type ReactNode } from "react";
 import { Copy } from "./Copy";
+import { changedIn, type InTurn, SAID } from "./changed";
 import { figure, type Turn, wordsIn } from "./read";
 
 // THE SHEET: the log as one page, turn under turn — each numbered in the margin, its prompt in a
@@ -16,16 +17,21 @@ const Said = ({ text }: { text: string }) => {
   return <small className="logs-count">{`${figure(n)} ${n === 1 ? "word" : "words"}`}</small>;
 };
 
+/** That it changed since the log was last seen, in a word. */
+const Changed = ({ kind }: { kind?: ChangeKind }) =>
+  kind && <span className={`logs-changed ${kind}`}>{SAID[kind]}</span>;
+
 /** The line an answer stands under: its name, and at its end how long it is. */
-const AnswerLine = ({ text }: { text?: string }) => (
+const AnswerLine = ({ text, changed }: { text?: string; changed?: ChangeKind }) => (
   <div className="logs-line">
     <span className="logs-said answer">Answer</span>
+    <Changed kind={changed} />
     {text && <Said text={text} />}
   </div>
 );
 
 const Turned = memo(
-  function Turned({ turn }: { turn: Turn }) {
+  function Turned({ turn, changed }: { turn: Turn; changed: InTurn }) {
     const empty = !turn.prompt && !turn.answer;
     return (
       <section
@@ -42,6 +48,7 @@ const Turned = memo(
               <div className="logs-asked">
                 <div className="logs-over">
                   <div className="logs-said">Prompt</div>
+                  <Changed kind={changed.prompt} />
                   <Copy text={turn.prompt} />
                   <Said text={turn.prompt} />
                 </div>
@@ -50,9 +57,13 @@ const Turned = memo(
             ) : (
               <div className="logs-empty" />
             )}
-            <AnswerLine text={turn.answer} />
+            <AnswerLine text={turn.answer} changed={changed.answer} />
             {turn.answer ? (
-              <div className="logs-answer mx-md">{markdown(turn.answer)}</div>
+              <div
+                className={`logs-answer mx-md${changed.answer ? ` marked ${changed.answer}` : ""}`}
+              >
+                {markdown(turn.answer)}
+              </div>
             ) : (
               <div className="logs-empty">
                 <span className="mx-quiet">{`Answer ${turn.n} not written`}</span>
@@ -65,7 +76,11 @@ const Turned = memo(
   },
   // a turn is drawn again only when its words changed: an AI writing the next answer leaves the rest still
   (a, b) =>
-    a.turn.n === b.turn.n && a.turn.prompt === b.turn.prompt && a.turn.answer === b.turn.answer,
+    a.turn.n === b.turn.n &&
+    a.turn.prompt === b.turn.prompt &&
+    a.turn.answer === b.turn.answer &&
+    a.changed.prompt === b.changed.prompt &&
+    a.changed.answer === b.changed.answer,
 );
 
 export function Sheet({
@@ -73,12 +88,15 @@ export function Sheet({
   last,
   next = null,
   box,
+  changed,
 }: {
   turns: Turn[];
   last: number;
   /** The turn the next prompt goes into, and the box it is written in. */
   next?: number | null;
   box?: ReactNode;
+  /** What changed from outside since the log was last seen. */
+  changed?: readonly ToldChange[];
 }) {
   const end = Math.max(last, next ?? 0);
   const after = turns.filter((t) => t.n > end);
@@ -87,7 +105,7 @@ export function Sheet({
       {turns
         .filter((t) => t.n <= last && t.n !== next)
         .map((t) => (
-          <Turned key={t.n} turn={t} />
+          <Turned key={t.n} turn={t} changed={changedIn(t, changed)} />
         ))}
       {next !== null && (
         <section className="logs-turn next" data-turn={next} aria-label={`Turn ${next}`}>

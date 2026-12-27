@@ -444,10 +444,13 @@ test.describe("a repository fetched from its link", () => {
       };
       shell.openExternal = async (url: string) => void opened.push(url);
     });
+    const opened = () => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
+    // one after the other: pressed at once, a slow computer may answer the second first
     await notes.getByRole("button", { name: "Show the folder" }).click();
+    await expect.poll(opened).toEqual([realpathSync.native(repository)]);
     await notes.getByRole("button", { name: "Open on GitHub" }).click();
     await expect
-      .poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened))
+      .poll(opened)
       .toEqual([realpathSync.native(repository), "https://github.com/garden/notes"]);
 
     // New on GitHub, and one of its files in the way here: said, the file as it was.

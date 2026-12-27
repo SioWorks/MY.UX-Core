@@ -1,12 +1,15 @@
 import {
   Button,
   Field,
+  inOrder,
+  Menu,
   type Moved,
   type NoteEntry,
   nameOf,
   type PartNotes,
   REFUSED,
   useColoured,
+  useOrder,
   type Written,
 } from "@myux/kit";
 import {
@@ -19,20 +22,26 @@ import {
   useRef,
   useState,
 } from "react";
-import { ActionsMenu } from "./ActionsMenu";
 import { ColourRows } from "./ColourRows";
 import { WroteMark, wroteWords } from "./Wrote";
 
-// THE TREE of a brain: folders, opened and closed — kept on this computer —
-// notes and folders made, renamed and moved by dragging, every link to them
-// mended by the engine; put in the system's bin after a question. A dot marks
+// THE TREE of a brain: folders, opened and closed; notes and folders made,
+// renamed and moved by dragging — into a folder, or between two rows, where
+// they then stand — every link to them mended by the engine; put in the
+// system's bin after a question. A folder nobody put in order stands folders
+// first, A to Z; the order given to one is the home's. A dot marks
 // a note changed outside MY.UX since it was last looked at; a count, one MY.UX
 // wrote in by itself and nobody has accepted yet.
 
 type Kind = NoteEntry["kind"];
-type Menu = { entry: NoteEntry; x: number; y: number };
+type Asked = { entry: NoteEntry; x: number; y: number };
 type Making = { parent: string; kind: Kind };
 type Binning = { entry: NoteEntry; said: string };
+/** Where what is dragged would go: into a folder, or beside a row, before or after it. */
+type Aim = { into: string } | { beside: NoteEntry; after: boolean };
+
+/** How much of a closed folder's row, above and below, means beside it; the middle means into it. */
+const EDGE = 0.28;
 
 const OUTSIDE = "Changed outside since you last looked";
 const WROTE_IN = "MY.UX wrote in it";
@@ -57,8 +66,9 @@ function movedWords(word: string, done: Moved): string {
 export type TreeProps = {
   notes: PartNotes;
   brain: string;
-  /** Where the open folders are kept, on this computer. */
-  storeKey: string;
+  /** The folders that are open. */
+  opened: ReadonlySet<string>;
+  onOpened: (next: ReadonlySet<string>) => void;
   entries: NoteEntry[];
   current: string | null;
   isMarked: (entry: NoteEntry) => boolean;
@@ -76,41 +86,26 @@ export type TreeProps = {
 };
 
 export function Tree(props: TreeProps) {
-  const { notes, brain, storeKey, entries, current, isMarked, written, rowOf, mayChange, say } =
+  const { notes, brain, opened, entries, current, isMarked, written, rowOf, mayChange, say } =
     props;
   const top = `brains/${brain}`;
   const coloured = useColoured();
-  const [opened, setOpened] = useState<Set<string>>(() => {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(storeKey) ?? "[]") as string[]);
-    } catch {
-      return new Set();
-    }
-  });
-  const [menu, setMenu] = useState<Menu | null>(null);
+  const order = useOrder();
+  const [menu, setMenu] = useState<Asked | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [making, setMaking] = useState<Making | null>(null);
   const [binning, setBinning] = useState<Binning | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
-  const [over, setOver] = useState<string | null>(null);
+  const [aim, setAim] = useState<Aim | null>(null);
+  /** The row that had the keys when it was moved with them: it has them again where it stands now. */
+  const keyed = useRef<string | null>(null);
+  const tree = useRef<HTMLUListElement>(null);
 
-  function keepOpened(next: Set<string>) {
-    setOpened(next);
-    localStorage.setItem(storeKey, JSON.stringify([...next]));
-  }
   const toggle = (path: string) => {
     const next = new Set(opened);
     if (!next.delete(path)) next.add(path);
-    keepOpened(next);
+    props.onOpened(next);
   };
-
-  // the open note's folders open with it
-  useEffect(() => {
-    if (!current?.startsWith(`${top}/`)) return;
-    const next = new Set(opened);
-    for (let p = parentOf(current); p.length > top.length; p = parentOf(p)) next.add(p);
-    if (next.size !== opened.size) keepOpened(next);
-  }, [current]);
 
   const children = useMemo(() => {
     const map = new Map<string, NoteEntry[]>();
@@ -119,9 +114,20 @@ export function Tree(props: TreeProps) {
       list.push(e);
       map.set(parentOf(e.path), list);
     }
-    for (const list of map.values()) list.sort(byName);
+    for (const [folder, list] of map) map.set(folder, inOrder(list, order.of(folder), byName));
     return map;
-  }, [entries]);
+  }, [entries, order]);
+
+  useEffect(() => {
+    void children;
+    if (!keyed.current) return;
+    const row = [...(tree.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])].find(
+      (r) => r.dataset.row === keyed.current,
+    );
+    row?.focus();
+    row?.scrollIntoView({ block: "nearest" });
+    keyed.current = null;
+  }, [children]);
 
   // a closed folder shows the dot of a marked note inside it, or of one MY.UX wrote in — and says which
   const markedFolders = useMemo(() => {
@@ -136,19 +142,53 @@ export function Tree(props: TreeProps) {
     return said;
   }, [entries, isMarked, written, top]);
 
-  async function move(from: string, to: string, word: string) {
+  /** Moves or renames; where it stands now, or null when it was refused. */
+  async function move(from: string, to: string, word: string): Promise<string | null> {
     const r = await notes.move(from, to);
     if (!r.ok) {
       say(REFUSED[r.reason]);
-      return;
+      return null;
     }
     if (opened.has(from)) {
       const next = new Set([...opened].filter((p) => p !== from && !p.startsWith(`${from}/`)));
       next.add(r.value.path);
-      keepOpened(next);
+      props.onOpened(next);
     }
     props.onMoved(from, r.value);
     say(movedWords(word, r.value), true);
+    return r.value.path;
+  }
+
+  const namesOf = (folder: string) => (children.get(folder) ?? []).map((e) => baseOf(e.path));
+  /** What is in a folder, with this name before that one; at the end where there is none. */
+  function placed(folder: string, name: string, before: string | null): string[] {
+    const names = namesOf(folder).filter((n) => n !== name);
+    const at = before === null ? -1 : names.indexOf(before);
+    names.splice(at < 0 ? names.length : at, 0, name);
+    return names;
+  }
+  /** Keeps a folder's order. One nobody put in order, asked for as it stands from A to Z, stays without. */
+  async function keepOrder(folder: string, names: string[], came?: NoteEntry): Promise<void> {
+    if (!order.of(folder)) {
+      const all = [...(children.get(folder) ?? []), ...(came ? [came] : [])].sort(byName);
+      if (all.map((e) => baseOf(e.path)).join("/") === names.join("/")) return;
+    }
+    const r = await order.choose(folder, names);
+    if (!r.ok) say(REFUSED[r.reason]);
+  }
+
+  /** Puts what is dragged into a folder, before the one named, or at the folder's end. */
+  async function put(from: string, folder: string, before: string | null): Promise<void> {
+    const [name, entry] = [baseOf(from), entries.find((e) => e.path === from)];
+    if (parentOf(from) === folder) {
+      await keepOrder(folder, placed(folder, name, before));
+      return;
+    }
+    if (!entry || !mayChange()) return;
+    // its place is worked out from what stands there now; the move brings the tree anew
+    const names = placed(folder, name, before);
+    const now = await move(from, `${folder}/${name}`, "Moved.");
+    if (now === `${folder}/${name}`) await keepOrder(folder, names, { ...entry, path: now });
   }
 
   async function rename(entry: NoteEntry, value: string) {
@@ -203,29 +243,80 @@ export function Tree(props: TreeProps) {
     say("Moved to the bin.", true);
   }
 
-  // dragging: onto a folder, into it; onto a note, into its folder; onto the tree, to the brain's top
-  const targetOf = (e: NoteEntry) => (e.kind === "folder" ? e.path : parentOf(e.path));
-  const canDrop = (target: string) =>
-    dragging !== null &&
-    parentOf(dragging) !== target &&
-    target !== dragging &&
-    !target.startsWith(`${dragging}/`);
-  const dragOver = (event: DragEvent, target: string) => {
-    if (!canDrop(target)) return;
-    event.preventDefault();
+  // dragging: onto a folder's middle, into it; onto a row's edge, beside it; below them all, to the
+  // brain's end
+  /** The name a row dropped there stands before; null, at the folder's end. */
+  function beforeAt(of: { beside: NoteEntry; after: boolean }): string | null {
+    const names = namesOf(parentOf(of.beside.path));
+    const at = names.indexOf(baseOf(of.beside.path)) + (of.after ? 1 : 0);
+    // the one dragged is no neighbour of itself
+    return names.slice(at).find((n) => `${parentOf(of.beside.path)}/${n}` !== dragging) ?? null;
+  }
+  const holds = (folder: string) =>
+    dragging !== null && (folder === dragging || folder.startsWith(`${dragging}/`));
+  /** Whether letting go there changes anything. */
+  function leads(to: Aim): boolean {
+    if (dragging === null) return false;
+    if ("into" in to) return !holds(to.into) && parentOf(dragging) !== to.into;
+    const folder = parentOf(to.beside.path);
+    if (holds(folder)) return false;
+    if (folder !== parentOf(dragging)) return true;
+    const names = namesOf(folder);
+    return placed(folder, baseOf(dragging), beforeAt(to)).join("/") !== names.join("/");
+  }
+  function aimAt(event: DragEvent, entry: NoteEntry): Aim {
+    const r = event.currentTarget.getBoundingClientRect();
+    const at = (event.clientY - r.top) / r.height;
+    if (entry.kind === "note") return { beside: entry, after: at > 0.5 };
+    if (at < EDGE) return { beside: entry, after: false };
+    // below an open folder stands what is in it
+    if (at > 1 - EDGE && !opened.has(entry.path)) return { beside: entry, after: true };
+    return { into: entry.path };
+  }
+  const sameAim = (a: Aim | null, b: Aim | null) =>
+    a === b ||
+    (a !== null &&
+      b !== null &&
+      ("into" in a
+        ? "into" in b && a.into === b.into
+        : "beside" in b && a.beside.path === b.beside.path && a.after === b.after));
+  function dragOver(event: DragEvent, to: Aim) {
     event.stopPropagation();
-    event.dataTransfer.dropEffect = "move";
-    setOver(target);
-  };
-  const drop = (event: DragEvent, target: string) => {
+    const good = leads(to);
+    if (good) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+    }
+    setAim((was) => (good ? (sameAim(was, to) ? was : to) : null));
+  }
+  function drop(event: DragEvent, to: Aim) {
     event.preventDefault();
     event.stopPropagation();
     const from = dragging;
+    const good = leads(to);
     setDragging(null);
-    setOver(null);
-    if (!from || parentOf(from) === target || !mayChange()) return;
-    void move(from, `${target}/${baseOf(from)}`, "Moved.");
-  };
+    setAim(null);
+    if (!from || !good) return;
+    if ("into" in to) {
+      if (mayChange()) void move(from, `${to.into}/${baseOf(from)}`, "Moved.");
+    } else void put(from, parentOf(to.beside.path), beforeAt(to));
+  }
+  /** Below the last row: the end of the brain's top. Between two rows, the aim stays as it is. */
+  const last = (children.get(top) ?? []).at(-1);
+  const isBelow = (event: DragEvent) =>
+    event.clientY > (tree.current?.lastElementChild?.getBoundingClientRect().bottom ?? 0);
+
+  /** One step up or down among those beside it, with the keys. */
+  function step(entry: NoteEntry, by: 1 | -1) {
+    const folder = parentOf(entry.path);
+    const names = namesOf(folder);
+    const at = names.indexOf(baseOf(entry.path));
+    const to = at + by;
+    if (to < 0 || to >= names.length) return;
+    names.splice(to, 0, ...names.splice(at, 1));
+    keyed.current = entry.path;
+    void keepOrder(folder, names);
+  }
 
   /** The whole menu, here; elsewhere on the Desk a right-click on a file gives its colours. */
   function askMenu(event: MouseEvent, entry: NoteEntry) {
@@ -238,6 +329,10 @@ export function Tree(props: TreeProps) {
     if (event.key === "F2") {
       event.preventDefault();
       setRenaming(entry.path);
+    }
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault();
+      step(entry, event.key === "ArrowUp" ? -1 : 1);
     }
   }
 
@@ -269,7 +364,8 @@ export function Tree(props: TreeProps) {
           const marked = folder
             ? !isOpen && markedFolders.get(entry.path)
             : !wrote && isMarked(entry) && OUTSIDE;
-          const target = targetOf(entry);
+          const line = aim && "beside" in aim && aim.beside.path === entry.path && aim;
+          const into = aim && "into" in aim && aim.into === entry.path;
           const own = folder ? null : rowOf(entry.path);
           return (
             <li key={entry.path}>
@@ -284,8 +380,11 @@ export function Tree(props: TreeProps) {
                   />
                 </div>
               ) : (
+                // biome-ignore lint/a11y/noStaticElementInteractions: where a row is let go; with the keys, ⌥ and an arrow move it
                 <div
-                  className={`desk-item${folder && over === entry.path ? " desk-drop" : ""}`}
+                  className={`desk-item${into ? " desk-drop" : ""}${line ? (line.after ? " desk-after" : " desk-before") : ""}${dragging === entry.path ? " desk-dragged" : ""}`}
+                  onDragOver={(e) => dragOver(e, aimAt(e, entry))}
+                  onDrop={(e) => drop(e, aimAt(e, entry))}
                   {...coloured(entry.path, !folder && current === entry.path)}
                 >
                   <button
@@ -295,10 +394,8 @@ export function Tree(props: TreeProps) {
                     aria-current={!folder && current === entry.path}
                     aria-expanded={folder ? isOpen : undefined}
                     title={wrote ? wroteWords(wrote) : marked || undefined}
+                    data-row={entry.path}
                     draggable
-                    onDragOver={(e) => dragOver(e, target)}
-                    onDragLeave={() => setOver((o) => (o === target ? null : o))}
-                    onDrop={(e) => drop(e, target)}
                     onDragStart={(e) => {
                       e.dataTransfer.setData("text/plain", entry.path);
                       e.dataTransfer.effectAllowed = "move";
@@ -306,7 +403,7 @@ export function Tree(props: TreeProps) {
                     }}
                     onDragEnd={() => {
                       setDragging(null);
-                      setOver(null);
+                      setAim(null);
                     }}
                     onClick={() => (folder ? toggle(entry.path) : props.onOpen(entry.path))}
                     onContextMenu={(e) => askMenu(e, entry)}
@@ -342,27 +439,36 @@ export function Tree(props: TreeProps) {
   return (
     <>
       <ul
-        className={`desk-tree${over === top ? " desk-drop" : ""}`}
+        ref={tree}
+        className="desk-tree"
         aria-label={`The brain ${brain}`}
-        onDragOver={(e) => dragOver(e, top)}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
+        onDragOver={(e) => {
+          if (isBelow(e)) {
+            if (last) dragOver(e, { beside: last, after: true });
+          } else if (aim) e.preventDefault();
         }}
-        onDrop={(e) => drop(e, top)}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAim(null);
+        }}
+        onDrop={(e) => {
+          const to = isBelow(e) && last ? { beside: last, after: true } : aim;
+          if (to) drop(e, to);
+        }}
       >
         {render(top, 0)}
       </ul>
       {menu && (
-        <ActionsMenu
+        <Menu
           of={shown(menu.entry)}
           at={menu}
-          items={actionsOf(menu.entry)}
+          items={actionsOf(menu.entry, Boolean(order.of(menu.entry.path)))}
           close={() => setMenu(null)}
           act={(what) => {
             const { entry } = menu;
             setMenu(null);
             if (what === "rename") setRenaming(entry.path);
             if (what === "bin") void askBin(entry);
+            if (what === "sort") void order.choose(entry.path, null);
             if (what === "note" || what === "folder") {
               if (!opened.has(entry.path)) toggle(entry.path);
               setMaking({ parent: entry.path, kind: what });
@@ -370,7 +476,7 @@ export function Tree(props: TreeProps) {
           }}
         >
           <ColourRows path={menu.entry.path} say={say} />
-        </ActionsMenu>
+        </Menu>
       )}
       {binning && (
         <div className="desk-confirm" role="alertdialog" aria-label="Move to the bin">
@@ -389,10 +495,10 @@ export function Tree(props: TreeProps) {
   );
 }
 
-type Act = "note" | "folder" | "rename" | "bin";
+type Act = "note" | "folder" | "rename" | "sort" | "bin";
 
-/** What may be done with a note, or with a folder. */
-const actionsOf = (entry: NoteEntry): { act: Act; name: string }[] => [
+/** What may be done with a note, or with a folder; `ordered`, one that was put in an order. */
+const actionsOf = (entry: NoteEntry, ordered: boolean): { act: Act; name: string }[] => [
   ...(entry.kind === "folder"
     ? [
         { act: "note" as const, name: "New note here" },
@@ -400,6 +506,7 @@ const actionsOf = (entry: NoteEntry): { act: Act; name: string }[] => [
       ]
     : []),
   { act: "rename", name: "Rename" },
+  ...(ordered ? [{ act: "sort" as const, name: "Back to A to Z" }] : []),
   { act: "bin", name: "Move to bin" },
 ];
 

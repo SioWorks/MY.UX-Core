@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isKeyFile, keyIn, lookForKeys } from "../../src/main/secrets";
+import { isKeyFile, keyIn, lookForKeys } from "../../src/main/github/secrets";
 
 // The look for keys before a commit and a push. No key here is one: each is put together from
 // pieces, or the guard at this repository's own commits would refuse the file.

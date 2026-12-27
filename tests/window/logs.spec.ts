@@ -445,6 +445,18 @@ test("a log in the Desk: read, written into, and followed as an AI writes", asyn
   const note = page.getByRole("region", { name: "Note" });
   await expect(note.getByRole("heading", { name: "Second" })).toBeVisible();
   await expect(note).toContainText("03.01.2027 · An AI");
+  // The bar's menu has it too, from any page; and New log, where the last was worked in.
+  const desk = rail(page).getByRole("button", { name: /^Desk/ });
+  const menu = page.getByRole("dialog", { name: "Desk", exact: true });
+  await goTo(page, /^Deck/);
+  await desk.hover();
+  await menu.getByRole("button", { name: "+ New log" }).click();
+  await expect(page.getByRole("button", { name: "Make the log" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "The brain Sessions" })).toBeVisible();
+  await goTo(page, /^Deck/);
+  await desk.hover();
+  await menu.getByRole("button", { name: /Second/ }).click();
+  await expect(note.getByRole("heading", { name: "Second" })).toBeVisible();
   await expect(note.getByRole("button", { name: "Log" })).toHaveAttribute("aria-pressed", "true");
   const first = note.getByRole("region", { name: "Turn 1" });
   await expect(first.locator("strong")).toHaveText("Written.");

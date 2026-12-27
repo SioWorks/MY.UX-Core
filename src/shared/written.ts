@@ -32,49 +32,107 @@ const same = (a: readonly string[], b: readonly string[]) =>
 /** Lines `from` up to `to` of one text became lines `at` up to `end` of the other. */
 type Step = { from: number; to: number; at: number; end: number };
 
-/** Beyond this many pairs of lines, a text is compared line against line only. */
+/** Beyond this many pairs of lines, a text is first cut at the lines that stand once in both. */
 const PAIRS = 1_000_000;
+
+/** A stretch of both texts: lines `from` up to `to` of one, `at` up to `end` of the other. */
+type Stretch = Step;
+type Pair = [number, number];
+
+/** The longest run of lines both have in a stretch, in order. */
+function longestRun(a: readonly string[], b: readonly string[], s: Stretch): Pair[] {
+  const [n, m] = [s.to - s.from, s.end - s.at];
+  const wide = m + 1;
+  const long = new Uint32Array((n + 1) * wide);
+  const at = (i: number, j: number) => long[i * wide + j] ?? 0;
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--)
+      long[i * wide + j] =
+        a[s.from + i] === b[s.at + j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+  const run: Pair[] = [];
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (a[s.from + i] === b[s.at + j]) run.push([s.from + i++, s.at + j++]);
+    else if (at(i + 1, j) >= at(i, j + 1)) i++;
+    else j++;
+  }
+  return run;
+}
+
+/** The lines that stand exactly once in both, as many as keep their order: they are the same line, whatever came between. */
+function anchors(a: readonly string[], b: readonly string[], s: Stretch): Pair[] {
+  /** Where a line stands in a stretch; null, when it stands there more than once. */
+  const once = (lines: readonly string[], from: number, to: number) => {
+    const where = new Map<string, number | null>();
+    for (let i = from; i < to; i++) {
+      const line = lines[i] ?? "";
+      if (!isBlank(line)) where.set(line, where.has(line) ? null : i);
+    }
+    return where;
+  };
+  const there = once(b, s.at, s.end);
+  const both: Pair[] = [];
+  for (const [line, i] of once(a, s.from, s.to)) {
+    const j = there.get(line);
+    if (i !== null && j !== null && j !== undefined) both.push([i, j]);
+  }
+  // the longest of them that goes forward in both: each is laid on the lowest pile it fits
+  const piles: number[] = [];
+  const under = new Int32Array(both.length).fill(-1);
+  both.forEach(([, j], k) => {
+    let [low, high] = [0, piles.length];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((both[piles[middle] ?? 0]?.[1] ?? 0) < j) low = middle + 1;
+      else high = middle;
+    }
+    if (low > 0) under[k] = piles[low - 1] ?? -1;
+    piles[low] = k;
+  });
+  const run: Pair[] = [];
+  for (let k = piles.at(-1) ?? -1; k >= 0; k = under[k] ?? -1) {
+    const pair = both[k];
+    if (pair) run.push(pair);
+  }
+  return run.reverse();
+}
+
+/** The lines kept in a stretch, as pairs, in order. */
+function keptIn(a: readonly string[], b: readonly string[], s: Stretch): Pair[] {
+  let { from, to, at, end } = s;
+  const top: Pair[] = [];
+  while (from < to && at < end && a[from] === b[at]) top.push([from++, at++]);
+  const foot: Pair[] = [];
+  while (from < to && at < end && a[to - 1] === b[end - 1]) foot.push([--to, --end]);
+  foot.reverse();
+  const middle: Pair[] = [];
+  if (from < to && at < end) {
+    const rest = { from, to, at, end };
+    if ((to - from) * (end - at) <= PAIRS) middle.push(...longestRun(a, b, rest));
+    else {
+      const fixed = anchors(a, b, rest);
+      if (fixed.length)
+        for (const [i, j] of [...fixed, [to, end] as Pair]) {
+          middle.push(...keptIn(a, b, { from, to: i, at, end: j }));
+          if (i < to) middle.push([i, j]);
+          [from, at] = [i + 1, j + 1];
+        }
+      else if (to - from === end - at)
+        for (let i = 0; i < to - from; i++)
+          if (a[from + i] === b[at + i]) middle.push([from + i, at + i]);
+    }
+  }
+  return [...top, ...middle, ...foot];
+}
 
 /** What differs between two texts, line by line: only what changed, in order. */
 export function stepsBetween(a: readonly string[], b: readonly string[]): Step[] {
-  let top = 0;
-  while (top < a.length && top < b.length && a[top] === b[top]) top++;
-  let foot = 0;
-  while (
-    foot < a.length - top &&
-    foot < b.length - top &&
-    a[a.length - 1 - foot] === b[b.length - 1 - foot]
-  )
-    foot++;
-  const n = a.length - top - foot;
-  const m = b.length - top - foot;
-  if (!n && !m) return [];
   const steps: Step[] = [];
-  /** The lines kept, as pairs; every gap between two of them is a step. */
-  const kept: [number, number][] = [];
-  if (n * m <= PAIRS) {
-    // the longest run of lines both have, in order
-    const wide = m + 1;
-    const long = new Uint32Array((n + 1) * wide);
-    const at = (i: number, j: number) => long[i * wide + j] ?? 0;
-    for (let i = n - 1; i >= 0; i--)
-      for (let j = m - 1; j >= 0; j--)
-        long[i * wide + j] =
-          a[top + i] === b[top + j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
-    for (let i = 0, j = 0; i < n && j < m; ) {
-      if (a[top + i] === b[top + j]) kept.push([top + i++, top + j++]);
-      else if (at(i + 1, j) >= at(i, j + 1)) i++;
-      else j++;
-    }
-  } else if (n === m) {
-    for (let i = 0; i < n; i++) if (a[top + i] === b[top + i]) kept.push([top + i, top + i]);
-  }
-  let from = top;
-  let at = top;
-  for (const [i, j] of [...kept, [a.length - foot, b.length - foot] as [number, number]]) {
+  let [from, at] = [0, 0];
+  // every gap between two lines that are kept is a step
+  const kept = keptIn(a, b, { from: 0, to: a.length, at: 0, end: b.length });
+  for (const [i, j] of [...kept, [a.length, b.length] as Pair]) {
     if (i > from || j > at) steps.push({ from, to: i, at, end: j });
-    from = i + 1;
-    at = j + 1;
+    [from, at] = [i + 1, j + 1];
   }
   return steps;
 }

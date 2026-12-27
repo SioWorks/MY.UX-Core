@@ -19,6 +19,7 @@ const myux: Bridge = {
     current: () => ipcRenderer.invoke(CHANNEL.homeCurrent),
     make: () => ipcRenderer.invoke(CHANNEL.homeMake),
     open: () => ipcRenderer.invoke(CHANNEL.homeOpen),
+    disconnect: () => ipcRenderer.invoke(CHANNEL.homeDisconnect),
   },
   brains: {
     list: () => ipcRenderer.invoke(CHANNEL.brainsList),
@@ -29,6 +30,7 @@ const myux: Bridge = {
   notes: {
     list: (brain) => ipcRenderer.invoke(CHANNEL.notesList, brain),
     read: (path) => ipcRenderer.invoke(CHANNEL.notesRead, path),
+    look: (path) => ipcRenderer.invoke(CHANNEL.notesLook, path),
     save: (path, text, basedOn, why) =>
       ipcRenderer.invoke(CHANNEL.notesSave, path, text, basedOn, why),
     written: () => ipcRenderer.invoke(CHANNEL.notesWritten),
@@ -42,12 +44,24 @@ const myux: Bridge = {
     foundation: () => ipcRenderer.invoke(CHANNEL.notesFoundation),
     makeFoundation: (why) => ipcRenderer.invoke(CHANNEL.notesMakeFoundation, why),
   },
+  clipboard: {
+    read: () => ipcRenderer.invoke(CHANNEL.clipboardRead),
+  },
   own: {
     read: () => ipcRenderer.invoke(CHANNEL.ownRead),
     seen: (names) => ipcRenderer.invoke(CHANNEL.ownSeen, names),
+    workshop: () => ipcRenderer.invoke(CHANNEL.ownWorkshop),
+  },
+  update: {
+    here: () => ipcRenderer.invoke(CHANNEL.updateHere),
+    look: () => ipcRenderer.invoke(CHANNEL.updateLook),
+    now: () => ipcRenderer.invoke(CHANNEL.updateNow),
+    page: () => ipcRenderer.invoke(CHANNEL.updatePage),
   },
   look: {
     choosePicture: () => ipcRenderer.invoke(CHANNEL.lookChoose),
+    chooseProfile: () => ipcRenderer.invoke(CHANNEL.lookChooseProfile),
+    profiles: () => ipcRenderer.invoke(CHANNEL.lookProfiles),
     picture: (path) => ipcRenderer.invoke(CHANNEL.lookPicture, path),
   },
   choices: {
@@ -55,9 +69,11 @@ const myux: Bridge = {
     switchPart: (id, on) => ipcRenderer.invoke(CHANNEL.choicesSwitch, id, on),
     addModule: (id, added) => ipcRenderer.invoke(CHANNEL.choicesAdd, id, added),
     setLook: (look) => ipcRenderer.invoke(CHANNEL.choicesLook, look),
+    setProfile: (picture) => ipcRenderer.invoke(CHANNEL.choicesProfile, picture),
     setModel: (use, model) => ipcRenderer.invoke(CHANNEL.choicesModel, use, model),
     setColour: (path, given) => ipcRenderer.invoke(CHANNEL.choicesColour, path, given),
-    followColour: (from, to) => ipcRenderer.invoke(CHANNEL.choicesFollow, from, to),
+    setOrder: (folder, names) => ipcRenderer.invoke(CHANNEL.choicesOrder, folder, names),
+    follow: (from, to) => ipcRenderer.invoke(CHANNEL.choicesFollow, from, to),
   },
   ai: {
     state: () => ipcRenderer.invoke(CHANNEL.aiState),

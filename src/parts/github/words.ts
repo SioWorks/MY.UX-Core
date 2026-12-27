@@ -27,7 +27,7 @@ export const atHome = ({ toCommit }: Standing) =>
   toCommit ? `${some(toCommit, "file", "files")} to commit` : "Nothing to commit";
 
 /** Whether GitHub has something this computer does not. */
-const isNew = ({ there }: Standing) => Boolean(there && !there.why && there.fresh !== 0);
+export const isNew = ({ there }: Standing) => Boolean(there && !there.why && there.fresh !== 0);
 
 /** On the line: what waits to go there, and what there is to get; `where` it is, on GitHub's own stop: there. */
 export function onTheLine(standing: Standing, where = "there"): string {

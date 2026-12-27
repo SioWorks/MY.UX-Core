@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { type Asked, keepAbout, readAbout, whyNotTold } from "../../src/main/github";
+import { type Asked, keepAbout, readAbout, whyNotTold } from "../../src/main/github/github";
 import { answerOf, HEAD, newsOf, OLDER } from "../github/answers";
 
 // What GitHub knows of a repository: its answer read, its no told apart, and when it is asked at

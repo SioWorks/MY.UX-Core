@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { readNote } from "../../src/main/notes";
-import { keepWritten } from "../../src/main/written";
+import { readNote } from "../../src/main/notes/notes";
+import { keepWritten } from "../../src/main/notes/written";
 import { withLine, withoutImport } from "../../src/shared/lines";
 import {
   linesOf,
@@ -43,6 +43,28 @@ describe("what differs between two texts", () => {
     const long = Array.from({ length: 1500 }, (_, i) => `line ${i}`);
     const now = long.with(0, "first").with(700, "middle").with(1499, "last");
     expect(stepsBetween(long, now).map((s) => s.from)).toEqual([0, 700, 1499]);
+  });
+
+  test("in a very long text, what came to it far apart is that alone", () => {
+    // every other line empty, and one that stands in it again and again
+    const long = Array.from({ length: 4000 }, (_, i) =>
+      i % 2 ? "" : i % 10 ? `Paragraph ${i}.` : "## The same heading",
+    );
+    const now = [...long];
+    now.splice(3500, 2);
+    now.splice(2000, 1, "Written anew.");
+    now.splice(40, 0, "New.", "");
+    const steps = stepsBetween(long, now);
+    expect(steps.reduce((n, s) => n + s.to - s.from, 0)).toBe(3);
+    expect(steps.reduce((n, s) => n + s.end - s.at, 0)).toBe(3);
+    // and laid upon the first, the steps make the second
+    const made: string[] = [];
+    let done = 0;
+    for (const s of steps) {
+      made.push(...long.slice(done, s.from), ...now.slice(s.at, s.end));
+      done = s.to;
+    }
+    expect([...made, ...long.slice(done)]).toEqual(now);
   });
 });
 

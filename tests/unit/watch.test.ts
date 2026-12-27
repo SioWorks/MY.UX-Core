@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { stopWatching, watchHome } from "../../src/main/watch";
+import { stopWatching, watchHome } from "../../src/main/notes/watch";
 import type { Change } from "../../src/shared/bridge";
 
 // The watch over a home: the brains and the notes at its top are told; `github/` is left out.

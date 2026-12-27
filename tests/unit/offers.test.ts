@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import type { Asked } from "../../src/main/github";
-import { keepOffers, readPage } from "../../src/main/offers";
+import type { Asked } from "../../src/main/github/github";
+import { keepOffers, readPage } from "../../src/main/github/offers";
 import { listOf, newsOf } from "../github/answers";
 
 // What there is to choose from: the person's own repositories, those they forked, those with their

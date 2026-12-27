@@ -1,8 +1,8 @@
 import { Button, Panel } from "@myux/kit";
 import { useState } from "react";
 import type { HomeRefusal, HomeResult, HomeState } from "../../shared/bridge";
+import { PageHead, TopBar } from "./bar/TopBar";
 import { myux } from "./myux";
-import { PageHead, TopBar } from "./TopBar";
 
 // THE FIRST RUN: asks one thing — where your work lives. It comes back when
 // the home is gone: moved, deleted, a drive unplugged.

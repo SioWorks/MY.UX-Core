@@ -23,13 +23,21 @@ const ASIDE =
         "--disable-renderer-backgrounding",
       ];
 
-export async function launch(
+export function launch(
   userData: string,
   /** Laid over the surroundings it starts in: the settings of a made-up GitHub. */
   settings: Record<string, string> = {},
 ): Promise<{ app: ElectronApplication; page: Page }> {
+  return start([".", `--user-data-dir=${userData}`], settings);
+}
+
+/** Starts it with these words to Electron. Only a check that sees to a scratch place itself uses this; every other, `launch`. */
+export async function start(
+  args: string[],
+  settings: Record<string, string>,
+): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
-    args: [...ASIDE, ".", `--user-data-dir=${userData}`],
+    args: [...ASIDE, ...args],
     env: { ...(process.env as Record<string, string>), ...settings },
   });
   const page = await app.firstWindow();
@@ -76,8 +84,9 @@ export async function makeHome(
   await expect(page.locator('#shell[data-home="ready"]')).toBeAttached();
 }
 
-/** Waits until everything arriving on the page has arrived — the endless breaths aside — so a picture shows it whole. */
+/** Waits until everything arriving on the page has arrived — the endless breaths aside — and the bar has come to rest, so a picture shows it whole. */
 export async function settled(page: Page): Promise<void> {
+  await expect(page.locator(".shell-top[data-moving]")).toHaveCount(0);
   await page.evaluate(() =>
     Promise.all(
       document
@@ -109,6 +118,10 @@ export async function sized(
       return inside[0] === wide && inside[1] === high;
     })
     .toBe(true);
+  // what is measured to fit — the bar, its menu — has its new place with the next frame
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
 }
 
 /** Has the engine start the stand-in where it would start gh: `answers` is the folder of what it says (`tests/github/gh.cjs`). */

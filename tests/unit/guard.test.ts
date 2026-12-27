@@ -11,7 +11,7 @@ import {
   textOf,
   versionOf,
   within,
-} from "../../src/main/guard";
+} from "../../src/main/disk/guard";
 
 function reason(work: () => unknown): string | null {
   try {

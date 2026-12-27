@@ -7,8 +7,12 @@ const isMac = typeof navigator !== "undefined" && navigator.userAgent.includes("
 const owners = new Map<string, { current: () => void }>();
 let listening = false;
 
+/** Whether the system's own key for commands is held: ⌘ on a Mac, where Ctrl and a press is the right-click; Ctrl elsewhere. */
+export const holdsMod = (event: KeyboardEvent | MouseEvent): boolean =>
+  isMac ? event.metaKey : event.ctrlKey;
+
 function comboOf(event: KeyboardEvent): string {
-  const mod = isMac ? event.metaKey : event.ctrlKey;
+  const mod = holdsMod(event);
   return `${mod ? "mod+" : ""}${event.key.toLowerCase()}`;
 }
 

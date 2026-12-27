@@ -1,4 +1,4 @@
-import { type Jump, Pill, useColoured } from "@myux/kit";
+import { type Jump, Pill, type ToldChange, useColoured } from "@myux/kit";
 import {
   type CSSProperties,
   useCallback,
@@ -48,12 +48,14 @@ export function LogHead({ path, text }: { path: string; text: string }) {
 export function LogView({
   path,
   text,
+  changed,
   jump,
   onText,
   onWhere,
 }: {
   path: string;
   text: string;
+  changed?: readonly ToldChange[];
   jump?: Jump;
   onText: (text: string) => void;
   onWhere: (words: string) => void;
@@ -80,19 +82,33 @@ export function LogView({
     return () => way.set(null);
   }, [go]);
 
-  // opened: the last turn written, at the top; after that the reader's place stands
+  /** To the turn that holds a line; to its answer, where that is meant and stands far below. */
+  const goToLine = (line: number, smooth = false) => {
+    const at = turns.filter((t) => (t.promptLine ?? t.answerLine ?? 0) <= line).at(-1);
+    if (!at) return;
+    go(at.n, smooth);
+    const root = sheet.current;
+    const turn = root?.querySelector<HTMLElement>(`[data-turn="${at.n}"]`);
+    const answer = turn?.querySelector<HTMLElement>(".logs-line");
+    if (!root || !turn || !answer || at.answerLine === null || line < at.answerLine) return;
+    const below = answer.getBoundingClientRect().top - turn.getBoundingClientRect().top;
+    if (below > root.clientHeight * 0.6) root.scrollTo({ top: turn.offsetTop + below - 16 });
+  };
+
+  // opened: where the first change is, else the last turn written, at the top; after that the
+  // reader's place stands
   useLayoutEffect(() => {
     if (placed.current) return;
     placed.current = true;
-    go(last, false);
+    const [first] = changed ?? [];
+    if (first && !jump) goToLine(first.line);
+    else go(last, false);
   }, [go, last]);
 
   // sent to a line — a search's finding: the turn that holds it
   // only a new ask moves the page, never the typing
   useEffect(() => {
-    if (!jump) return;
-    const at = turns.filter((t) => (t.promptLine ?? t.answerLine ?? 0) <= jump.line).at(-1);
-    if (at) go(at.n, false);
+    if (jump) goToLine(jump.line);
   }, [jump]);
 
   // the turns on screen; a turn more on the page is watched too
@@ -134,6 +150,7 @@ export function LogView({
           turns={turns}
           last={last}
           next={next}
+          changed={changed}
           box={
             next !== null && (
               <PromptBox key={next} path={path} n={next} text={text} onText={onText} />

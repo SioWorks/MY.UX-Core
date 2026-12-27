@@ -83,6 +83,19 @@ for (const p of PALETTES) {
           }
         }
       });
+      it("a changed line on its colour, and what stood there before, struck through", () => {
+        for (const base of ["card", "nest"] as const) {
+          for (const kind of ["good", "now", "needs"] as const) {
+            const line = mix(t[kind], t[base], 0.11);
+            for (const ink of ["ink", "text", "dim"] as const)
+              expect(contrast(t[ink], line), `${ink} on ${kind}`).toBeGreaterThanOrEqual(4.5);
+          }
+          // the words that are gone, and the new ones beside them, on a changed line
+          const changed = mix(t.now, t[base], 0.11);
+          expect(contrast(t.needs, changed)).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(t.text, mix(t.now, changed, 0.16))).toBeGreaterThanOrEqual(4.5);
+        }
+      });
       it("the buttons, and the writing on the palette's fill", () => {
         expect(contrast(t.pillInk, t.pill)).toBeGreaterThanOrEqual(4.5);
         expect(contrast(t.ink, t.soft)).toBeGreaterThanOrEqual(4.5);

@@ -19,11 +19,13 @@
 **A check never takes the screen of whoever works at the computer.** Two things did:
 
 - **The windows the checks open.** `launch()` (`tests/window/launch.ts`) has Electron load `tests/window/aside.cjs` before the program's own code. When the program shows its window, it is shown without being woken, behind every other, wholly seen through and deaf to the computer's own pointer; on a Mac the copy is not in the Dock either. **The program itself is not changed for it:** it still asks to be shown, and the check still waits until it is. The check presses and types inside the page and takes its pictures there, so it needs none of that. Two of Chromium's switches keep a window behind others drawing and its clocks running. On GitHub nobody looks, and the window comes up as it does for a person — so both ways are checked. **`MYUX_SEEN=1 npm run check:window`** shows the windows here too, to watch one.
-- **The person's own MY.UX,** where it runs with `npm run dev` from the repository's folder: a change to the engine's code starts it again. So work goes on in a copy beside it: `node scripts/beside.mjs <folder>` makes one, a git worktree with everything as it stands, not committed too; `--bring` brings over what changed there since, whole or not at all, not committed. That MY.UX then starts again once for each finished piece — **and comes back as it stood** (`src/main/again.ts`, only while it is worked on): as large, in its place, in front if it was in front, else behind, waking nobody. The builds go into the copy's own `out/` as well.
+- **The person's own MY.UX,** where it runs with `npm run dev` from the repository's folder: a change to the engine's code starts it again. So work goes on in a copy beside it: `node scripts/beside.mjs <folder>` makes one, a git worktree with everything as it stands, not committed too; `--bring` brings over what changed there since, whole or not at all, not committed. That MY.UX then starts again once for each finished piece — **and comes back as it stood** (`src/main/itself/again.ts`, only while it is worked on): as large, in its place, in front if it was in front, else behind, waking nobody. The builds go into the copy's own `out/` as well.
 
 **They come second.** The window's checks run at a lower priority (`playwright.config.ts`), so the computer is the person's first; and they wait long before they call a thing broken, since a right one costs nothing by it: with the Mac at full load by other work, five seconds had not been enough for git to answer.
 
 **Measured on a Mac, 24.12.2026,** what is in front looked at about 22 times a second through the whole run: 45 copies of MY.UX started, the person's program stayed in front from beginning to end, no copy's window was over another program's or to be seen at all. **What is left:** each copy's sign stands in the Dock for about a fifth of a second, until the first script runs. The start again was tried by hand, with the tools themselves and a scratch home, as a program of the Dock like any other: five times in a row it came back in its place, and what was in front stayed there. **Not tried:** any of it on somebody's own Windows or Linux.
+
+**To keep a MY.UX open for one's own work while this one is worked on,** its folder holds a `WORKSHOP.md`: `docs/the-home.md`, *The workshop*.
 
 ## What it proves now
 
@@ -41,6 +43,10 @@
 `tests/window/ai.spec.ts`: **the API and Correct** (`docs/the-ai.md`, `docs/the-logs.md`), with the AIs, the system's lock, the browser and the clipboard stood in for.
 
 `tests/window/colours.spec.ts`: **the colours of files and folders** (`docs/the-desk.md`).
+
+`tests/window/texts.spec.ts`: **a right-click on a text** (`docs/the-look.md`), and Correct in a note.
+
+`tests/window/order.spec.ts`: **an order of one's own, the Desk as it was left, the home disconnected** (`docs/the-desk.md`, `docs/the-home.md`).
 
 `tests/window/github.spec.ts`: **GitHub** — its room, its page, its tile; a repository fetched from a made-up GitHub on this computer (`docs/the-github.md`).
 
@@ -72,7 +78,7 @@
 - **Ubuntu 24.04 restricts what Chromium's sandbox needs** (unprivileged user namespaces); GitHub's run lifts that with one `sysctl` rather than switching the sandbox off. Not tried without it.
 - **The first window of a run on a cold machine can take more than five seconds to be shown** (GitHub's Linux); the checks give it fifteen.
 - **The build packed the smallest fonts into the page as text, and the window's safety rules refused them** — the check caught it, as errors while loading. Every font now stays a file of its own (`assetsInlineLimit: 0`).
-- **A picture waits until the page has arrived** — every panel's entrance finished, the endless breaths aside (`settled` in `tests/window/launch.ts`).
+- **A picture waits until the page has arrived** — every panel's entrance finished, the bar at rest, the endless breaths aside (`settled` in `tests/window/launch.ts`).
 - **An empty element is never *visible* to Playwright** — it has no size. The shell is waited for as *attached*.
 - **A check is written for the slowest machine it runs on.** Every failed run on GitHub so far was a check too tight for it — a window shown later, a cold start, a file not yet written, the `[[` picker's first moments — never the program. A check waits for what it asked for to land (`expect.poll` for a file), and picks as a hand would.
 - **A note is written over with the keys, not with Playwright's `fill`:** `fill` chooses the text in the page, and the editor hears of that a moment later; on GitHub's Linux the words came first, once, and landed in the middle of the old ones.
@@ -83,8 +89,15 @@
 - **A program the engine starts can be stood in for:** `withGh` (`tests/window/launch.ts`) changes `spawn` in the running engine, so that a script of ours starts where gh would. It needs `syncBuiltinESMExports`, or the engine keeps the old one.
 - **A check that ends MY.UX in the middle of something waits for its end,** then looks at the disk: `app.quit()` for a person's closing. For a power cut its whole group is killed, and the check waits for `exit`: on Linux the window's helpers outlive the one that is killed, and Playwright's `close` never comes. On Windows `app.process()` is only the shell MY.UX was started from: killed, it leaves MY.UX running, and the next start makes way for it. The check asks MY.UX for its own number and ends that.
 - **Windows has a short name for a folder too,** `RUNNER~1`: Node's own `realpathSync` leaves it, `realpathSync.native` and the promise's `realpath` write it out. A check that compares places uses the same as the program.
+- **The computer's own pointer reaches a window that is told to be deaf to it.** A Mac still tells a window that the pointer passes over it, though it is behind all others, seen through and set to ignore the mouse; a menu that opens under a pointer opened and closed by a hand that worked elsewhere. A check's window stands off the screen's side for that (`aside.cjs`); it is drawn and pictured there as anywhere.
+- **A window opens narrower on GitHub's Windows,** 1008 points wide, and there the bar leaves names out. A check that looks for a word there gives the window its size first (`sized`).
 - **The smallest window is lower on Windows:** of 640 × 400 the frame and the menu bar leave the page about 624 × 335. A page that just fits here is cut there; `setContentSize` shows it on any system.
 - **A window given a new size tells its page a moment later.** What is scrolled into view before that is out of view again: `sized` waits until the page has the window's size.
 - **What comes late moves what was scrolled to.** The changed lines of a file arrive after the rest; on GitHub's Windows they pushed a button out of the low window that the check had just scrolled into view. A check waits for what stands over a thing before it looks for the thing.
+- **What is dragged is let go where it aimed, not where that went meanwhile.** Right after one note was moved the tree puts its rows in their new order, and on GitHub's Windows the next drag fell beside the folder. A check waits until the rows stand.
+- **The browser says where a drag is only while the pointer moves.** A script's pointer jumps and stands still, and its last place is never told; a hand is never quite still. A check moves it by a point until the line shows.
+- **What stands in for the lock is set after the window has opened,** and a page with a home has asked by then. A Mac and Windows have a lock of their own to answer with; GitHub's Linux has no keyring and says no. Such a check loads the page anew once the stand-in is there.
 - **What goes wrong in a stand-in is told by the check** (`went-wrong`, `tests/github/github.ts`), or it looks like an answer of GitHub's nobody can read. The one for gh made its repository through a folder it then deleted, and that failed on Windows in Electron alone; it makes it in place now, with nothing to delete.
+- **Electron takes `-r <file>`, and passes over `--require=<file>` without a word.** A check that was to move the computer's places that way started at the person's real one; only the one-copy rule ended it there. What must hold before MY.UX is read stands in the first line of a scratch program that then brings MY.UX in (`tests/window/workshop.spec.ts`).
+- **`electron-vite dev --rendererOnly` starts Electron all the same.** It leaves out only the building of the engine.
 - **Biome 2.6 formats Markdown as well,** padding every table to its widest row. Notes are left out of it (`biome.json`).
