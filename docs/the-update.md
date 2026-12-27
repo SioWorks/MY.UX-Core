@@ -5,7 +5,7 @@
 ## What the person sees
 
 - **The name is a place of its own** (`src/renderer/src/menus/NameMenu.tsx`): the version that is here, and *Check for updates*. **GitHub is asked only when it is pressed,** never by itself.
-- **A newer version says what it brings** before anything is done: its lines from `CHANGES.md`, and those of every version between. *Update now* takes it. Put away, the name keeps a dot.
+- **A newer version says what it brings** before anything is done: its lines from `CHANGES.md`, and those of every version between. *Update now* takes it. Put away, the name keeps a dot. **Only a higher number is a newer version:** one put right in its checks alone, under the same number, is not offered, and comes along with the next.
 - **MY.UX closes as the person closes it:** what was typed and not saved is there again, what was on its way for a repository ends first. In the terminal stands what is done.
 - **Open again, the menu says by itself what became of it:** *up to date*, with what came; or that the new version was not put in place, and why.
 - **Where it cannot be done it is said, and not offered:** files of MY.UX changed by hand; a copy that went its own way; one downloaded without git, which has nothing to go on from; one not started with `npm run dev`; the workshop, into which nothing released comes. A person without git, or GitHub out of reach: said too.

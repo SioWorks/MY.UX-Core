@@ -9,15 +9,17 @@ import {
 // How the window's checks start MY.UX: the built program, with the program's
 // own data in a scratch folder made for the run — never a person's — and, on a
 // computer somebody works at, out of their way (`aside.cjs`). On GitHub nobody
-// looks, and the window comes up as it does for a person; `MYUX_SEEN=1` shows
-// it here too.
+// looks, and the window comes up as it does for a person, deaf only to the
+// machine's own pointer (`deaf.cjs`); `MYUX_SEEN=1` shows it here too.
 
-const ASIDE =
-  process.env.CI || process.env.MYUX_SEEN
+/** Loaded before the program's own code. */
+const before = (file: string) => ["-r", path.join(import.meta.dirname, file)];
+const ASIDE = process.env.CI
+  ? before("deaf.cjs")
+  : process.env.MYUX_SEEN
     ? []
     : [
-        "-r",
-        path.join(import.meta.dirname, "aside.cjs"),
+        ...before("aside.cjs"),
         // a window behind others is drawn all the same, and its clocks run on
         "--disable-backgrounding-occluded-windows",
         "--disable-renderer-backgrounding",

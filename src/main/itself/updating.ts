@@ -79,10 +79,11 @@ export function keepUpdating({ folder, version, workshop, git, env = process.env
     const ask = (...args: string[]) => askGit(program, args, { repository: folder });
     const holds = async (one: string, other: string) =>
       (await ask("merge-base", "--is-ancestor", one, other)).code === 0;
-    // it is here already, or this one went on from it
-    if (await holds(NEXT, "HEAD")) return { ...next, isNew: false, hindered: null };
-    if (!(await holds("HEAD", NEXT)))
-      return { ...next, isNew: isNewer(next.version, version), hindered: "apart" };
+    // it is here already, or this one went on from it; or it is this very version, put right where nobody
+    // meets it, in its checks or its notes: that comes along with the next
+    if (!isNewer(next.version, version) || (await holds(NEXT, "HEAD")))
+      return { ...next, isNew: false, hindered: null };
+    if (!(await holds("HEAD", NEXT))) return { ...next, isNew: true, hindered: "apart" };
     const changed = (await ask("status", "--porcelain", "--untracked-files=no")).out
       .split("\n")
       .filter((line) => line.trim() && !line.endsWith(` ${LOCK}`));

@@ -140,6 +140,10 @@ describe("the newest version", { timeout: 60_000 }, () => {
     const here = updating({ version: "0.3.1" });
     expect(await here.look()).toMatchObject({ version: "0.3.1", isNew: false, hindered: null });
     expect(here.want()).toBe(false);
+    // put right in its checks alone, under the same number: nobody is asked to update for that
+    github.goOn("SioWorks/MY.UX-Core", { ...files("0.3.1"), "a-check.ts": "// mended\n" });
+    expect(await here.look()).toMatchObject({ version: "0.3.1", isNew: false, hindered: null });
+    expect(here.want()).toBe(false);
   });
 
   test("is not taken where files were changed by hand, where the copy went its own way, or nobody would bring it", async () => {

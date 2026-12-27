@@ -18,6 +18,9 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 15_000 },
   retries: github ? 1 : 0,
+  // GitHub gives a private repository's Linux fewer cores than a public one's, and so one window at a
+  // time where there two stand side by side: the same number at both, so that green here is green there
+  workers: github && process.platform === "linux" ? 2 : undefined,
   reporter: [["list"]],
   outputDir: "test-results",
   use: { trace: github ? "on-first-retry" : "off" },
