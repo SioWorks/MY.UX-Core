@@ -13,6 +13,7 @@
 ## The menus
 
 - **They open under the pointer** once it rests on a place, 110 ms, and go 260 ms after it has left place and menu. **A press on a place opens the place,** as ever, and its menu stays shut until the pointer has been away. A press on the picture, the API, the look or the home opens its menu and holds it; a press inside any menu holds it too, so nothing typed there is lost to a hand that slips.
+- **While the deck is arranged, its menu is the tray** (`docs/the-deck.md`): the frame comes down over its whole width and stays, whatever the pointer does; another menu opens when it is pressed.
 - **By the keys:** down opens the menu of the place the keys are on and goes into it; Esc closes it and gives the keys back.
 - **What they hold is real, and each row leads to where it is done.** *Deck*: every module that is on, and how it stands in its own words. *Desk*: the brains in their colours, the notes changed outside, the logs still being worked in, a new note, a new log. *GitHub*: every repository and what waits in it. *Modules*: what is on, and what there is to add. *MY.UX*: its version, and a newer one. The parts draw their own (`docs/the-plug.md`: `Menu`, `Now`).
 - **A count beside a place says what waits for the person there,** and is not there while nothing does: notes changed outside, at the Desk; repositories in which something waits, at GitHub.

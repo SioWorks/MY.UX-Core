@@ -342,15 +342,19 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
   // A note another part asked the Desk to show — the logs' "Open in the Desk": opened, in its brain, at its line.
   const asked = useNoteAsked();
   useEffect(() => {
-    if (asked) chooseRef.current(asked.path, asked.line);
+    if (!asked) return;
+    if ("path" in asked) chooseRef.current(asked.path, asked.line);
+    else goToRef.current(`page:${asked.page}/${asked.brain}`);
   }, [asked]);
 
-  // A place asked for by the Desk's menu: a brain, a new note, the page another part adds.
+  // A place asked for by the Desk's menu or its tile: a brain, a note, a line in one, a new note, the page another part adds.
   const goTo = (place: string) => {
     const cut = place.indexOf(":");
     const [what, name] = [place.slice(0, cut), place.slice(cut + 1)];
     if (what === "brain") pickBrain(name);
     if (what === "note") choose(name);
+    // a line of a note: "line:12:brains/…"
+    if (what === "line") choose(name.slice(name.indexOf(":") + 1), Number.parseInt(name, 10));
     if (what === "new") {
       leaveOwn();
       setQuery("");
@@ -372,7 +376,7 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
   }, [placeAsked]);
 
   // At a start of MY.UX the note that was open is opened again, unless one is asked for or it is gone.
-  const askedFirst = useRef(asked !== null);
+  const askedFirst = useRef(asked !== null && "path" in asked);
   useEffect(() => {
     const { note } = placeIn(homeKey);
     if (openRef.current || askedFirst.current || !note) return;

@@ -1,0 +1,459 @@
+/* THE DESK'S TILE on the deck: the dial, and beside it what is worth a press */
+.desk-tile-first {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-3);
+}
+.desk-tile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 18px;
+  height: 100%;
+}
+.desk-tile.l {
+  --across: 366px;
+  --beside: 250px;
+  --ring: 15;
+  --figure: 40px;
+  --said: 12.5px;
+  --named: 14px;
+  --middle: 34%;
+}
+.desk-tile:is(.m, .s) {
+  --across: 212px;
+  --beside: 220px;
+  --ring: 11;
+  --figure: 26px;
+  --said: 11px;
+  --named: 11.5px;
+  --middle: 31%;
+}
+.desk-tile.s {
+  --across: 184px;
+  --said: 10.5px;
+  --beside: 60px;
+  gap: 8px;
+}
+.desk-tile > :last-child {
+  flex: 1 1 var(--beside);
+}
+.desk-dial {
+  position: relative;
+  flex: none;
+  width: min(var(--across), 100%);
+  aspect-ratio: 1;
+  cursor: pointer;
+  perspective: 900px;
+}
+.desk-dial:focus {
+  outline: none;
+}
+.desk-dial:focus-visible {
+  outline: 2px solid var(--mx-accent-text);
+  outline-offset: 2px;
+  border-radius: var(--mx-radius-inner);
+}
+.desk-dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: rotateX(var(--y, 0deg)) rotateY(var(--x, 0deg));
+  transition: transform 500ms var(--mx-spring);
+}
+.desk-dial-brain g,
+.desk-dial-brain .ring {
+  transition:
+    transform 420ms var(--mx-spring),
+    stroke-dasharray 420ms var(--mx-spring);
+}
+.desk-dial .ring {
+  fill: none;
+  stroke: var(--brain, var(--mx-line));
+  stroke-width: var(--ring);
+  stroke-linecap: round;
+}
+.desk-dial text {
+  fill: #fff;
+  font: 650 11.5px var(--mx-face-text);
+  text-anchor: middle;
+  transition: opacity var(--mx-fast);
+}
+.desk-dial text.none {
+  opacity: 0;
+}
+.desk-dial line {
+  stroke: var(--brain);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  transition:
+    opacity 200ms,
+    stroke-width var(--mx-fast),
+    transform var(--mx-fast);
+  animation: desk-spoke 560ms var(--mx-spring) backwards;
+  animation-delay: inherit;
+}
+.desk-dial .off line {
+  /* biome-ignore lint/complexity/noImportantStyles: how bright each note is stands on its line */
+  opacity: 0.13 !important;
+}
+.desk-dial .spoke.lit line {
+  /* biome-ignore lint/complexity/noImportantStyles: the same */
+  opacity: 1 !important;
+  transform: translateX(5px);
+  filter: brightness(1.2);
+}
+.desk-dial .outside {
+  fill: var(--mx-good);
+  animation: mx-breathe var(--mx-breath) ease-in-out infinite;
+}
+.desk-dial .more {
+  fill: var(--mx-dim);
+}
+@keyframes desk-spoke {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+}
+.desk-dial-said {
+  position: absolute;
+  inset: var(--middle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+.desk-dial-said > b {
+  font: 650 var(--figure) / 1 var(--mx-face-text);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--mx-ink);
+}
+.desk-dial-said > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--said);
+  line-height: 1.35;
+  color: var(--mx-dim);
+}
+.desk-dial-said > strong {
+  max-width: 100%;
+  max-height: 3.6em;
+  overflow: hidden;
+  margin-bottom: 3px;
+  font: 600 var(--named) / 1.2 var(--mx-face-text);
+  overflow-wrap: anywhere;
+  color: var(--mx-ink);
+}
+/* a name another part shows its own way: its pieces under one another, whole */
+.desk-dial-said > strong > * {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+.desk-dial-said > strong > * > * {
+  max-width: 100%;
+  white-space: normal;
+}
+.desk-tile-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.desk-tile-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+/* as tall as five rows, however many there are: what stands under them stays */
+.desk-tile.l .desk-tile-rows {
+  min-height: 224px;
+}
+.desk-tile-rows h3 {
+  margin: 0 0 2px;
+  font: 600 14px / 1.2 var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.desk-tile-rows :is(h3, em).good {
+  color: var(--mx-good);
+}
+.desk-tile-rows :is(h3, em).now {
+  color: var(--mx-now);
+}
+.desk-tile-rows em.needs {
+  color: var(--mx-needs);
+}
+.desk-tile-row {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px 0 9px;
+  border: 0;
+  border-radius: var(--mx-radius-small);
+  background: var(--own-background, var(--mx-nest));
+  color: var(--own-text, var(--mx-ink));
+  font: 500 14px var(--mx-face-text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--mx-fast),
+    transform var(--mx-move) var(--mx-spring);
+}
+.desk-tile-row:is(:hover, .lit) {
+  background: var(--own-background, var(--mx-soft));
+  transform: translateX(3px);
+}
+.desk-tile-row > i {
+  flex: none;
+  width: 5px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--brain);
+}
+.desk-tile-row > .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* a name another part shows its own way runs on like any other */
+.desk-tile-facts b > *,
+.desk-tile-facts b > * > * {
+  display: inline;
+  max-width: none;
+  margin-right: 0.35em;
+  white-space: normal;
+}
+/* on the bright ground a name is one colour, whoever shows it */
+.desk-tile-last > b > * > * {
+  /* biome-ignore lint/complexity/noImportantStyles: over the colours the part gives it */
+  color: inherit !important;
+}
+:is(.desk-tile-row > .name, .desk-tile-last > b) > * {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.desk-tile-row em {
+  flex: none;
+  font: 600 12px var(--mx-face-text);
+  font-variant-numeric: tabular-nums;
+}
+.desk-tile-row small {
+  flex: none;
+  font: 400 12.5px var(--mx-face-text);
+  font-variant-numeric: tabular-nums;
+  color: var(--mx-dim);
+}
+.desk-tile-row small.words {
+  color: var(--mx-faint);
+}
+/* where there is little room it is the name's; its words stand in the dial, pointed at */
+@container piece (width < 760px) {
+  .desk-tile-row small.words {
+    display: none;
+  }
+}
+.desk-tile-row small.to {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mx-now);
+}
+.desk-tile-row.more {
+  background: none;
+  color: var(--mx-dim);
+  font-size: 13px;
+}
+.desk-tile-brains {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+  color: var(--mx-dim);
+}
+.desk-tile-brain {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 13px 0 11px;
+  border: 0;
+  border-radius: var(--mx-round);
+  background: var(--mx-nest);
+  color: var(--mx-ink);
+  font: 550 13.5px var(--mx-face-text);
+  cursor: pointer;
+  transition: background var(--mx-fast);
+}
+.desk-tile-brain:hover {
+  background: var(--mx-soft);
+}
+.desk-tile-brain > i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--brain);
+}
+.desk-tile-brain > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-tile-brains small {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mx-dim);
+}
+.desk-tile-brain[aria-pressed="true"],
+.desk-tile-brain[aria-pressed="true"]:hover {
+  background: var(--brain);
+  color: #fff;
+}
+.desk-tile-brain[aria-pressed="true"] > i {
+  background: #fff;
+}
+.desk-tile-brain[aria-pressed="true"] > small {
+  color: #fff;
+}
+/* small, the dial's own margin makes room for the names */
+.desk-tile.s .desk-dial {
+  margin: 0 -5px 0 -14px;
+}
+/* small, they stand under one another */
+.desk-tile.s .desk-tile-brains {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+.desk-tile.s .desk-tile-brain {
+  padding: 0 10px 0 9px;
+  font-size: 13px;
+}
+.desk-tile.s .desk-tile-brains small {
+  margin-left: auto;
+}
+/* one brain alone: its few facts */
+.desk-tile-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.desk-tile-facts > p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--tone, var(--mx-dim));
+}
+.desk-tile-facts b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font: 600 15px / 1.25 var(--mx-face-text);
+  color: var(--tone, var(--mx-ink));
+}
+.desk-tile-facts > p.good {
+  --tone: var(--mx-good);
+}
+/* a narrow field holds the dial alone; its brains are pressed on the ring */
+@container piece (width < 272px) {
+  .desk-tile.s > :last-child:not(.desk-dial) {
+    display: none;
+  }
+}
+.desk-tile-last {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 6px 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--mx-gradient);
+  color: var(--mx-accent-ink);
+  font: 400 13px var(--mx-face-text);
+  text-align: left;
+  cursor: pointer;
+}
+.desk-tile-said {
+  flex: none;
+}
+.desk-tile-last > b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.desk-tile-last > u {
+  flex: none;
+  padding: 0 14px;
+  border-radius: var(--mx-round);
+  background: #fff;
+  color: #1a1114;
+  font: 600 13px / 32px var(--mx-face-text);
+  text-decoration: none;
+}
+.desk-tile-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.desk-tile-fact {
+  appearance: none;
+  min-height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--mx-nest);
+  color: var(--mx-dim);
+  font: 400 12.5px var(--mx-face-text);
+  cursor: pointer;
+}
+.desk-tile-fact:hover {
+  background: var(--mx-soft);
+}
+.desk-tile-foot b {
+  font-weight: 600;
+  color: var(--mx-ink);
+}
+.desk-tile-fact.now {
+  background: color-mix(in srgb, var(--mx-now) 13%, transparent);
+  color: var(--mx-now);
+}
+.desk-tile-fact.now[aria-pressed="true"] {
+  background: var(--mx-now);
+  color: var(--mx-card);
+}

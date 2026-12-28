@@ -36,7 +36,8 @@ My home in MY.UX, made of plain files.
 `;
 export const CLAUDE = "@AGENTS.md\n";
 
-const wordsIn = (text: string) => text.match(/\S+/g)?.length ?? 0;
+/** How many words a text holds, counted the same everywhere: what stands between two blanks. */
+export const wordsIn = (text: string) => text.match(/\S+/g)?.length ?? 0;
 
 async function isThere(full: string): Promise<boolean> {
   try {

@@ -1,0 +1,238 @@
+/* the deck: four fields side by side, two where there is less room, then one; a piece takes as many
+   as its size says, and one without sizes two, as tall as what is in it */
+.shell-fields {
+  flex: none;
+  container: fields / inline-size;
+}
+.shell-deck {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(240px, auto);
+  grid-auto-flow: dense;
+  gap: var(--mx-space-4);
+}
+/* `piece` is what a tile may measure itself by */
+.shell-deck > .mx-panel {
+  grid-column: span 2;
+  container: piece / inline-size;
+}
+.shell-deck > [data-size="s"] {
+  grid-column: span 1;
+}
+.shell-deck > [data-size="l"] {
+  grid-row: span 2;
+}
+@container fields (width < 1160px) {
+  .shell-deck {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container fields (width < 600px) {
+  .shell-deck {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell-deck > .mx-panel {
+    grid-column: span 1;
+  }
+}
+/* a piece made for its size fills it */
+.shell-deck > [data-size] > .shell-piece {
+  height: 100%;
+}
+/* the greeting, and the button that begins to arrange; meanwhile it makes way for the tray */
+/* never squeezed by pieces that are higher than the window: they scroll */
+.shell-deck-head {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--mx-space-4);
+  min-height: 0;
+  transition:
+    min-height var(--mx-move) var(--mx-spring),
+    opacity var(--mx-fast);
+}
+.shell-deck-head > .mx-button {
+  margin-bottom: var(--mx-space-2);
+}
+.shell-deck-head.away {
+  min-height: calc(var(--tray, 0px) - 22px);
+  opacity: 0;
+}
+
+/* the piece in the hand: a copy, over everything */
+.shell-held {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 26px 34px rgba(0, 0, 0, 0.42));
+}
+.shell-held > .mx-panel {
+  container: piece / inline-size;
+  width: 100%;
+  height: 100%;
+  outline: 2px solid var(--mx-accent-text);
+  animation: none;
+}
+/* as it was, not arriving once more */
+:root[data-holding] .shell-held > .mx-panel :is(*, *::before, *::after) {
+  animation: none;
+}
+:root[data-holding],
+:root[data-holding] :is(.mx-panel, button) {
+  cursor: grabbing;
+}
+
+/* THE TRAY: what is not on the deck, each piece itself, drawn small */
+.shell-tray {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  min-height: 146px;
+}
+.shell-tray-row {
+  flex: 1;
+  display: flex;
+  gap: 16px;
+  min-width: 0;
+  margin: 0 -6px;
+  padding: 6px;
+  overflow-x: auto;
+  list-style: none;
+}
+/* nothing in it: no more than its button */
+.shell-tray:has(> p) {
+  min-height: 52px;
+}
+.shell-tray > p {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--mx-dim);
+}
+.shell-tray-row:empty {
+  display: none;
+}
+.shell-spare {
+  appearance: none;
+  --small: 0.44;
+  --wide: 340px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 7px 6px;
+  width: calc(var(--wide) * var(--small));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mx-ink);
+  font: 400 13.5px var(--mx-face-text);
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+  transition: transform var(--mx-move) var(--mx-spring);
+}
+.shell-spare:not([data-size="s"]) {
+  --wide: 696px;
+}
+:root:not([data-holding]) .shell-spare:hover {
+  transform: translateY(-4px);
+}
+.shell-spare[data-held] {
+  opacity: 0.35;
+}
+.shell-spare-room {
+  grid-column: 1 / -1;
+  width: calc(var(--wide) * var(--small));
+  height: calc(240px * var(--small));
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--mx-line-strong);
+}
+.shell-spare-room > .mx-panel {
+  container: piece / inline-size;
+  width: var(--wide);
+  height: 240px;
+  overflow: hidden;
+  background: var(--mx-nest);
+  transform: scale(var(--small));
+  transform-origin: 0 0;
+  animation: none;
+}
+.shell-spare > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.shell-spare > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+/* ARRANGED: a piece is moved, sized and taken off, and what is in it steps back */
+.shell-deck.arranging > .mx-panel {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  outline: 2px solid color-mix(in srgb, var(--mx-accent-text) 50%, transparent);
+  outline-offset: -1px;
+}
+.shell-deck.arranging > .mx-panel:focus-visible {
+  outline: 3px solid var(--mx-accent-text);
+}
+.shell-deck.arranging > .mx-panel > :is(.shell-piece, .mx-title) {
+  opacity: 0.45;
+}
+.shell-size {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 3px;
+  border-radius: var(--mx-round);
+  background: var(--mx-raised);
+  box-shadow: var(--mx-float);
+  cursor: default;
+  animation: mx-fade var(--mx-move) both;
+}
+.shell-off {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: 3px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--mx-dim);
+  cursor: pointer;
+}
+.shell-off:hover {
+  background: var(--mx-soft);
+  color: var(--mx-ink);
+}
+.shell-off > svg {
+  width: 18px;
+  height: 18px;
+}
+/* the place kept free for the piece in the hand */
+.shell-deck.arranging > .mx-panel[data-held] {
+  outline: 2px dashed var(--mx-accent-text);
+  background: color-mix(in srgb, var(--mx-accent) 20%, transparent);
+  box-shadow: none;
+}
+.shell-deck.arranging > .mx-panel[data-held] > * {
+  visibility: hidden;
+}
+/* in the hand it has no tools */
+.shell-held > .mx-panel > .shell-size {
+  display: none;
+}

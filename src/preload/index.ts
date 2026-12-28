@@ -36,6 +36,8 @@ const myux: Bridge = {
     written: () => ipcRenderer.invoke(CHANNEL.notesWritten),
     accept: (paths) => ipcRenderer.invoke(CHANNEL.notesAccept, paths),
     all: () => ipcRenderer.invoke(CHANNEL.notesAll),
+    measure: () => ipcRenderer.invoke(CHANNEL.notesMeasure),
+    differs: (paths) => ipcRenderer.invoke(CHANNEL.notesDiffers, paths),
     search: (query) => ipcRenderer.invoke(CHANNEL.notesSearch, query),
     pointedFrom: (path) => ipcRenderer.invoke(CHANNEL.notesPointedFrom, path),
     makeFolder: (path) => ipcRenderer.invoke(CHANNEL.notesMakeFolder, path),
@@ -73,6 +75,7 @@ const myux: Bridge = {
     setModel: (use, model) => ipcRenderer.invoke(CHANNEL.choicesModel, use, model),
     setColour: (path, given) => ipcRenderer.invoke(CHANNEL.choicesColour, path, given),
     setOrder: (folder, names) => ipcRenderer.invoke(CHANNEL.choicesOrder, folder, names),
+    setDeck: (pieces) => ipcRenderer.invoke(CHANNEL.choicesDeck, pieces),
     follow: (from, to) => ipcRenderer.invoke(CHANNEL.choicesFollow, from, to),
   },
   ai: {

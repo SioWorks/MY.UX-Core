@@ -6,7 +6,9 @@
 // system: "brains/Work/today.md".
 
 import type { AiChoice, AiId, AiResult, AiState, AiUse } from "./ai";
+import type { Changed } from "./changed";
 import type { Coloured, Colours } from "./colours";
+import type { DeckPiece } from "./deck";
 import type {
   AboutGitHub,
   Checks,
@@ -79,6 +81,12 @@ export type Note = { path: string; text: string; version: string };
 /** A note opened: as it stands, and its text as this person last saw it here; null for one never met before. */
 export type Looked = Note & { was: string | null };
 
+/** How a note differs from how it was last seen here, place by place; `made`: it was never seen, all of it is new. */
+export type Differs = { path: string; made: boolean; changed: Changed[] };
+
+/** A note measured: its words — null for one that cannot be read — and its links that lead nowhere, each with its line. */
+export type Measured = { path: string; words: number | null; lost: { line: number; to: string }[] };
+
 /** A place a search found: a note, and the line — 0 for its name. */
 export type Hit = { path: string; line: number; text: string };
 
@@ -134,7 +142,7 @@ export type Look = {
   quiet: number;
 };
 
-/** The person's choices that travel with the home, kept in `my.ux.json`: the parts switched off, the modules added, the look, their own picture, the model each use of an AI asks, the colours given to files and folders, and the order given to what is in a folder. */
+/** The person's choices that travel with the home, kept in `my.ux.json`: the parts switched off, the modules added, the look, their own picture, the model each use of an AI asks, the colours given to files and folders, the order given to what is in a folder, and the pieces of the deck. */
 export type Choices = {
   off: string[];
   added: string[];
@@ -144,6 +152,7 @@ export type Choices = {
   ai: AiChoice;
   colours: Colours;
   order: Orders;
+  deck: DeckPiece[];
 };
 
 /** Something in the home's brains was made, changed or removed. */
@@ -188,6 +197,10 @@ export interface Bridge {
     accept(paths: string[]): Promise<Result<null>>;
     /** Every note in every brain of the home. */
     all(): Promise<Result<string[]>>;
+    /** How many words every note of the home holds, and which of its links lead nowhere. */
+    measure(): Promise<Result<Measured[]>>;
+    /** How these notes differ from how they were last seen here. None of them counts as seen by it. */
+    differs(paths: string[]): Promise<Result<Differs[]>>;
     /** Every place in every brain where the words stand — in a note's name or text. */
     search(query: string): Promise<Result<Hit[]>>;
     /** Every note that links to this one. */
@@ -252,6 +265,8 @@ export interface Bridge {
     setColour(path: string, given: Coloured): Promise<Result<Choices>>;
     /** Puts what is in a folder of the brains in this order, by name; `null` puts it A to Z again. A move, a new name and the bin take it along by themselves. */
     setOrder(folder: string, names: string[] | null): Promise<Result<Choices>>;
+    /** Puts these pieces on the deck, in this order; what is taken off is named as such. */
+    setDeck(pieces: DeckPiece[]): Promise<Result<Choices>>;
     /** A note renamed outside MY.UX and known again: its colours and its place go along, once it is gone from `from` and there at `to`. */
     follow(from: string, to: string): Promise<Result<Choices>>;
   };
@@ -408,6 +423,8 @@ export const CHANNEL = {
   notesWritten: "myux:notes:written",
   notesAccept: "myux:notes:accept",
   notesAll: "myux:notes:all",
+  notesMeasure: "myux:notes:measure",
+  notesDiffers: "myux:notes:differs",
   notesSearch: "myux:notes:search",
   notesPointedFrom: "myux:notes:pointed-from",
   notesMakeFolder: "myux:notes:make-folder",
@@ -427,6 +444,7 @@ export const CHANNEL = {
   choicesModel: "myux:choices:model",
   choicesColour: "myux:choices:colour",
   choicesOrder: "myux:choices:order",
+  choicesDeck: "myux:choices:deck",
   choicesFollow: "myux:choices:follow",
   aiState: "myux:ai:state",
   aiAddKey: "myux:ai:add-key",

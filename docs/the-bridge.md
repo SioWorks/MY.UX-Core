@@ -18,6 +18,8 @@
 | `notes.written()` | every file with such marks that is there: each place, with what stood there before and why |
 | `notes.accept(paths)` | takes the marks off these files; the files are not touched |
 | `notes.all()` | every note of the home: those at its top — the foundation among them — then every brain's; for links, the `[[` picker and search |
+| `notes.measure()` | how many words every note of the home holds, and which of its links lead nowhere, each with its line. Every note is read once, then only one that changed (`docs/the-desk.md`: *On the deck*) |
+| `notes.differs(paths)` | how these notes differ from how they were last seen: made since, or each place that changed, as `notes.look` tells it; forty at most. **None of them counts as seen by it** |
 | `notes.search(query)` | every brain searched: notes whose name holds the words first, then the lines that do, three a note, sixty at most; two letters at least |
 | `notes.pointedFrom(path)` | every note that links to this one, by path or by name, with the line |
 | `notes.makeFolder(path)` | an empty folder inside a brain |
@@ -30,6 +32,7 @@
 | `choices.setModel(use, model)` | which model a use of the AI asks, kept in `my.ux.json`; only models MY.UX knows (`docs/the-ai.md`) |
 | `choices.setColour(path, given)` | the background and the text a file or folder is given, of the eight; `{}` takes them away. Only for what is there, a note or a folder inside a brain; the file is not touched. `notes.move`, `notes.trash` and `brains.trash` take the colours along by themselves |
 | `choices.setOrder(folder, names)` | puts what is in a folder of the brains in this order, by name, kept in `my.ux.json`; `null` puts it A to Z again. No file is touched. `notes.move`, `notes.trash` and `brains.trash` take the order along by themselves |
+| `choices.setDeck(pieces)` | the pieces on the deck, in their order: each with its part, what of it, its size, or that it was taken off; kept in `my.ux.json` (`docs/the-deck.md`) |
 | `choices.follow(from, to)` | a note renamed outside MY.UX and known again: its colours and its place go along, once it is gone from the one place and there at the other |
 | `update.here()` | the version of MY.UX that is here, and what became of an update just before this start (`docs/the-update.md`) |
 | `update.look()` | the newest version released, what it brings, and what stands in its way; GitHub is asked for it now |
@@ -104,6 +107,7 @@
 - **A new note never shares its name with a neighbour that differs only in capitals,** or only in how its letters are composed — macOS and Windows take those for one.
 - **Text only:** UTF-8, no zero byte, **at most 5 MB**. The invisible mark some Windows programs put before the first letter is kept. A note is a `.md` file.
 - **A save names the fingerprint it read** — SHA-256 of the note's bytes, not a time, since git and copying change times. **A note that changed since is refused, never written over:** it is looked at again right before each try to swap the new text in. Saves are done one after another, so of two based on the same fingerprint the second is refused.
+- **What is being written is finished before MY.UX closes:** a note saved a moment before, and the marks that follow what was typed (`finished` in `written.ts`).
 - **A save is whole or nothing:** written beside the note under a hidden name, then swapped in (`src/main/disk/swap.ts`, which `my.ux.json`, the picture behind and this computer's record use too). **On Windows a file just written may be held a moment** — by a virus scanner, the search indexer, a reader — and the swap or a move refused; it is tried again, a little later each time, for about two and a half seconds. **What this computer keeps for MY.UX** is read the same way (`src/main/disk/kept.ts`): there and not to be read, it is never taken for empty and written over. *(GitHub's Windows check lost a picture's save to it once.)*
 
 ## The watch

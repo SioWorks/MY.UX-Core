@@ -867,19 +867,6 @@ button.shell-you:hover > span {
   color: var(--mx-ink);
 }
 
-/* the deck: a tile for every part that is on */
-.shell-deck {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: var(--mx-space-4);
-  align-content: start;
-}
-.shell-deck > .mx-panel {
-  min-height: 200px;
-}
-.shell-deck > .mx-panel.wide {
-  grid-column: 1 / -1;
-}
 .shell-part {
   flex: 1;
   min-height: 0;

@@ -9,6 +9,8 @@
 .github-way {
   --stop: clamp(44px, 11cqi, 148px);
   position: relative;
+  /* the light travels on past the last stop, unseen: it makes the page no wider */
+  overflow-x: clip;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
@@ -1839,41 +1841,4 @@ button.github-path-of {
   .github-inside[data-readme] {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-/* THE TILE's list: the repositories added last, and what waits in each */
-.github-few {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.github-few li {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 7px 0;
-  font-size: 13.5px;
-  color: var(--mx-dim);
-}
-.github-few li + li {
-  border-top: 1px solid var(--mx-line);
-}
-.github-few li b {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-  color: var(--mx-text);
-}
-.github-few li small {
-  flex: none;
-  font-size: 12.5px;
-}
-.github-few li[data-waits] small {
-  color: var(--mx-now);
 }

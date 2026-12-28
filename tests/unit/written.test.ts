@@ -204,6 +204,26 @@ describe("the marks, kept on this computer", () => {
     expect(kept?.places.flatMap((p) => p.put)).toContain("ours");
   });
 
+  test("MY.UX closed right after a save waits for the note and its marks; else for nothing", async () => {
+    const keeper = keepWritten(store());
+    expect(keeper.finished()).toBeNull();
+    let { version } = await readNote(home, "AGENTS.md");
+    ({ version } = await keeper.save(home, "AGENTS.md", WITH, version, "why"));
+    expect(keeper.finished()).toBeNull();
+    // asked for, and not waited for: the person has pressed Save, and closes
+    const typed = WITH.replace(LINE, `Mine. ${LINE}`);
+    void keeper.save(home, "AGENTS.md", typed, version);
+    await keeper.finished();
+    expect(readFileSync(at("AGENTS.md"), "utf8")).toBe(typed);
+    const [kept] = await keepWritten(store()).all(home);
+    expect(shown(kept ?? null, typed)?.[0]?.[2]).toContain(`Mine. ${LINE}`);
+    // one refused is over too, and holds nothing up
+    const refused = keeper.save(home, "AGENTS.md", TEXT, "old").catch(() => "refused");
+    await keeper.finished();
+    expect(await refused).toBe("refused");
+    expect(keeper.finished()).toBeNull();
+  });
+
   test("a refused save marks nothing", async () => {
     const keeper = keepWritten(store());
     await expect(keeper.save(home, "AGENTS.md", WITH, "old", "why")).rejects.toThrow();

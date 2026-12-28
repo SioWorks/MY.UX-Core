@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
-import type { Looked } from "../../shared/bridge";
-import { linesOf } from "../../shared/written";
+import type { Differs, Looked } from "../../shared/bridge";
+import { changedIn } from "../../shared/changed";
+import { linesOf, wroteIn } from "../../shared/written";
 import { textOf } from "../disk/guard";
 import { moveHeld, swapIn } from "../disk/swap";
 import { allNotes, readNote } from "./notes";
@@ -120,8 +121,8 @@ export function keepLastSeen(folder: string, tell: (error: unknown) => void = co
     await write(home, { home });
   }
 
-  /** A note without a copy may be one renamed elsewhere: the copy whose note is gone, most like it, becomes its own. */
-  async function renamed(home: string, at: string, text: string): Promise<string | null> {
+  /** A note without a copy may be one renamed elsewhere: the copy whose note is gone, most like it, and where it lies. */
+  async function likest(home: string, at: string, text: string) {
     const top = at.split("/").slice(0, 2).join("/");
     if (!at.includes("/")) return null;
     let best: { from: string; was: string; share: number } | null = null;
@@ -132,9 +133,13 @@ export function keepLastSeen(folder: string, tell: (error: unknown) => void = co
       if (was !== null && share >= RENAMED && share > (best?.share ?? 0))
         best = { from, was, share };
     }
-    if (!best) return null;
-    await rm(copyOf(home, best.from), { force: true });
-    return best.was;
+    return best;
+  }
+  /** That copy becomes the note's own. */
+  async function renamed(home: string, at: string, text: string): Promise<string | null> {
+    const best = await likest(home, at, text);
+    if (best) await rm(copyOf(home, best.from), { force: true });
+    return best?.was ?? null;
   }
 
   // one after another, in the order they were asked; what fails here never stops what was asked for
@@ -174,6 +179,17 @@ export function keepLastSeen(folder: string, tell: (error: unknown) => void = co
         return had;
       }, note.text);
       return { ...note, was };
+    },
+
+    /** How a note differs from how it was last seen, for a list that names it: nothing counts as seen by it. */
+    async differs(home: string, at: string): Promise<Differs> {
+      const { text } = await readNote(home, at);
+      const was = await next(
+        async () => (await copied(home, at)) ?? (await likest(home, at, text))?.was ?? null,
+        text,
+      );
+      const places = was === null ? [] : (wroteIn(null, was, text, "")?.places ?? []);
+      return { path: at, made: was === null, changed: changedIn(text, places) };
     },
 
     /** The person saved it: that is how they know it. */

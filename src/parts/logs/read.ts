@@ -20,6 +20,16 @@ export type Turn = {
 };
 /** The words in a turn's prompt and in its answer. */
 export type Words = [prompt: number, answer: number];
+/** What was said in a turn, in short: the question in one line, the answer's beginning as it is written. */
+export type Said = {
+  n: number;
+  /** Its place among the log's slots, from 0. */
+  slot: number;
+  /** The line its prompt, or its answer, stands under. */
+  line: number;
+  ask: string;
+  tell: string;
+};
 /** A log's front matter: its lines of `key: value`. */
 export type Front = Record<string, string>;
 export type Parsed = { front: Front; turns: Turn[] };
@@ -45,7 +55,9 @@ export type LogInfo = {
   stated: boolean;
   /** Every slot's words, in order. */
   words: Words[];
-  /** Turns with anything written. */
+  /** The turns with anything written, in order. */
+  said: Said[];
+  /** How many they are. */
   filled: number;
   changed: number;
 };
@@ -181,6 +193,35 @@ export function sameLog(was: string, now: string): boolean {
 export const logKey = (path: string): string =>
   `${parentOf(path)}/${fromName(path).session ?? nameOfPath(path)}`;
 
+/** How much of a question is kept, and of an answer at least, in letters. */
+const ASK = 200;
+const TELL = 360;
+
+/** An answer's first paragraphs, whole ones, until there is enough of them. */
+export function beginning(answer: string): string {
+  let out = "";
+  for (const part of answer.split(/\n\s*\n/)) {
+    if (out.length >= TELL) break;
+    out = out ? `${out}\n\n${part}` : part;
+  }
+  return out;
+}
+
+export const saidIn = (turns: readonly Turn[]): Said[] =>
+  turns.flatMap((t, slot) =>
+    written(t)
+      ? [
+          {
+            n: t.n,
+            slot,
+            line: t.promptLine ?? t.answerLine ?? 1,
+            ask: t.prompt.replace(/\s+/g, " ").trim().slice(0, ASK),
+            tell: beginning(t.answer),
+          },
+        ]
+      : [],
+  );
+
 /**
  * A log's place and state: its series, its words, finished or not. Finished, in this order:
  * the log says so (`state: finished` or `state: ongoing`), else a summary of its session
@@ -210,6 +251,7 @@ export function infoOf(entry: NoteEntry, parsed: Parsed, summaries: string[]): L
     finished,
     stated,
     words: turns.map((t) => [wordsIn(t.prompt), wordsIn(t.answer)]),
+    said: saidIn(turns),
     filled: turns.filter(written).length,
     changed: entry.changed ?? 0,
   };

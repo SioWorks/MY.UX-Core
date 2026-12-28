@@ -231,9 +231,24 @@ On top of the page, over the repositories, and gone by with them under the hand;
 
 **The repositories' folders are not watched.** `repositories.ts` looks again every twenty seconds while the page is seen, and when the window is come back to; GitHub is asked at most every five minutes, a minute after it did not answer. What is new there is therefore seen a little late; *Get the newest* asks at once.
 
-**The tile** names the four repositories added last, and what waits in each; one followed, its version. What is new in an original is not said there: it would always wait. `Stops.tsx` has what every card is made of.
+`Stops.tsx` has what every card is made of.
 
 A part whose card names `github` is given them by `usePart()` (`docs/the-plug.md`); none but this one does.
+
+## On the deck
+
+Take A of three, *the lines*, in all three sizes (`Tile.tsx`, `tile.css`, `docs/the-deck.md`). **Every repository is a line through the same three places as on the page,** in the colour of its name, and what waits stands where it waits (`lines.ts`, pure):
+
+- **In the home,** how many files are to be committed. **On the line,** a bead for each commit on its way, five at most, leaning the way it goes: to GitHub what is to be pushed, back what is new there. One that is not on this computer has a broken line.
+- **On GitHub,** the most pressing of it: a check that failed, the requests to look at, a new version of something followed, checks running, checks passed. What GitHub did not say is an empty stop, and claims nothing.
+- **Out in the world,** what is live and since when, a fork's original, or the last version. **A version that did not arrive is a line broken in red,** with what is still there at its end.
+- **Medium:** three lines. Where there are more, those where something waits stand there, and the rest is told; where there are two or fewer, there is room for the words. **Large:** seven, and under them in words what waits where the pointer is, or else the first thing that waits, with its button. With two or fewer, *+ Add from GitHub* as well.
+- **Small:** all of them as one line, with their sums; or one repository.
+- **Every repository alone** is a piece as well, the home itself among them.
+- **A press leads to the page,** to the place where it is done with: the commit's tray, the push's, the checks, the requests, the releases. Nothing is committed or pushed from the deck. The page is asked for in its own words, `commit:beans`.
+- What is new in an original is said at the line's end, and does not count as waiting: it would always wait. Nor do the requests of somebody else's repository.
+
+**All the pieces share one look** (`every.ts`): every repository once every twenty seconds while the deck is seen, what is known already at once, what GitHub says as it is told. **GitHub is asked nothing more than for the page,** and no more often.
 
 ## The empty way
 
@@ -268,6 +283,7 @@ A part whose card names `github` is given them by `usePart()` (`docs/the-plug.md
 - `tests/window/requests.spec.ts` — looked at line by line, refused where something was added, taken in, got; turned down, that taken back; none left. An original's news brought into the copy, refused once, then got. The made-up GitHub changes only once it is asked to (`tellThen`).
 - `tests/unit/releasing.test.ts` — the next number after a dozen kinds; what came since; published as it was shown, a draft, and nothing over what is out; a tag of another commit; a key in the words and in what an AI is told; every no in GitHub's own words; the year read, and asked anew for somebody else. **Four protections taken out, one test each failed.**
 - `tests/window/releases.spec.ts` — a version begun, written by a stand-in for the AI, changed by hand, looked away from and found again, refused for its name, kept as a draft, published, read.
+- `tests/window/lines.spec.ts` — the deck's lines: one repository, five, the three that wait first; what waits under the pointer and under the keys, in words; each press to its place on the page; a version that is no news once it was looked at; one alone, all as one with their sums; nothing past the edge in two narrow windows. `tests/unit/ways.test.ts` — what waits, each at its place and in its order; nothing claimed of what is not known; a fork, one followed, one that is not here; the sums.
 - `tests/window/waits.spec.ts` — nothing waiting, then in two repositories, each pressed to its place; a check, a request, a version of something followed, new until looked at; a repository taken out, into a bin of the check's own; the year, a day under the hand.
 - `tests/unit/signing.test.ts` — signing in, gh stood in for: one code for two presses, given up, turned down, ended before it said a code, without gh; a new repository private unless it is said; one for a folder, its files as they were; a folder whose git leads elsewhere, refused before GitHub is asked; git told a name, and only what it does not know; signed out by name; gh asked by git for GitHub alone, **the computer's own safe closed off from the check.** Nobody is signed in by a check.
 - `tests/window/sending.spec.ts` — a look inside before the commit, the lines following somebody at work, a file undone after it was kept once; the history, a commit taken back from it and from the push's tray; a commit from the stop, a push from the line, each pressed like a hand; a file made meanwhile; the words kept; a key stopped, left out, let through, its whole never on screen; GitHub gone on; *Write it for me*, with a stand-in for the AI: asked only when pressed, only of what is ticked, not at all with a key in it.

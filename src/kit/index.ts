@@ -11,10 +11,12 @@ export type { AiRefusal, AiResult, AiUse, ModelUsed } from "../shared/ai";
 export type {
   BrainHolds,
   Change,
+  Differs,
   FoundationFile,
   Hit,
   Look,
   Looked,
+  Measured,
   Mode,
   Moved,
   Note,
@@ -34,6 +36,7 @@ export {
   toldLines,
 } from "../shared/changed";
 export { COLOURS, type Coloured, type ColourId } from "../shared/colours";
+export type { TileSize } from "../shared/deck";
 export type {
   AboutGitHub,
   Check,
@@ -83,6 +86,7 @@ export { withoutImport } from "../shared/lines";
 export type { Link } from "../shared/links";
 export { linksIn, linkTo, nameOf, relativeLink, resolve } from "../shared/links";
 export { type Piece, piecesBetween, tokensIn } from "../shared/pieces";
+export { daysAgo, when } from "../shared/when";
 export type { Marks, Written, WrittenPlace } from "../shared/written";
 export { linesOf, placeOf, tallyOf, typedIn, wroteIn } from "../shared/written";
 export { useCopied } from "./copied";
@@ -124,6 +128,7 @@ export type {
   PartNeed,
   PartNotes,
   PartPage,
+  PieceOffer,
   RoomModule,
 } from "./part";
 export {
@@ -151,6 +156,7 @@ export {
   TextArea,
   Title,
 } from "./pieces";
+export { type SharedLook, shareLook, useShared } from "./shared";
 export { ownText, type TextOwner } from "./texts";
 export { CorrectedWords, useWriting, Writing, type WritingState } from "./Writing";
 export { AI_REFUSED, GITHUB_REFUSED, REFUSED } from "./words";

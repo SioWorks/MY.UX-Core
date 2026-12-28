@@ -33,6 +33,7 @@ const log = (session: string | null, number: number | null, changed = 0): LogInf
   finished: false,
   stated: false,
   words: [],
+  said: [],
   filled: 0,
   changed,
 });

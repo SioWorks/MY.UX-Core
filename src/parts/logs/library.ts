@@ -1,5 +1,11 @@
-import { type NoteEntry, type PartNotes, usePart } from "@myux/kit";
-import { useSyncExternalStore } from "react";
+import {
+  type NoteEntry,
+  type PartNotes,
+  type SharedLook,
+  shareLook,
+  usePart,
+  useShared,
+} from "@myux/kit";
 import {
   type BrainLogs,
   infoOf,
@@ -71,53 +77,32 @@ async function look(notes: PartNotes, kept: Map<string, Kept>): Promise<Library 
 }
 
 /** One look at the home's logs, shared by all that show them; it follows the disk while anything does. */
-type Shelf = { library: Library | null; subscribe: (heard: () => void) => () => void };
-const shelves = new WeakMap<PartNotes, Shelf>();
+const shelves = new WeakMap<PartNotes, SharedLook<Library>>();
 
-function shelfOf(notes: PartNotes): Shelf {
+function shelfOf(notes: PartNotes): SharedLook<Library> {
   const there = shelves.get(notes);
   if (there) return there;
   const kept = new Map<string, Kept>();
-  const heard = new Set<() => void>();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let stop: (() => void) | undefined;
-  /** Looks asked for; an earlier look that ends after a later one is let go. */
-  let asked = 0;
-  const refresh = async () => {
-    const mine = ++asked;
-    const library = await look(notes, kept);
-    if (!library || mine !== asked) return;
-    shelf.library = library;
-    for (const tell of heard) tell();
-  };
-  const shelf: Shelf = {
-    library: null,
-    subscribe(tell) {
-      heard.add(tell);
-      if (heard.size === 1) {
-        void refresh();
-        stop = notes.onChange(() => {
-          clearTimeout(timer);
-          timer = setTimeout(refresh, 250);
-        });
-      }
+  const shelf = shareLook(
+    () => look(notes, kept),
+    (again) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const stop = notes.onChange(() => {
+        clearTimeout(timer);
+        timer = setTimeout(again, 250);
+      });
       return () => {
-        heard.delete(tell);
-        if (heard.size) return;
-        stop?.();
+        stop();
         clearTimeout(timer);
       };
     },
-  };
+  );
   shelves.set(notes, shelf);
   return shelf;
 }
 
-const never = () => () => undefined;
-
 /** The home's logs, looked at again whenever the brains change. Null until first read. */
 export function useLogs(): Library | null {
   const { notes } = usePart();
-  const shelf = notes ? shelfOf(notes) : null;
-  return useSyncExternalStore(shelf?.subscribe ?? never, () => shelf?.library ?? null);
+  return useShared(notes ? shelfOf(notes) : null);
 }

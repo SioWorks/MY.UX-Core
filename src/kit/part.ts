@@ -2,6 +2,7 @@ import { type ComponentType, createContext, type ReactNode, useContext } from "r
 import type { AiUse, ModelUsed } from "../shared/ai";
 import type { Bridge } from "../shared/bridge";
 import type { Changed, ToldChange } from "../shared/changed";
+import type { TileSize } from "../shared/deck";
 
 /** The plug this core offers. A part's card names the plug it fits. */
 export const PLUG = 1;
@@ -56,9 +57,14 @@ export type PartContext = {
   /**
    * Shows a note in the part that shows notes — the Desk — opening its page, at a line if one
    * is named; `where` is that part's name, for a button's words. Given to a part whose card
-   * names "notes" while another part that is on shows notes; absent otherwise.
+   * names "notes" while another part that is on shows notes; absent otherwise. `page` opens the
+   * page this part adds there (`forNotes.Page`), at a brain.
    */
-  showNote?: { where: string; open(path: string, line?: number): void };
+  showNote?: {
+    where: string;
+    open(path: string, line?: number): void;
+    page(brain: string): void;
+  };
   /** Opens the modules page: what may be added to the home. Absent while there is nothing to add. */
   modules?(): void;
   /** Back to the deck. */
@@ -155,12 +161,16 @@ export type BrainModule = AnyModule & {
 /** A module that needs a room in the home which only the core makes: the part names it, the engine alone knows what it writes. */
 export type RoomModule = AnyModule & { room: "github" };
 
+/** A piece of a part for the deck: the whole of it, or one thing in it, and its name. */
+export type PieceOffer = { of?: string; name: string };
+
 /**
  * What a part gives the core: its tile for the deck, its pages — the first opens from its tab;
  * without a page it has no tab — and, if it has them, what stands at its tab.
  */
 export type PartDefinition = {
-  Tile: ComponentType;
+  /** Told the size it stands in, and what of the part it is to show; a part with one piece in one size may leave both. */
+  Tile: ComponentType<{ size: TileSize; of?: string }>;
   pages: PartPage[];
   /** A short count at its tab: what waits for the person there, and nothing while nothing does. */
   Badge?: ComponentType;
@@ -168,8 +178,16 @@ export type PartDefinition = {
   Menu?: ComponentType;
   /** How it stands now, in a few words, for the deck's menu: "3 notes changed outside". */
   Now?: ComponentType;
-  /** Its tile takes the deck's whole width. */
-  wide?: boolean;
+  /**
+   * The sizes its tile is made for: the person chooses among them on the deck, and until then it
+   * stands in the first. Left out, it is as wide as two fields and as tall as what is in it.
+   */
+  sizes?: readonly TileSize[];
+  /**
+   * The pieces it has for the deck, where they are more than one: first the whole of it, then each
+   * thing in it that may stand there alone — `of`, the word its tile is told. Null until it has looked.
+   */
+  usePieces?(): readonly PieceOffer[] | null;
   /** Its icon on the top bar, 24 by 24, drawn in currentColor. */
   icon?: ReactNode;
   /** What it adds where notes are shown. */
@@ -189,12 +207,13 @@ export function definePart(definition: PartDefinition): PartDefinition {
 
 export const PartReact = createContext<PartContext | null>(null);
 
-/** A note another part asked to be shown; `at` tells two asks for the same note apart. */
-export type NoteAsked = { path: string; line?: number; at: number };
+/** What another part asked to be shown: a note, or the page it adds where notes are shown, at a brain; `at` tells two asks for the same apart. */
+export type NoteAsked =
+  { path: string; line?: number; at: number } | { page: string; brain: string; at: number };
 
 export const NoteAskedReact = createContext<NoteAsked | null>(null);
 
-/** Inside the part that shows notes: the note another part asked it to show, while its page is open. */
+/** Inside the part that shows notes: the note, or the page, another part asked it to show, while its own page is open. */
 export function useNoteAsked(): NoteAsked | null {
   return useContext(NoteAskedReact);
 }

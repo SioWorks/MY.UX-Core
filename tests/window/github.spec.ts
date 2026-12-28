@@ -474,8 +474,9 @@ test.describe("a repository fetched from its link", () => {
     writeFileSync(path.join(repository, "one more.md"), "More.\n");
     await rail(page).getByRole("button", { name: "Deck" }).click();
     const tile = page.getByRole("article", { name: "GitHub" });
-    await expect(tile.getByRole("listitem")).toHaveText(["notes1 file to commit"]);
-    await tile.getByRole("button", { name: "Open GitHub" }).click();
+    await expect(tile.getByRole("listitem")).toHaveText([/^notes1/]);
+    await expect(tile).toContainText("1 file to commit: one more.md");
+    await tile.getByRole("button", { name: "notes", exact: true }).click();
     await expect(name).toHaveAttribute("aria-expanded", "true");
     await sized(app, 640, 400);
     await expect(notes.getByRole("button", { name: "Open on GitHub" })).toBeAttached();
@@ -630,9 +631,9 @@ test.describe("a repository fetched from its link", () => {
     await settled(page);
     await page.screenshot(picture("home"));
     await rail(page).getByRole("button", { name: "Deck" }).click();
-    await expect(
-      page.getByRole("article", { name: "GitHub" }).getByRole("listitem").first(),
-    ).toHaveText("home2 files to commit");
+    const tile = page.getByRole("article", { name: "GitHub" });
+    await expect(tile.getByRole("listitem").first()).toHaveText(/^home2/);
+    await expect(tile).toContainText("2 files to commit: ");
     await app.close();
   });
 
@@ -855,7 +856,7 @@ test.describe("a repository fetched from its link", () => {
 
     // The deck's tile names it with its version.
     await page.getByRole("button", { name: "Deck", exact: true }).click();
-    await expect(page.locator(".github-tile")).toContainText("Version 2.4");
+    await expect(page.getByRole("article", { name: "GitHub" })).toContainText("Version 2.4");
     await page
       .getByRole("navigation", { name: "MY.UX" })
       .getByRole("button", { name: "GitHub" })

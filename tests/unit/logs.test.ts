@@ -183,6 +183,31 @@ describe("where logs lie, and their state", () => {
     expect(infos[2]).toMatchObject({ seriesName: "Old", archived: true });
   });
 
+  test("what was said, in short: the question in one line, the answer's first paragraphs whole", () => {
+    const [entry] = logEntries(entries);
+    if (!entry) throw new Error("no log");
+    const long = "w ".repeat(200).trim();
+    const text = log(
+      "title: x",
+      [
+        ["Where\n\ndo  they go?", `First.\n\n${long}\n\nNot this.`],
+        ["", ""],
+        ["And now?", ""],
+      ],
+      4,
+    );
+    const { said, filled, words } = infoOf(entry, parseLog(text), []);
+    expect(said.map(({ n, slot, ask, tell }) => ({ n, slot, ask, tell }))).toEqual([
+      { n: 1, slot: 0, ask: "Where do they go?", tell: `First.\n\n${long}` },
+      { n: 3, slot: 2, ask: "And now?", tell: "" },
+    ]);
+    expect(filled).toBe(2);
+    expect(words[2]).toEqual([2, 0]);
+    // where a press leads: the line its prompt stands under
+    const lines = text.split("\n");
+    expect(said.map((s) => lines[s.line - 1])).toEqual([`## Prompt ${1}:`, `## Prompt ${3}:`]);
+  });
+
   test("finished by its summary; the log's own word wins over it", () => {
     expect(infos.map((l) => l.finished)).toEqual([true, false, false, false]);
     const [first, second] = logEntries(entries);

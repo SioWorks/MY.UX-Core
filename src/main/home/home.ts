@@ -12,6 +12,7 @@ import {
   withColour,
   withoutColour,
 } from "../../shared/colours";
+import { deckIn } from "../../shared/deck";
 import { movedOrder, namesIn, ordersIn, withOrder, withoutOrdered } from "../../shared/order";
 import { isSafeName, namesOf, Refused, within } from "../disk/guard";
 import { readKept } from "../disk/kept";
@@ -210,7 +211,7 @@ function modelsIn(value: unknown): AiChoice {
   return Object.fromEntries(USES.map((u) => [u.id, said[u.id]]).filter(([, m]) => isModel(m)));
 }
 
-/** The person's choices that travel with the home: which parts are switched off, which modules are added, the look, the person's own picture, the model each use of an AI asks, the colours given to files and folders, and the order given to what is in a folder. */
+/** The person's choices that travel with the home: which parts are switched off, which modules are added, the look, the person's own picture, the model each use of an AI asks, the colours given to files and folders, the order given to what is in a folder, and the pieces of the deck. */
 export async function readChoices(home: string): Promise<Choices> {
   // a choice asked before this question is in the answer
   await writing;
@@ -223,6 +224,7 @@ export async function readChoices(home: string): Promise<Choices> {
     ai: modelsIn(mark.ai),
     colours: coloursIn(mark.colours),
     order: ordersIn(mark.order),
+    deck: deckIn(mark.deck),
   };
 }
 
@@ -313,6 +315,14 @@ export async function setOrder(home: string, folder: string, names: unknown): Pr
   if (!(await isThere(await within(home, folder)))) throw new Refused("missing");
   const safe = names === null ? null : namesIn(names).filter(isSafeName);
   await writeMark(home, ({ order }) => ({ order: held(withOrder(order, folder, safe)) }));
+  return readChoices(home);
+}
+
+/** Puts these pieces on the deck, in `my.ux.json`; what is none is not written. */
+export async function setDeck(home: string, pieces: unknown): Promise<Choices> {
+  if (!Array.isArray(pieces)) throw new Refused("name");
+  const deck = deckIn(pieces);
+  await writeMark(home, () => ({ deck: deck.length ? deck : undefined }));
   return readChoices(home);
 }
 

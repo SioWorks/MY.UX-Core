@@ -95,12 +95,6 @@
   font-weight: 500;
   color: var(--mx-ink);
 }
-.logs-strip {
-  display: block;
-  max-width: 100%;
-  height: 18px;
-  color: var(--mx-accent-text);
-}
 [aria-current="true"] > .logs-row .logs-row-title {
   color: var(--mx-pill-ink);
 }
@@ -140,7 +134,8 @@
   padding: 5px 11px;
   border-radius: var(--mx-radius-small);
   background: var(--series);
-  color: var(--mx-accent-ink);
+  /* a series' colour is made for white writing, in every palette */
+  color: #fff;
   font: 600 14px var(--mx-face-label);
 }
 /* the title keeps its room: what stands beside it goes under it first */
@@ -868,43 +863,6 @@ button.logs-index-head .mx-pill {
   font-size: 20px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-/* THE TILE */
-.logs-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 6px;
-}
-.logs-tile-figure {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.logs-tile-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.logs-tile-log {
-  padding: 8px 10px;
-  background: var(--mx-nest);
-}
-/* the words give way, never the count after them */
-.logs-row-text {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-}
-.logs-tile-log:hover {
-  background: var(--mx-raised);
-}
-.logs-tile-n {
-  flex: none;
-  font: 500 12px var(--mx-face-label);
-  color: var(--mx-dim);
 }
 
 /* THE MODULE'S PICTURE: a log drawn small, by its own pieces */

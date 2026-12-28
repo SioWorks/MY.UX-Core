@@ -239,9 +239,104 @@ test("a first log: begun in the Desk, made, and its session started", async () =
   // The deck: the log still being worked in, opened from its tile.
   await goTo(page, /^Deck/);
   const tile = page.getByRole("article", { name: "Session logs" });
-  await expect(tile).toContainText("1 log in 1 series");
+  await expect(tile.getByRole("button", { name: /Begin the garden.*no answer yet/ })).toBeVisible();
   await tile.getByRole("button", { name: /The beds/ }).click();
   await expect(note.getByRole("heading", { name: "The beds" })).toBeVisible();
+  await app.close();
+});
+
+test("the talk on the deck: what was asked last, an answer not seen yet, one series alone", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await withLogs(home, app, page);
+  await sized(app, 1460, 900);
+  const book = path.join(home, "brains", "Sessions", "Book");
+  mkdirSync(path.join(book, "Prompt Logs"), { recursive: true });
+  mkdirSync(path.join(book, "Summaries"));
+  const words = (n: number) => Array.from({ length: n }, () => "row").join(" ");
+  const asked = (n: number): [string, string] => [`Question ${n}?`, words(n * 10)];
+  const file = (n: number, title: string) =>
+    path.join(book, "Prompt Logs", `B.${n} - Prompt Log - 0${n}.12.2026 -- ${title}.md`);
+  const front = (n: number, title: string) =>
+    `session: B.${n}\ndate: 0${n}.12.2026\ntitle: ${title}`;
+  writeFileSync(file(1, "The plot"), log(front(1, "The plot"), [asked(1), asked(2)], 5));
+  writeFileSync(
+    path.join(book, "Summaries", "B.1 - Summary - 01.12.2026 -- The plot.md"),
+    "Done\n",
+  );
+  const turns = Array.from({ length: 9 }, (_, i) => asked(i + 1));
+  const second = (more: [string, string][]) =>
+    writeFileSync(file(2, "The end"), log(front(2, "The end"), [...turns, ...more], 20));
+  second([["And who did it?", ""]]);
+
+  // Medium: the log worked in last, its last questions, how long each answer is; one waits.
+  await goTo(page, /^Deck/);
+  const deck = page.getByRole("region", { name: "Deck" });
+  const talk = deck.locator('[data-piece="logs"]');
+  const asks = talk.locator(".logs-deck-turn");
+  await expect(asks).toHaveText([
+    /^7Question 7\?70/,
+    /^8Question 8\?80/,
+    /^9Question 9\?90/,
+    /^10And who did it\?no answer yet$/,
+  ]);
+  await expect(talk.getByRole("button", { name: /^B\.2 ?The end/ })).toBeVisible();
+  // pressed, the log opens at that turn
+  await asks.nth(1).click();
+  const note = page.getByRole("region", { name: "Note" });
+  await expect(note.getByRole("heading", { name: "The end" })).toBeVisible();
+  await expect(note.getByText("Question 8?")).toBeInViewport();
+  await goTo(page, /^Deck/);
+  await expect(talk).not.toContainText("new");
+
+  // Answered meanwhile by an AI: told as new, until the log is opened.
+  second([["And who did it?", "The gardener.\n\nWith the spade."]]);
+  await expect(talk).toContainText("1 answer new");
+  await expect(asks.last()).toHaveClass(/new/);
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`talk-m-${process.platform}.png`) });
+
+  // Large: the answer under its question, others on a press, the finished logs, all of one series small beside it.
+  await page.getByRole("button", { name: "Arrange" }).click();
+  const tray = page.getByRole("dialog", { name: "Arrange the deck" });
+  await tray.getByRole("button", { name: "Book, Session logs" }).click();
+  await talk.getByRole("button", { name: "Large" }).click();
+  const alone = deck.locator('[data-piece="logs/brains/Sessions/Book"]');
+  await alone.getByRole("button", { name: "Small" }).click();
+  await tray.getByRole("button", { name: "Done" }).click();
+  await settled(page);
+  await expect(asks).toHaveCount(8);
+  await expect(talk.locator(".logs-tell")).toHaveText(/^The gardener\.\s*With the spade\.\s*$/);
+  await asks.first().click();
+  await expect(asks.first()).toHaveAttribute("aria-expanded", "true");
+  await expect(talk.locator(".logs-tell")).toHaveText(/^row row/);
+  await expect(talk.getByRole("button", { name: "Open at 3" })).toBeVisible();
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`talk-l-${process.platform}.png`) });
+  await talk.getByRole("button", { name: "1 finished" }).click();
+  await expect(talk.getByRole("group", { name: "Finished logs" }).getByRole("button")).toHaveText([
+    /^B\.1The plot2 turns/,
+  ]);
+  await expect(asks).toHaveCount(2);
+  await talk.getByRole("button", { name: "1 ongoing" }).click();
+  await expect(asks).toHaveCount(8);
+
+  // Small: every turn a bar, named when pointed at, its log opened there when pressed.
+  await alone.scrollIntoViewIfNeeded();
+  await expect(alone.locator(".logs-bars button")).toHaveCount(20);
+  await expect(alone.locator(".logs-bars button.empty")).toHaveCount(10);
+  await expect(alone).toContainText("10 of 20");
+  await alone.locator(".logs-bars button").nth(4).hover();
+  await expect(alone).toContainText("5 · Question 5?");
+  await alone.locator(".logs-bars button").nth(4).click();
+  await expect(note.getByText("Question 5?")).toBeInViewport();
+
+  // Seen now. And a new log is begun from the deck.
+  await goTo(page, /^Deck/);
+  await expect(asks).toHaveCount(8);
+  await expect(talk).not.toContainText("answer new");
+  await talk.getByRole("button", { name: "+ New log" }).click();
+  await expect(page.getByRole("region", { name: "New log" })).toBeVisible();
   await app.close();
 });
 

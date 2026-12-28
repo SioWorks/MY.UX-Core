@@ -52,6 +52,15 @@ export function keepWritten(
     return kept;
   }
 
+  /** What is being written now: MY.UX closed meanwhile waits for it. */
+  const underWay = new Set<Promise<unknown>>();
+  function finish<T>(work: Promise<T>): Promise<T> {
+    underWay.add(work);
+    const over = () => void underWay.delete(work);
+    work.then(over, over);
+    return work;
+  }
+
   // one change after another, in the order they were asked
   let working: Promise<unknown> = Promise.resolve();
   function change(home: string, how: (marks: Map<string, Marks>) => void): Promise<void> {
@@ -67,7 +76,7 @@ export function keepWritten(
       await swapIn(`${file}.${randomUUID()}.myux-tmp`, file, `${JSON.stringify(kept, null, 2)}\n`);
     });
     working = run.catch(() => undefined);
-    return run;
+    return finish(run);
   }
   const put = (marks: Map<string, Marks>, at: string, now: Marks | null) => {
     if (now) marks.set(at, now);
@@ -75,6 +84,10 @@ export function keepWritten(
   };
 
   return {
+    /** Ends when nothing is being written any more; null, when nothing is. */
+    finished: (): Promise<void> | null =>
+      underWay.size ? Promise.allSettled([...underWay]).then(() => undefined) : null,
+
     /** Every file of the home that is marked and there. */
     async all(home: string): Promise<Written[]> {
       await working;
@@ -98,7 +111,16 @@ export function keepWritten(
      * Saves a note, as `saveNote` does. With `why` it is MY.UX that writes, and what it writes is
      * marked; without, it is the person, and the marks there are follow what was typed.
      */
-    async save(
+    save(
+      home: string,
+      at: string,
+      text: string,
+      basedOn: string | null,
+      why?: string,
+    ): Promise<{ version: string }> {
+      return finish(this.saveNow(home, at, text, basedOn, why));
+    },
+    async saveNow(
       home: string,
       at: string,
       text: string,

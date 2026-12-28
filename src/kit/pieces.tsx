@@ -68,7 +68,7 @@ export function Button({
   main,
   className,
   ...props
-}: { main?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
+}: { main?: boolean } & ComponentPropsWithRef<"button">) {
   return <button type="button" className={cx("mx-button", main && "main", className)} {...props} />;
 }
 

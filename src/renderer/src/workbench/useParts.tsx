@@ -80,6 +80,10 @@ function contextOf(
               ask({ path, line, at: Date.now() });
               go({ to: "part", id: shows.card.id, page: firstPage(shows) });
             },
+            page: (brain) => {
+              ask({ page: card.id, brain, at: Date.now() });
+              go({ to: "part", id: shows.card.id, page: firstPage(shows) });
+            },
           }
         : undefined,
   };

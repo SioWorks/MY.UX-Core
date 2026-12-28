@@ -65,7 +65,7 @@ test("the look: light and dark, the five palettes, kept with the home", async ()
   await expect(html).toHaveAttribute("data-mode", "dark");
   await page.emulateMedia({ colorScheme: "light" });
   await expect(html).toHaveAttribute("data-mode", "light");
-  await expect(page.getByRole("article", { name: "Desk" })).toContainText("5 notes in 2 brains");
+  await expect(page.locator(".desk-dial-said")).toHaveText(/^5notes/);
 
   // Each palette, light and dark, chosen in the dropdown; a picture of each.
   for (const p of PALETTES) {

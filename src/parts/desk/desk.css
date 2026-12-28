@@ -174,7 +174,7 @@
 }
 .desk-spine-brain[aria-pressed="true"] {
   background: var(--brain);
-  color: var(--mx-accent-ink);
+  color: #fff;
   box-shadow: 0 0 20px -4px var(--brain);
   animation: mx-land var(--mx-move) var(--mx-spring);
 }
@@ -1439,127 +1439,6 @@
   gap: var(--mx-space-3);
 }
 
-/* THE DESK'S TILE on the deck: the notes, the brains, what changed, the week */
-.desk-tile {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: var(--mx-space-4);
-  margin-top: var(--mx-space-3);
-}
-.desk-tile-main,
-.desk-tile-stat,
-.desk-tile-week {
-  border-radius: var(--mx-radius-inner);
-  background: var(--mx-nest);
-  padding: 18px 20px;
-}
-.desk-tile-main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mx-space-3);
-}
-.desk-tile-figure {
-  display: flex;
-  align-items: baseline;
-  gap: var(--mx-space-3);
-  flex-wrap: wrap;
-}
-.desk-tile-brains {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--mx-space-2);
-}
-.desk-tile-brain {
-  border-radius: var(--mx-radius-small);
-  background: var(--mx-card);
-  padding: 12px 14px;
-  box-shadow: var(--mx-lift);
-}
-.desk-tile-brain b {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: 500 14px var(--mx-face-text);
-  color: var(--mx-ink);
-}
-.desk-tile-brain b::before {
-  content: "";
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--mx-gradient);
-}
-.desk-tile-brain .n {
-  display: block;
-  margin: 8px 0 2px;
-  font: 600 20px var(--mx-face-text);
-  color: var(--mx-ink);
-}
-.desk-tile-brain small {
-  display: block;
-  color: var(--mx-faint);
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.desk-tile-side {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  gap: var(--mx-space-3);
-}
-.desk-tile-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--mx-space-3);
-}
-.desk-tile-stat .mx-figure {
-  margin: 14px 0 12px;
-  font-size: 36px;
-}
-.desk-tile-stat.glow {
-  background: var(--mx-gradient);
-  color: var(--mx-accent-ink);
-}
-.desk-tile-stat.glow .mx-label,
-.desk-tile-stat.glow .mx-figure {
-  color: inherit;
-}
-.desk-tile-week .bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  height: 92px;
-  margin-top: var(--mx-space-3);
-}
-.desk-tile-week .bar {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  height: 100%;
-  font-size: 12px;
-  color: var(--mx-faint);
-}
-.desk-tile-week .bar i {
-  width: 100%;
-  max-width: 30px;
-  min-height: 4px;
-  border-radius: 8px;
-  background:
-    repeating-linear-gradient(135deg, var(--mx-accent-text) 0 2px, transparent 2px 7px),
-    color-mix(in srgb, var(--mx-accent-text) 22%, transparent);
-}
-.desk-tile-week .bar.today i {
-  background: var(--mx-gradient);
-}
-.desk-tile-week .bar.today {
-  color: var(--mx-ink);
-  font-weight: 600;
-}
-
 /* THE TOOLBAR over a note: each button shows what it does */
 .desk-toolbar {
   display: flex;
@@ -1703,7 +1582,7 @@
   border: 0;
   border-radius: var(--mx-radius-small);
   background: var(--brain);
-  color: var(--mx-accent-ink);
+  color: #fff;
   font: 600 14px var(--mx-face-text);
   text-align: left;
   cursor: pointer;

@@ -1,7 +1,7 @@
 import { definePart } from "@myux/kit";
 import { GitHubBadge, GitHubMenu, GitHubNow } from "./GitHubMenu";
 import { GitHubPage } from "./Page";
-import { GitHubTile } from "./Tile";
+import { GitHubTile, useGitHubPieces } from "./Tile";
 import { WayPicture } from "./Way";
 import "./github.css";
 
@@ -10,6 +10,8 @@ import "./github.css";
 // room there; a repository is fetched into it from its link on GitHub.
 export default definePart({
   Tile: GitHubTile,
+  sizes: ["m", "l", "s"],
+  usePieces: useGitHubPieces,
   Badge: GitHubBadge,
   Menu: GitHubMenu,
   Now: GitHubNow,

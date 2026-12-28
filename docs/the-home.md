@@ -11,7 +11,7 @@ Your home/
   look/         the pictures chosen to lie behind the frame (docs/the-look.md); in profile/ the person's own (docs/the-bar.md)
   github/       the repositories from GitHub, each with a git of its own — with the module GitHub (docs/the-github.md)
   my.ux.json    marks the folder as a home, and holds the person's choices:
-                { "format": 1, "off": [the parts switched off], "added": [the modules added], "look": { "palette": "iris", "mode": "system", "picture": null, "soft": 0.25, "quiet": 0.45 }, "profile": "look/profile/Me.jpg", "ai": { "correct": "claude-haiku-5-5" }, "colours": { "brains/Garden/Plan.md": { "background": "blue", "text": "red" } }, "order": { "brains/Garden": ["Plan.md", "Beds", "Tools"] } }
+                { "format": 1, "off": [the parts switched off], "added": [the modules added], "look": { "palette": "iris", "mode": "system", "picture": null, "soft": 0.25, "quiet": 0.45 }, "profile": "look/profile/Me.jpg", "ai": { "correct": "claude-haiku-5-5" }, "colours": { "brains/Garden/Plan.md": { "background": "blue", "text": "red" } }, "order": { "brains/Garden": ["Plan.md", "Beds", "Tools"] }, "deck": [{ "part": "desk", "size": "l" }, { "part": "desk", "of": "Garden", "size": "s" }] }
 ```
 
 **`my.ux.json` is written one change at a time,** in the order the changes were asked, each swapped in whole: ten quick choices on the look keep the last one, on every system. *(A window check on Windows found the earlier one landing last.)*

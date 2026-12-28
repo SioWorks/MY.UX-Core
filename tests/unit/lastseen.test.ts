@@ -15,6 +15,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { keepLastSeen } from "../../src/main/notes/lastseen";
 import { readNote } from "../../src/main/notes/notes";
 import { keepWritten } from "../../src/main/notes/written";
+import { toldLines } from "../../src/shared/changed";
 
 // Each note as it was last seen: a home met counts as seen; a change from outside is told once;
 // what the person or MY.UX writes is none; a note moved, renamed elsewhere or gone.
@@ -168,4 +169,37 @@ test("a path outside the home is refused, and nothing of it is copied", async ()
   await expect(seen.look(home, "../secret.md")).rejects.toThrow();
   await expect(seen.look(home, "brains/Garden/none.md")).rejects.toThrow();
   expect(existsSync(path.join(root, "last-seen", "secret.md"))).toBe(false);
+});
+
+test("how a note differs is told for a list, place by place, and nothing counts as seen by it", async () => {
+  const seen = keep();
+  write("brains/Garden/Plan.md", "Beans by the wall\nPeas behind them\nPotatoes\n");
+  await seen.meet(home);
+  const plan = "brains/Garden/Plan.md";
+  const same = { path: plan, made: false, changed: [] };
+  const lines = async (at: string) => {
+    const { made, changed } = await seen.differs(home, at);
+    return [made, ...toldLines(changed).map((c) => `${c.kind} ${c.many}`)];
+  };
+  expect(await seen.differs(home, plan)).toEqual(same);
+  write(plan, "Beans by the south wall\nPeas behind them\nLettuce\nWater\n\nOnions\n");
+  const now = [false, "changed 1", "deleted 1", "added 3"];
+  expect(await lines(plan)).toEqual(now);
+  // asked again, it is the same; opened, it is seen
+  expect(await lines(plan)).toEqual(now);
+  expect((await seen.look(home, plan)).was).toContain("Potatoes");
+  expect(await seen.differs(home, plan)).toEqual(same);
+
+  // one never met is new; one renamed elsewhere is known by its lines, and its copy stays for the look
+  write("brains/Garden/Doors.md", "All of them stick\n");
+  expect(await lines("brains/Garden/Doors.md")).toEqual([true]);
+  renameSync(at(plan), at("brains/Garden/The plan.md"));
+  writeFileSync(
+    at("brains/Garden/The plan.md"),
+    `${readFileSync(at("brains/Garden/The plan.md"), "utf8")}Leeks\n`,
+  );
+  for (const _ of [1, 2])
+    expect(await lines("brains/Garden/The plan.md")).toEqual([false, "added 1"]);
+  expect((await seen.look(home, "brains/Garden/The plan.md")).was).toContain("Onions");
+  await expect(seen.differs(home, "brains/Garden/Gone.md")).rejects.toThrow();
 });

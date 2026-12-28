@@ -1,0 +1,508 @@
+/* THE REPOSITORIES ON THE DECK: the lines. Three places side by side, a line through them for
+   every repository; --line is its colour, from its name. */
+.github-deck {
+  --at: 44px;
+  --name: clamp(84px, 21cqi, 150px);
+  --out: clamp(40px, 25cqi, 176px);
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--mx-text);
+}
+.github-deck.m {
+  gap: 6px;
+}
+.github-deck button {
+  appearance: none;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+.github-deck :is([data-tone="now"], .now) {
+  color: var(--mx-now);
+}
+.github-deck :is([data-tone="needs"], .needs) {
+  color: var(--mx-needs);
+}
+.github-deck :is([data-tone="good"], .good) {
+  color: var(--mx-good);
+}
+.github-deck-field {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.github-deck-head,
+.github-deck-line {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--name) var(--at) minmax(0, 1fr) var(--at) minmax(0, 1fr) var(--out);
+  align-items: center;
+}
+/* the two places every line goes through */
+.github-deck-bar {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  bottom: 0;
+  left: var(--name);
+  width: var(--at);
+  border-radius: calc(var(--at) / 2);
+  background: var(--mx-nest);
+}
+.github-deck-bar.hub {
+  left: calc(var(--name) + var(--at) + (100% - var(--name) - var(--out) - 2 * var(--at)) / 2);
+}
+.github-deck-head {
+  flex: none;
+  height: 34px;
+  color: var(--mx-dim);
+}
+.github-deck.m .github-deck-head {
+  height: 28px;
+}
+.github-deck-head > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.github-deck-head > .github-deck-end {
+  justify-content: start;
+  padding-left: 4px;
+}
+.github-deck-head svg {
+  width: 19px;
+  height: 19px;
+}
+.github-deck-head small {
+  position: absolute;
+  left: 38px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.github-deck-field > ul {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.github-deck-line {
+  flex: 1;
+  max-height: 72px;
+  min-height: 0;
+  transition: opacity var(--mx-fast);
+}
+.github-deck-line[data-lit="false"] {
+  opacity: 0.45;
+}
+.github-deck-name {
+  justify-self: stretch;
+  min-width: 0;
+  padding: 6px 10px 6px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--mx-ink);
+}
+.github-deck-name:hover {
+  color: var(--mx-accent-text);
+}
+
+/* a stop, and the line on either side of it */
+.github-deck-at {
+  position: relative;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.github-deck-at::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 2.5px);
+  left: 50%;
+  right: 50%;
+  height: 5px;
+  background: var(--line);
+}
+.github-deck-at[data-to]::before {
+  left: 0;
+}
+.github-deck-at[data-from]::before {
+  right: 0;
+}
+.github-deck-stop {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--mx-card);
+  box-shadow: inset 0 0 0 4px var(--line);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--line);
+}
+.github-deck-stop svg {
+  width: 15px;
+  height: 15px;
+}
+.github-deck-stop.away {
+  box-shadow: none;
+  border: 2px dashed var(--mx-line-strong);
+}
+.github-deck-stop.running {
+  box-shadow: inset 0 0 0 4px var(--mx-line-strong);
+}
+.github-deck-stop.running::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--mx-now) 0 28%, transparent 28%);
+  mask: radial-gradient(circle, transparent 56%, #000 58%);
+  animation: github-deck-turn 1.6s linear infinite;
+}
+@keyframes github-deck-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.github-deck-stop[data-tone="now"] {
+  --told: var(--mx-now);
+}
+.github-deck-stop[data-tone="needs"] {
+  --told: var(--mx-needs);
+}
+.github-deck-stop:is([data-tone="good"], .passed) {
+  --told: var(--mx-good);
+}
+/* what stands at a stop is told by its colour, the writing on it by the ground */
+.github-deck .github-deck-stop:is([data-tone], .passed) {
+  background: var(--told);
+  box-shadow:
+    0 0 0 3px var(--mx-card),
+    0 0 16px -2px var(--told);
+  color: var(--mx-card);
+}
+
+/* between two places: the line, what is on its way, and its words over it */
+.github-deck-way {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: none;
+}
+.github-deck-way::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 2.5px);
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: var(--line);
+  transform-origin: 0 50%;
+  animation: github-deck-goes 520ms var(--mx-spring) backwards;
+  animation-delay: calc(var(--order) * 45ms);
+}
+@keyframes github-deck-goes {
+  from {
+    opacity: 0;
+    transform: scaleX(0.08);
+  }
+}
+.github-deck-way.none::before {
+  content: none;
+}
+.github-deck-way.away::before {
+  background: repeating-linear-gradient(90deg, var(--mx-line-strong) 0 5px, transparent 5px 11px);
+}
+.github-deck-way:is(.broken, .coming)::before {
+  left: -6px;
+}
+.github-deck-way.broken::before {
+  background: repeating-linear-gradient(90deg, var(--mx-needs) 0 7px, transparent 7px 13px);
+}
+.github-deck-way.coming::before {
+  background: repeating-linear-gradient(90deg, var(--mx-now) 0 7px, transparent 7px 13px);
+}
+.github-deck-way em {
+  position: absolute;
+  bottom: calc(50% + 9px);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.github-deck-way em:not([data-tone]) {
+  color: var(--mx-dim);
+}
+.github-deck-way.none em {
+  bottom: auto;
+}
+.github-deck-beads {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(50% - 7px);
+  height: 14px;
+}
+.github-deck-beads > i {
+  position: absolute;
+  left: calc(var(--n) * var(--step, 17px));
+  width: var(--bead, 14px);
+  height: var(--bead, 14px);
+  border-radius: 50%;
+  background: var(--mx-now);
+  box-shadow: 0 0 0 var(--free, 3px) var(--mx-card);
+  animation: github-deck-nudge 2.8s var(--mx-spring) infinite;
+  animation-delay: calc(var(--n) * -80ms);
+}
+.github-deck-beads[data-back] > i {
+  --goes: calc(var(--lean, 8px) * -1);
+  left: auto;
+  right: calc(var(--n) * var(--step, 17px));
+}
+/* now and then they lean the way they go */
+@keyframes github-deck-nudge {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  76% {
+    transform: translateX(var(--goes, var(--lean, 8px)));
+  }
+}
+
+/* out in the world */
+.github-deck-out {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.github-deck-where {
+  min-width: 0;
+  display: grid;
+  line-height: 1.3;
+}
+.github-deck-out :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.github-deck-out b {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--mx-ink);
+}
+.github-deck-out small {
+  font-size: 12px;
+  color: var(--mx-dim);
+}
+
+/* what waits, in words */
+.github-deck-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  margin: 0;
+  padding: 6px 7px 6px 15px;
+  border-radius: 16px;
+  background: var(--mx-nest);
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--mx-dim);
+}
+.github-deck i[aria-hidden]:is(.github-deck-foot > *, .github-deck-title > *) {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.github-deck-foot > b {
+  font-weight: 600;
+  color: var(--mx-ink);
+}
+.github-deck-say {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.github-deck-rest {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+  background: none;
+  font-size: 12.5px;
+  color: var(--mx-dim);
+}
+.github-deck-rest:hover {
+  color: var(--mx-ink);
+}
+.github-deck-add {
+  align-self: flex-start;
+}
+
+/* small: one line, large */
+.github-deck.s {
+  --line: var(--mx-accent-text);
+  gap: 10px;
+}
+.github-deck-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+.github-deck-title > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--mx-ink);
+}
+.github-deck-one {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 54px minmax(0, 1fr) 54px;
+  align-items: center;
+}
+.github-deck-big {
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--mx-nest);
+  box-shadow: inset 0 0 0 4px var(--line);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--mx-ink);
+}
+.github-deck-big svg {
+  width: 25px;
+  height: 25px;
+}
+.github-deck-big:is(.waits, .failed, .passed) {
+  background: var(--told);
+  box-shadow: 0 0 24px -4px var(--told);
+  color: var(--mx-card);
+}
+.github-deck-big.waits {
+  --told: var(--mx-now);
+}
+.github-deck-big.failed {
+  --told: var(--mx-needs);
+}
+.github-deck-big.passed {
+  --told: var(--mx-good);
+}
+.github-deck-between {
+  --bead: 9px;
+  --step: 10.5px;
+  --free: 2px;
+  --lean: 3px;
+  position: relative;
+  height: 5px;
+  background: var(--line);
+}
+.github-deck-between.broken {
+  background: repeating-linear-gradient(90deg, var(--mx-needs) 0 7px, transparent 7px 13px);
+}
+.github-deck-between.coming {
+  background: repeating-linear-gradient(90deg, var(--mx-now) 0 7px, transparent 7px 13px);
+}
+.github-deck-between.none {
+  background: repeating-linear-gradient(90deg, var(--mx-line-strong) 0 3px, transparent 3px 9px);
+}
+.github-deck-between > .github-deck-beads {
+  left: 5px;
+  right: 5px;
+  top: -2px;
+  height: 9px;
+}
+.github-deck-words {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  min-height: 34px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--mx-dim);
+}
+.github-deck-words > span {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+}
+.github-deck-words > span:nth-child(2) {
+  text-align: center;
+}
+.github-deck-words > span:nth-child(3) {
+  text-align: right;
+}
+.github-deck-words :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: inherit;
+}
+.github-deck-words b {
+  font-weight: 600;
+  color: var(--mx-ink);
+}
+.github-deck-state {
+  display: flex;
+  gap: 12px;
+  min-height: 18px;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+/* where there is little room, the world is its stop alone */
+@container piece (width < 520px) {
+  .github-deck:not(.s) {
+    --out: 34px;
+    --name: 96px;
+  }
+  .github-deck-head small,
+  .github-deck-where {
+    display: none;
+  }
+}

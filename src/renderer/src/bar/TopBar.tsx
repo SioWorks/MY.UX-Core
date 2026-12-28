@@ -19,7 +19,12 @@ import { usePour } from "./usePour";
 // down into its menu: one outline, never a card beside it (bar/). And the head a page opens with.
 
 /** What stands in the pour when its place is open. */
-export type MenuOf = { label: string; wide?: boolean; content: ReactNode };
+export type MenuOf = {
+  label: string;
+  /** More room for it; `whole`, all the bar has. */
+  wide?: boolean | "whole";
+  content: ReactNode;
+};
 
 /** A place: pressed, it opens; the pointer resting on it opens its menu. */
 export type Tab = {
@@ -45,6 +50,8 @@ export type End = {
 
 const WIDTH = 400;
 const WIDE = 460;
+/** More than any bar has: it is given what there is (`standAt`). */
+const WHOLE = 9999;
 
 /** The home's sign, a folder. */
 export const HOME_SIGN = (
@@ -343,13 +350,13 @@ export function TopBar({
       {shown && shownId && (
         <div
           className="shell-pour"
-          data-wide={shown.wide ? WIDE : WIDTH}
+          data-wide={shown.wide === "whole" ? WHOLE : shown.wide ? WIDE : WIDTH}
           tabIndex={-1}
           inert={!openId}
           onPointerDown={() => openId && onOpened({ id: openId, held: true })}
         >
           <div
-            key={shownId}
+            key={`${shownId}/${shown.label}`}
             className={`shell-pour-in ${shownId}`}
             role="dialog"
             aria-label={shown.label}

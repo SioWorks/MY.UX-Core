@@ -4,6 +4,7 @@ import type { PartOrder } from "../../../kit/order";
 import type { AiUse } from "../../../shared/ai";
 import type { Choices, Result } from "../../../shared/bridge";
 import { withColour } from "../../../shared/colours";
+import type { DeckPiece } from "../../../shared/deck";
 import { orderedPaths, withOrder } from "../../../shared/order";
 import { myux } from "../myux";
 
@@ -40,6 +41,14 @@ export function useChoices() {
     setChoices((c) => (c ? { ...c, ai: { ...c.ai, [use]: model } } : c));
     const r = await myux.choices.setModel(use, model);
     if (r.ok) setChoices(r.value);
+  }, []);
+
+  /** The pieces of the deck: shown at once; refused, it is read again as it stands. */
+  const chooseDeck = useCallback(async (deck: DeckPiece[]) => {
+    setChoices((c) => (c ? { ...c, deck } : c));
+    if ((await myux.choices.setDeck(deck)).ok) return;
+    const back = await myux.choices.read();
+    if (back.ok) setChoices((c) => (c ? { ...c, deck: back.value.deck } : c));
   }, []);
 
   // The colours given to files and folders, and the order they stand in: shown at once; what the
@@ -92,5 +101,15 @@ export function useChoices() {
     [ordered, give],
   );
 
-  return { choices, setChoices, switchPart, addModule, chooseModel, colours, order, readGiven };
+  return {
+    choices,
+    setChoices,
+    switchPart,
+    addModule,
+    chooseModel,
+    chooseDeck,
+    colours,
+    order,
+    readGiven,
+  };
 }

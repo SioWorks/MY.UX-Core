@@ -14,7 +14,7 @@ import { Card, type Tray } from "./Card";
 import { Followed } from "./Followed";
 import { New } from "./New";
 import type { View } from "./Open";
-import { useRepositories, useSeen } from "./repositories";
+import { isUnseen, useRepositories, useSeen } from "./repositories";
 import { Account, SignIn } from "./SignIn";
 import { Waits } from "./Waits";
 import { Way } from "./Way";
@@ -78,7 +78,18 @@ export function GitHubPage() {
   }, [all, known, seen, see, opened]);
   const [go, setGo] = useState<{ name: string; tray: Tray } | null>(null);
   const places = useRef(new Map<string, HTMLLIElement>());
-  // asked for by the menu at the tab: one repository, opened where it stands once the list is there; or the field for a new one
+  /** To where it is done with: a tray under the way, or the repository opened at its place. */
+  const goTo = useCallback((name: string, what: Waiting["what"] | null, how: ScrollBehavior) => {
+    if (what === "commit" || what === "push" || what === "original") setGo({ name, tray: what });
+    else {
+      setOpened(name);
+      if (what && what !== "version") setView(what === "newest" ? "about" : what);
+    }
+    requestAnimationFrame(() =>
+      places.current.get(name)?.scrollIntoView({ block: "start", behavior: how }),
+    );
+  }, []);
+  // asked for by the menu at the tab or on the deck: one repository, or what waits in it, once the list is there; or the field for a new one
   const place = useAsked();
   const reached = useRef<number | null>(null);
   useEffect(() => {
@@ -86,11 +97,16 @@ export function GitHubPage() {
     reached.current = place.at;
     if (place.place === "add") setDoing("add");
     else {
-      const name = place.place.slice("repository:".length);
-      setOpened(name);
-      requestAnimationFrame(() => places.current.get(name)?.scrollIntoView({ block: "start" }));
+      // "repository:beans", "commit:beans"
+      const cut = place.place.indexOf(":");
+      const what = place.place.slice(0, cut);
+      goTo(
+        place.place.slice(cut + 1),
+        what === "repository" ? null : (what as Waiting["what"]),
+        "instant",
+      );
     }
-  }, [place, now]);
+  }, [place, now, goTo]);
   if (unread)
     return (
       <Panel className="github-page empty">
@@ -115,26 +131,15 @@ export function GitHubPage() {
   const waits = whatWaits(
     cards.map(({ name, link, followed }) => {
       const its = known[name];
-      const last = its?.about?.releases[0]?.name;
       return {
         name,
         title: name === HOME_ITSELF ? (now.home?.name ?? name) : name,
         standing: its?.standing ?? null,
         about: its?.about ?? null,
-        isNew: followed && last !== undefined && seen[link] !== undefined && seen[link] !== last,
+        isNew: followed && isUnseen(seen, link, its?.about ?? null),
       };
     }),
   );
-  /** To where it is done with: a tray under the way, or the repository opened at its place. */
-  const goTo = (name: string, what: Waiting["what"]) => {
-    if (what === "commit" || what === "push" || what === "original") setGo({ name, tray: what });
-    else {
-      setOpened(name);
-      if (what !== "version") setView(what === "newest" ? "about" : what);
-    }
-    places.current.get(name)?.scrollIntoView({ block: "start", behavior: "smooth" });
-  };
-
   /** Answers with what refused it, if anything did; stopped by hand, nothing did. */
   const fetch = async (link: string) => {
     const r = await asked.fetch(link);
@@ -230,7 +235,7 @@ export function GitHubPage() {
       )}
       {cards.length > 0 ? (
         <div className="github-scroll">
-          <Waits all={waits} onGo={goTo} />
+          <Waits all={waits} onGo={(name, what) => goTo(name, what, "smooth")} />
           {who && <YearOf round={round} />}
           <div className="github-head">
             <div className="github-heads">

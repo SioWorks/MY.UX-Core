@@ -42,6 +42,13 @@ export function openBridge(): void {
   // MY.UX closed while a repository comes, or gets its newest: git is ended first, what it brought of
   // a repository not yet whole cleared away
   app.on("will-quit", (event) => {
+    // a note saved a moment ago is written whole first, and its marks with it
+    const writing = written.finished();
+    if (writing) {
+      event.preventDefault();
+      void writing.then(() => app.quit());
+      return;
+    }
     if (!github.busy()) {
       if (!updating.wants()) return;
       event.preventDefault();

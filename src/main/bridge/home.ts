@@ -8,6 +8,7 @@ import {
   openHome,
   readChoices,
   setColour,
+  setDeck,
   setLook,
   setModel,
   setOrder,
@@ -72,6 +73,7 @@ export function answerHome({
     if (!isText(folder)) return { ok: false, reason: "outside" };
     return withHome((home) => setOrder(home, folder, names));
   });
+  answer(CHANNEL.choicesDeck, (pieces) => withHome((home) => setDeck(home, pieces)));
   answer(CHANNEL.choicesFollow, (from, to) => {
     if (!isText(from) || !isText(to)) return { ok: false, reason: "outside" };
     return withHome((home) => followGiven(home, from, to));

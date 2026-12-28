@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { answerOf, HEAD, listOf, yearOf } from "../github/answers";
+import { answerOf, HEAD, listOf, OLDER, yearOf } from "../github/answers";
 import { madeUpGitHub } from "../github/github";
-import { launch, makeHome, settled, sized } from "./launch";
+import { launch, makeHome, settled, sized, withGh } from "./launch";
 import { fetched, withBeans } from "./on-github";
 
 // THE README'S PICTURES, taken anew for a release and never by hand: a made-up home, a made-up
@@ -223,21 +223,150 @@ test("GitHub", async () => {
   await expect(card("beans")).toContainText("beans.example");
   await page.mouse.move(700, 500);
   await taken(page, "github");
-  // the bar's menu, over the deck
-  await page.mouse.move(700, 500);
-  const places = page.getByRole("navigation", { name: "MY.UX" });
-  await places.getByRole("button", { name: "Deck" }).click();
-  await settled(page);
-  await places.getByRole("button", { name: /^GitHub/ }).hover();
-  await expect(
-    page
-      .getByRole("dialog", { name: "GitHub", exact: true })
-      .getByRole("button", { name: /^beans/ }),
-  ).toContainText("to push");
-  await taken(page, "bar");
   await app.close();
   await github.close();
   // small enough to go along with the code
-  for (const name of ["desk", "github", "bar"])
+  for (const name of ["desk", "github"])
     expect(readFileSync(path.join(PICTURES, `${name}.png`)).length).toBeLessThan(400_000);
+});
+
+test("the deck", async () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const home = path.join(root, "Garden home");
+  const write = (name: string, text: string, daysAgo = 0) => {
+    const full = path.join(home, name);
+    mkdirSync(path.dirname(full), { recursive: true });
+    writeFileSync(full, text);
+    const at = new Date(Date.now() - daysAgo * DAY - 40 * 60_000);
+    utimesSync(full, at, at);
+  };
+  const words = (many: number) =>
+    Array.from({ length: many }, (_, i) => ["the", "warm", "row", "by", "a", "wall"][i % 6]).join(
+      " ",
+    );
+  // three brains, as they grow: notes of every length, a few of them of these days
+  let last = 11;
+  const chance = () => {
+    last = (last * 16807) % 2147483647;
+    return last / 2147483647;
+  };
+  const NOTES: Record<string, string[]> = {
+    Garden: [
+      ...["The south wall", "Beans", "Peas", "Tomatoes", "Seeds", "Paths", "The shed", "Water"],
+      ...["Compost", "Frost", "Potatoes", "Roses", "The hedge", "Tools", "Birds"],
+    ],
+    Kitchen: ["Bread", "Winter soups", "Salt", "Beans, dried", "Jam", "Knives", "Spices", "Guests"],
+    House: ["The roof", "Windows", "Heating", "Paint", "The cellar", "Doors"],
+  };
+  for (const [brain, names] of Object.entries(NOTES))
+    for (const name of names)
+      write(
+        `brains/${brain}/${name}.md`,
+        `${words(30 + Math.round(chance() ** 2 * 900))}\n`,
+        Math.round(chance() ** 2 * 50),
+      );
+  const SAID: [string, string][] = [
+    ["Where do the beans go this year?", "Along the south wall, where it is warmest."],
+    ["Yes, and write it into the plan", "Done. It stands in the plan, under *This year*."],
+    ["Which bed gets the most sun after noon?", "The third one, from the middle of May on."],
+    ["Can we save the seeds of the peas?", "Yes. Leave the last pods until they are dry."],
+    ["B, the raised bed", "It is in the plan, with what it needs."],
+    ["What stands beside the tomatoes?", "Basil on the sunny side, and marigolds at both ends."],
+  ];
+  const log = (n: number, date: string, title: string, filled: number) => {
+    const lines = ["---", `session: G.N.${n}`, `date: ${date}`, `title: ${title}`, "---", ""];
+    for (let i = 1; i <= 40; i++) {
+      const [ask, tell] = SAID[(i - 1) % SAID.length] ?? ["", ""];
+      const more = words(Math.round(40 + chance() ** 1.7 * 700));
+      lines.push(`## Prompt ${i}:`, ...(i <= filled ? [ask, ""] : [""]));
+      lines.push(`### Answer ${i}:`, ...(i <= filled ? [`${tell}\n\n${more}`, ""] : [""]));
+    }
+    const at = `brains/Sessions/Garden Notes/Prompt Logs/G.N.${n} - Prompt Log - ${date} -- ${title}.md`;
+    write(at, lines.join("\n"), 40 - n * 10);
+  };
+  write("brains/Sessions/PROMPT LOGS.md", "# Our rules for logs\n", 40);
+  log(3, "04.12.2026", "Paths and edges", 33);
+  write(
+    "brains/Sessions/Garden Notes/Summaries/G.N.3 - Summary - 04.12.2026 -- Paths and edges.md",
+    "Done.\n",
+    9,
+  );
+  log(4, "11.12.2026", "A bed for the tomatoes", 30);
+  write("AGENTS.md", `${words(420)}\n`, 9);
+  write("CLAUDE.md", "@AGENTS.md\n", 9);
+  const piece = (part: string, size: string) => ({ part, size });
+  write(
+    "my.ux.json",
+    JSON.stringify({
+      format: 1,
+      added: ["logs", "github"],
+      deck: [piece("desk", "l"), piece("logs", "m"), piece("github", "m")],
+    }),
+  );
+  write("parts/github/github.json", `${JSON.stringify({ format: 1, repositories: [] })}\n`);
+  mkdirSync(path.join(root, "user"), { recursive: true });
+  writeFileSync(path.join(root, "user", "computer.json"), JSON.stringify({ home }));
+
+  const github = await madeUpGitHub();
+  const check = (name: string, conclusion: string) => ({ name, status: "COMPLETED", conclusion });
+  const names = ["beans", "garden-notes", "seed-labels"];
+  for (const name of names) github.put(`garden/${name}`, { "README.md": `# ${name}\n` });
+  const at = new Date(Date.now() - 3 * DAY).toISOString();
+  const live = { environment: "Production", commitOid: HEAD, state: "SUCCESS", at };
+  github.tell(
+    "garden/beans",
+    answerOf({
+      home: "https://beans.example",
+      checks: [check("build", "SUCCESS")],
+      deployments: [live],
+    }),
+  );
+  github.tell("garden/garden-notes", answerOf({ isPrivate: true }));
+  github.tell(
+    "garden/seed-labels",
+    answerOf({
+      home: "https://labels.example",
+      overall: "FAILURE",
+      checks: [check("build", "SUCCESS"), check("test", "FAILURE")],
+      deployments: [
+        { ...live, state: "ERROR" },
+        { ...live, commitOid: OLDER, at: new Date(Date.now() - 16 * DAY).toISOString() },
+      ],
+    }),
+  );
+  github.tell("mine", listOf([]));
+  const { app, page } = await launch(path.join(root, "user"), github.withGh);
+  await withGh(app, github.answers);
+  await sized(app, 1440, 860);
+  const places = page.getByRole("navigation", { name: "MY.UX" });
+  await places.getByRole("button", { name: /^GitHub/ }).click();
+  const card = (name: string) => page.getByRole("article", { name, exact: true });
+  for (const name of names) {
+    await fetched(page, `garden/${name}`);
+    await expect(card(name)).toContainText("Nothing to commit");
+  }
+  for (const file of ["beans", "peas", "pond", "wall"])
+    writeFileSync(path.join(home, "github", "garden-notes", `${file}.md`), "New\n");
+  const beans = path.join(home, "github", "beans");
+  for (const line of ["Sow earlier", "The second row"]) {
+    writeFileSync(path.join(beans, "plan.md"), `${line}\n`);
+    github.git(beans, "add", "-A");
+    github.git(
+      beans,
+      ...["-c", "user.name=Someone", "-c", "user.email=someone@example.com"],
+      ...["commit", "-q", "-m", line],
+    );
+  }
+  await ownPicture(page, home);
+  await page.reload();
+  await places.getByRole("button", { name: /^Deck/ }).click();
+  const deck = page.getByRole("region", { name: "Deck" });
+  await expect(deck).toContainText("did not arrive");
+  await expect(deck).toContainText("2 to push");
+  await expect(deck).toContainText("A bed for the tomatoes");
+  await page.mouse.move(700, 130);
+  await taken(page, "deck");
+  await app.close();
+  await github.close();
+  expect(readFileSync(path.join(PICTURES, "deck.png")).length).toBeLessThan(400_000);
 });

@@ -2,27 +2,28 @@
 
 A workbench for working with AI. Your notes, the rules your AI reads first, your sessions with it and your repositories, in one folder you own — shown so that you see what an AI reads.
 
-![The Desk: a brain on the left with what an AI always reads above it, a note in the middle with what an AI changed in it marked, its links on the right](docs/pictures/desk.png)
+![The deck: the notes of every brain as a dial, the last questions of a session with an AI, and three repositories as lines from the home to GitHub and out into the world](docs/pictures/deck.png)
 
 **Your work stays yours:** a folder on your computer, plain files you can read, back up and take anywhere. MY.UX shows it, edits it and connects it, and keeps nothing it cannot rebuild.
 
-For macOS, Linux and Windows. This is version 0.3.1; [`CHANGES.md`](CHANGES.md) says what each version brought.
+For macOS, Linux and Windows. This is version 0.3.2; [`CHANGES.md`](CHANGES.md) says what each version brought.
 
 ## What it does
 
 - **Your home.** MY.UX asks where your work lives and makes that folder, with its foundation: the rules any AI reads first, in AGENTS.md.
+- **The deck.** What MY.UX opens with: your notes as a dial, your sessions as the talk they are, your repositories as lines, and on each what waits or is new. You arrange it: every piece in three sizes, and a brain, a series of sessions or a repository can stand alone. New in 0.3.2.
 - **The Desk.** Your notes in brains, a folder for each subject, one press apart. They read as they will look, or as written; links between them are plain paths an AI can follow, written anew when a note is renamed or moved; the search goes across all of them. What an AI always reads stands above them, numbered in the order it is read.
 - **Session logs,** a module. Your sessions with an AI written down, prompt by prompt, as plain files. *New log* makes one and gives you the line your AI starts with; you choose what it reads first, and see how much that is. A log opens turn by turn, and fills as your AI writes into it.
-- **What changed, shown.** An AI, git or another editor wrote in a note: opened the next time, it has the added, the changed and the deleted marked in it. A log has its new answers marked. New in 0.3.1.
+- **What changed, shown.** An AI, git or another editor wrote in a note: opened the next time, it has the added, the changed and the deleted marked in it. A log has its new answers marked.
 - **GitHub,** a module. Below.
 - **Your own AI.** With a key of your own for Claude, ChatGPT or Gemini, *Correct* mends the spelling of a prompt or of any text you right-click, and *Write it for me* finds the words for a commit or a version. Only when you press.
 - **Nothing written quietly.** What MY.UX writes into a file by itself is marked, in the lists and in the file, until you accept it.
 - **Safe saving.** An AI, git and you can write the same files: a save the disk has moved past is refused, never written over. What you typed and did not save is still there when you come back.
 - **The look.** Light and dark, in five palettes of colour, or in a colour taken from a picture of your own. Files and folders in colours and in an order you give them.
-- **One bar.** Your picture at its beginning, every place a press away. Rest on one, and the bar opens into its menu: what waits there, and the way to it. New in 0.3.1.
-- **Up to date with a press.** *Check for updates*, under the name MY.UX, says what a new version brings and takes it when you say so. New in 0.3.1.
+- **One bar.** Your picture at its beginning, every place a press away. Rest on one, and the bar opens into its menu: what waits there, and the way to it.
+- **Up to date with a press.** *Check for updates*, under the name MY.UX, says what a new version brings and takes it when you say so.
 
-![A menu open under the bar: every repository with what waits in it, over the deck](docs/pictures/bar.png)
+![The Desk: a brain on the left with what an AI always reads above it, a note in the middle with what an AI changed in it marked, its links on the right](docs/pictures/desk.png)
 
 A module is added when you want it. What it would write into your home is shown before; taking it out touches no file of yours.
 

@@ -94,7 +94,7 @@ test("the Desk: a brain, a note, saving, and changes from outside", async () => 
     .getByRole("navigation", { name: "MY.UX" })
     .getByRole("button", { name: "Deck" })
     .click();
-  await expect(tile).toContainText("2 notes in 1 brain");
+  await expect(tile.locator(".desk-dial-said")).toHaveText(/^2notes/);
   await app.close();
 });
 
@@ -741,9 +741,21 @@ test("what MY.UX writes by itself: marked in the lists and in the file, until it
   // Typed into, saved, started again: the mark stays on its line.
   await marked.click({ position: { x: 14, y: 10 } });
   await page.keyboard.type("Soon: ");
+  await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
+  // closed the moment it is saved, on a slow disk: what is being written is finished first, the note and its marks
+  await app.evaluate(() => {
+    const disk = process.getBuiltinModule("node:fs/promises");
+    const { rename } = disk;
+    disk.rename = async (...names) => {
+      process.env.MYUX_CHECK_WRITES = "begun";
+      await new Promise((done) => setTimeout(done, 600));
+      return rename(...names);
+    };
+    process.getBuiltinModule("node:module").syncBuiltinESMExports();
+  });
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
-  await expect(marked).toHaveCount(1);
+  // the check closes by another way than its key goes, and must not overtake it: the note is being written, its marks not yet
+  await expect.poll(() => app.evaluate(() => process.env.MYUX_CHECK_WRITES)).toBe("begun");
   await app.close();
   ({ app, page } = await launch(path.join(root, "user")));
   await openDesk(page);
@@ -813,8 +825,8 @@ test("MY.UX's own files: read, never written; what an update changed marked unti
   );
   // a picture is not drawn in a note: what it shows stands there in words
   await own.getByRole("button", { name: "README.md" }).click();
-  await expect(note.locator(".cm-md-picture").first()).toContainText("The Desk");
-  await expect(note).not.toContainText("docs/pictures/desk.png");
+  await expect(note.locator(".cm-md-picture").first()).toContainText("The deck");
+  await expect(note).not.toContainText("docs/pictures/deck.png");
   await own.getByRole("button", { name: "AGENTS.md" }).click();
   const file = page.getByRole("region", { name: "MY.UX's own file", exact: true });
   await expect(file).toContainText("Read only");

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AiState, AiUse } from "../../../shared/ai";
 import type { Choices } from "../../../shared/bridge";
 import type { Opened } from "../bar/pointer";
@@ -51,6 +52,7 @@ export function Bar({
   look: { pictured, chooseLook, you, chooseYou },
   keys: { keys, setKeys, models },
   onModel,
+  tray,
 }: {
   home: string;
   /** Where the home lies, as it is shown. */
@@ -64,6 +66,8 @@ export function Bar({
   look: ReturnType<typeof useLook>;
   keys: { keys: AiState | null } & Pick<ReturnType<typeof useKeys>, "setKeys" | "models">;
   onModel: (use: AiUse, model: string) => void;
+  /** While the deck is arranged: the tray, in place of the deck's menu. */
+  tray?: ReactNode;
 }) {
   const update = useUpdate(() => onOpened({ id: "itself", held: true }));
   const rowOf = (part: Fitting, lead: () => void): Row => ({
@@ -82,17 +86,19 @@ export function Bar({
       icon: ICONS.deck,
       current: where.to === "deck",
       open: () => go({ to: "deck" }),
-      menu: {
-        label: "Deck",
-        content: (
-          <DeckMenu
-            rows={on.map((part) => ({
-              ...rowOf(part, () => contexts.get(part.card.id)?.open()),
-              now: drawn(part, part.definition.Now),
-            }))}
-          />
-        ),
-      },
+      menu: tray
+        ? { label: "Arrange the deck", wide: "whole", content: tray }
+        : {
+            label: "Deck",
+            content: (
+              <DeckMenu
+                rows={on.map((part) => ({
+                  ...rowOf(part, () => contexts.get(part.card.id)?.open()),
+                  now: drawn(part, part.definition.Now),
+                }))}
+              />
+            ),
+          },
     },
     ...on
       .filter((p) => p.definition.pages.length)

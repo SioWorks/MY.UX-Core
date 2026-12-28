@@ -7,7 +7,7 @@ import { LogsMenu, LogsNow } from "./LogsMenu";
 import { LogHead, LogView } from "./LogView";
 import { isLog, sameLog } from "./read";
 import { RULES, RULES_TEXT } from "./rules";
-import { LogsTile } from "./Tile";
+import { LogsTile, useLogPieces } from "./Tile";
 import { LogTurns } from "./Turns";
 import "./logs.css";
 
@@ -17,6 +17,8 @@ import "./logs.css";
 // you open belongs in the Desk. It takes everything from the kit, as any part does.
 export default definePart({
   Tile: LogsTile,
+  sizes: ["m", "l", "s"],
+  usePieces: useLogPieces,
   Now: LogsNow,
   pages: [],
   forNotes: {

@@ -2,6 +2,15 @@
 
 MY.UX shows these lines when it is asked for updates, and once after one.
 
+## 0.3.2
+
+- The deck is yours to arrange: pieces come out of a tray, in three sizes.
+- A brain, a series of sessions or a repository can stand there alone.
+- Your notes as a dial: every note a line, the longer the more is in it.
+- Your sessions as a talk: your last questions, and the answers you have not seen.
+- Your repositories as lines: what waits stands where it waits.
+- A note saved right before MY.UX closes is finished first.
+
 ## 0.3.1
 
 - The bar on top is one frame, with a picture of your own.

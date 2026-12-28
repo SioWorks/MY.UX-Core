@@ -22,7 +22,7 @@ And two that belong to more than one: `src/shared/` — what the engine and the 
 | `bridge/` | every request the window may make, answered: a file for each subject — `home.ts`, `notes.ts`, `github.ts`, `ai.ts`, `itself.ts`. `answers.ts` is what all of them go through: who asks, and how a no is told |
 | `disk/` | what every file passes: the guards, a save that is whole or nothing |
 | `home/` | the home folder, the person's choices in it, their pictures |
-| `notes/` | the brains: read, saved, moved, searched, watched; the foundation; what MY.UX wrote by itself, and how each note was last seen |
+| `notes/` | the brains: read, saved, moved, searched, watched; the foundation; what MY.UX wrote by itself, how each note was last seen, and how long each is |
 | `github/` | the repositories: fetched, committed, pushed, checked, released, and what GitHub knows of them |
 | `ai/` | the person's own AIs: the keys' safe, and each question that is asked |
 | `programs/` | the two programs of the person's own that are asked, git and gh |
@@ -37,6 +37,7 @@ And two that belong to more than one: `src/shared/` — what the engine and the 
 | Folder | What it holds |
 |---|---|
 | `workbench/` | `Workbench.tsx` — where one is: the deck, a part's page, the modules; `Bar.tsx` — what stands in the bar. Beside them what they know, each in a file: the choices, the look, the AIs' keys, the parts that are on, a newer version |
+| `deck/` | the deck: its pieces, the tray they come out of, the hand that carries them (`docs/the-deck.md`) |
 | `bar/` | the bar as it is drawn and moved: its frame, its outline, the pointer over it |
 | `menus/` | what each place of the bar opens |
 | `modules/` | the modules page, and what adding one writes |
@@ -44,7 +45,7 @@ And two that belong to more than one: `src/shared/` — what the engine and the 
 
 ## The Desk, `src/parts/desk/`
 
-The largest part. `DeskPage.tsx` puts it together; what it knows lies in files that begin with *use*: `useBrains.ts` — the brains and the tree; `useOpenNote.ts` — the note that is open, read, saved and followed on disk; `useShownAs.ts` — how it is shown on this computer. What it draws: `Spine.tsx`, `BrainHead.tsx`, `Foundation.tsx`, `Found.tsx`, `Tree.tsx`, `NoteCard.tsx`, `LinksPanel.tsx`. The editor has a folder of its own, `editor/`.
+The largest part. `DeskPage.tsx` puts it together; what it knows lies in files that begin with *use*: `useBrains.ts` — the brains and the tree; `useOpenNote.ts` — the note that is open, read, saved and followed on disk; `useShownAs.ts` — how it is shown on this computer. What it draws: `Spine.tsx`, `BrainHead.tsx`, `Foundation.tsx`, `Found.tsx`, `Tree.tsx`, `NoteCard.tsx`, `LinksPanel.tsx`; and on the deck `Tile.tsx` with its `Dial.tsx`. The editor has a folder of its own, `editor/`.
 
 ## The way of one request
 

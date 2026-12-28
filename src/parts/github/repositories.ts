@@ -15,7 +15,7 @@ import { isNew } from "./words";
 // come back to. GitHub is asked at most every few minutes.
 
 /** How often the repositories are looked at while their page is. */
-const AGAIN_MS = 20_000;
+export const AGAIN_MS = 20_000;
 /** How long GitHub's answer holds; and how long it is let be when it did not answer. */
 const HOLDS_MS = 5 * 60_000;
 const LET_BE_MS = 60_000;
@@ -61,7 +61,7 @@ export function useRepositories() {
 /** Said when a repository stands otherwise than it did: the count at the tab follows at once. */
 const STOOD = "myux:github:stood";
 const stood = new Map<string, string>();
-function tell(name: string, { toCommit, toPush, there }: Standing): void {
+export function tell(name: string, { toCommit, toPush, there }: Standing): void {
   const now = JSON.stringify([toCommit, toPush, there]);
   if (stood.get(name) === now) return;
   stood.set(name, now);
@@ -121,7 +121,8 @@ export function useWaiting(): InAll | null {
   return waiting;
 }
 
-const isOld = (there: Standing["there"]) =>
+/** Whether GitHub is to be asked again. */
+export const isOld = (there: Standing["there"]) =>
   !there || Date.now() - there.at > (there.why ? LET_BE_MS : HOLDS_MS);
 
 /** How one repository stands: what this computer knows first, then with what GitHub says. */
@@ -168,15 +169,24 @@ export function useKnown(
 }
 
 /** The versions of what is followed that were seen, by the repository's link: kept on this computer, for each home. */
+type Seen = Record<string, string>;
+const seenKey = (home: string) => `myux.github.versions.${home}`;
+export function seenVersions(home: string): Seen {
+  try {
+    return JSON.parse(localStorage.getItem(seenKey(home)) ?? "{}") as Seen;
+  } catch {
+    return {};
+  }
+}
+/** Whether its last version is another than the one seen; the one there is when one begins to follow is no news. */
+export function isUnseen(seen: Seen, link: string, about: AboutGitHub | null): boolean {
+  const last = about?.releases[0]?.name;
+  return last !== undefined && seen[link] !== undefined && seen[link] !== last;
+}
+
 export function useSeen(home: string) {
-  const key = `myux.github.versions.${home}`;
-  const [seen, setSeen] = useState<Record<string, string>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, string>;
-    } catch {
-      return {};
-    }
-  });
+  const key = seenKey(home);
+  const [seen, setSeen] = useState(() => seenVersions(home));
   const see = useCallback(
     (link: string, version: string) =>
       setSeen((was) => {

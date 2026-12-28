@@ -1,7 +1,7 @@
 import { definePart } from "@myux/kit";
 import { DeskMenu } from "./DeskMenu";
 import { DeskPage } from "./DeskPage";
-import { DeskBadge, DeskNow, DeskTile } from "./Tile";
+import { DeskBadge, DeskNow, DeskTile, useDeskPieces } from "./Tile";
 
 // THE DESK, a built-in part: the brains — folders of notes — read and written.
 // It takes everything from the kit, as any part does; its card is the "myux"
@@ -12,7 +12,8 @@ export default definePart({
   Menu: DeskMenu,
   Now: DeskNow,
   pages: [{ id: "brains", title: "Brains", Page: DeskPage }],
-  wide: true,
+  sizes: ["l", "m", "s"],
+  usePieces: useDeskPieces,
   // the part that shows a note when another part asks
   showsNotes: true,
   icon: (

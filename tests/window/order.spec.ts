@@ -277,6 +277,8 @@ test("closed and opened all together; the Desk stands as it was left, after a ta
   await expect
     .poll(() => rows(page))
     .toEqual(["Beds", "Old", "North", "South", "Tools", "Beans", "Water"]);
+  // its folders open at once, the note when it is read
+  await expect(page.getByRole("textbox", { name: "The note" })).toHaveText("South");
   // gone while MY.UX was closed, it is not asked for
   await app.close();
   rmSync(path.join(home, "brains", "Garden", "Beds", "South.md"));
