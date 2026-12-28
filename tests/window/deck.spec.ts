@@ -372,10 +372,10 @@ test("three sizes, chosen while arranged and kept with the home", async () => {
     if (!b) throw new Error("no piece");
     return b;
   };
-  const ground = await page.getByRole("region", { name: "Deck" }).boundingBox();
-  const field = ((ground?.width ?? 0) - 3 * 16) / 4;
+  // measured anew for each size: the ground is wider where the deck needs no scrollbar any more
+  const field = async () => ((await middle(deck(page))).width - 3 * 16) / 4;
   const large = await box();
-  expect(large.width).toBeCloseTo(2 * field + 16, 0);
+  expect(large.width).toBeCloseTo(2 * (await field()) + 16, 0);
   expect(large.height).toBeGreaterThanOrEqual(2 * 240);
 
   // on an ordinary day a piece has no tools
@@ -389,7 +389,7 @@ test("three sizes, chosen while arranged and kept with the home", async () => {
   await expect(tile(page).getByRole("button", { name: /^Always read/ })).toHaveCount(0);
   await size("Small").click();
   await settled(page);
-  expect((await box()).width).toBeCloseTo(field, 0);
+  expect((await box()).width).toBeCloseTo(await field(), 0);
   await expect(rows(page)).toHaveCount(0);
   await expect(tile(page).getByRole("button", { name: /^Garden/ })).toBeVisible();
   await expect
