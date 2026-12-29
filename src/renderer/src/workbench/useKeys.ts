@@ -27,6 +27,11 @@ export function useKeys(chosen: AiChoice | undefined, setUp: () => void) {
         readKeys();
         return r;
       },
+      opens: async (sentence) => {
+        const r = await myux.ai.opens(sentence);
+        readKeys();
+        return r;
+      },
       setUp,
     }),
     [readKeys, setUp],

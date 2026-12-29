@@ -1599,3 +1599,10 @@
 .desk-menu-brain b {
   font: 600 24px / 1 var(--mx-face-text);
 }
+
+/* the front of a note, for programs: quiet, and no heading */
+.desk-editor .cm-md-front,
+.desk-editor .cm-md-front > * {
+  font: 400 13px / 1.65 var(--mx-face-label);
+  color: var(--mx-dim);
+}

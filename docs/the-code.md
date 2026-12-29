@@ -9,7 +9,7 @@ A map, for whoever opens the code: a person, or an AI working with them. **Every
 | `src/main/` | **the engine**: the only code that touches the computer — files, git, the keys, the internet |
 | `src/preload/` | the door between the two: it hands the window the bridge's list, and nothing else |
 | `src/renderer/src/` | **the shell**: the window's frame — the first run, the bar and its menus, the deck, the modules page |
-| `src/parts/` | **the parts**: the Desk, the logs, GitHub, a folder for each. A part takes from `@myux/kit` and from nothing else |
+| `src/parts/` | **the parts**: the Desk, the logs, GitHub, the toolbox, a folder for each. A part takes from `@myux/kit` and from nothing else |
 
 And two that belong to more than one: `src/shared/` — what the engine and the window both know, plain rules and types without a screen or a disk — and `src/kit/` — everything a part may use: the look's pieces, the keys, the plug (`docs/the-plug.md`, `docs/the-look.md`).
 
@@ -19,16 +19,17 @@ And two that belong to more than one: `src/shared/` — what the engine and the 
 
 | Folder | What it knows |
 |---|---|
-| `bridge/` | every request the window may make, answered: a file for each subject — `home.ts`, `notes.ts`, `github.ts`, `ai.ts`, `itself.ts`. `answers.ts` is what all of them go through: who asks, and how a no is told |
+| `bridge/` | every request the window may make, answered: a file for each subject — `home.ts`, `notes.ts`, `github.ts`, `skills.ts`, `ai.ts`, `itself.ts`. `answers.ts` is what all of them go through: who asks, and how a no is told |
 | `disk/` | what every file passes: the guards, a save that is whole or nothing |
 | `home/` | the home folder, the person's choices in it, their pictures |
 | `notes/` | the brains: read, saved, moved, searched, watched; the foundation; what MY.UX wrote by itself, how each note was last seen, and how long each is |
 | `github/` | the repositories: fetched, committed, pushed, checked, released, and what GitHub knows of them |
 | `ai/` | the person's own AIs: the keys' safe, and each question that is asked |
-| `programs/` | the two programs of the person's own that are asked, git and gh |
+| `skills/` | the person's own skills, read, made and switched on; what lies on the computer for Claude |
+| `programs/` | the programs of the person's own that are asked: git, gh, and Claude's own |
 | `itself/` | MY.UX itself: a newer version, the workshop, started again while it is worked on |
 
-**Which may lean on which:** `disk/` and `programs/` on nothing here; `notes/` and `ai/` on `disk/`; `home/` on `notes/`, for a new home is given its foundation; `github/` and `itself/` on those before them; `bridge/` on all, and nothing on `bridge/`.
+**Which may lean on which:** `disk/` and `programs/` on nothing here; `notes/` and `ai/` on `disk/`; `home/` on `notes/`, for a new home is given its foundation; `skills/` on `disk/`, `programs/` and `notes/`; `github/` and `itself/` on those before them; `bridge/` on all, and nothing on `bridge/`.
 
 ## The shell, `src/renderer/src/`
 

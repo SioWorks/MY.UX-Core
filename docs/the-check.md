@@ -8,11 +8,15 @@
 |---|---|
 | `npm run check` | the style (Biome), the types (TypeScript), the guards' own tests (Vitest), the build, the window |
 | `npm test` | the guards' own tests alone (`docs/the-bridge.md`) |
+| `npx vitest run --changed` | of those, only the ones whose code changed since the last commit |
 | `npm run check:window` | the window alone, on the last build |
+| `npm run check:window -- toolbox` | the window's checks of one piece, by the name of its file, after `npm run build:check` |
+
+**When:** at a change, the small ones: the style, the types, the guards' own tests whose code changed, and the window's checks of the piece that changed — about a minute. A script that a test starts as a program of its own (`scripts/start.mjs`) is not found by `--changed`: its test is named. **The whole check once, before a push,** for all that was made since the last one. A private copy's push is not checked on macOS by GitHub, so this run is the one that covers it. A release starts from a commit that was pushed and passed, and needs no run of its own.
 
 **Where it runs:** on this computer; on GitHub at every push, on Linux (`ubuntu-24.04`, on a pretend screen) and Windows, whose window checks are done on two machines, half on each, for it is the slowest by far — and on macOS where the repository is public, since GitHub's minutes are free there (`.github/workflows/check.yml`). A private copy checks macOS on its own Macs.
 
-**On GitHub a window check that fails tries once more** before it counts (`playwright.config.ts`): a slower machine's timing then costs a second try, not a failed run and an email. A real fault fails twice and still fails the run. A check that passes only on its second try is reported *flaky*, its trace kept with the run, and is fixed — every run is read, not only the failed ones. On this computer there is no second try.
+**On GitHub a window check that fails tries once more** before it counts (`playwright.config.ts`): a slower machine's timing then costs a second try, not a failed run and an email. A real fault fails twice and still fails the run. A check that passes only on its second try is reported *flaky*, its trace kept with the run and what stood on the page written into its log, and is fixed — every run is read, not only the failed ones. On this computer there is no second try.
 
 ## Out of the person's way
 
@@ -49,6 +53,8 @@
 `tests/window/order.spec.ts`: **an order of one's own, the Desk as it was left, the home disconnected** (`docs/the-desk.md`, `docs/the-home.md`).
 
 `tests/window/github.spec.ts`: **GitHub** — its room, its page, its tile; a repository fetched from a made-up GitHub on this computer (`docs/the-github.md`).
+
+`tests/window/toolbox.spec.ts`: **the toolbox** — skills, plugs and plugins on a made-up computer, a plugin switched by a made-up Claude (`docs/the-toolbox.md`).
 
 `tests/window/sending.spec.ts`: **commit and push** on a repository's way, to that made-up GitHub; a look inside, a file undone, the history, a commit taken back; what looks like a key held back; the words an AI writes for a commit. What stands in for the AIs, the lock and the browser is shared with the API's check (`stand-in.ts`).
 

@@ -8,7 +8,7 @@ import type { TileSize } from "../shared/deck";
 export const PLUG = 1;
 
 /** What a part may ask the core for. A part gets only what its card names. */
-export type PartNeed = "notes" | "ai" | "github";
+export type PartNeed = "notes" | "ai" | "github" | "skills";
 
 /** A part's card: the "myux" section of its package.json, with its version. */
 export type PartCard = {
@@ -29,13 +29,16 @@ export type PartNotes = Pick<Bridge, "brains" | "onChange" | "own"> & Bridge["no
  * What a part that names "ai" may ask of the person's AI. The core asks it, with the person's key
  * and the model chosen in the API menu; a part never sees either's workings.
  */
-export type PartAi = Pick<Bridge["ai"], "correct" | "describe" | "release"> & {
+export type PartAi = Pick<Bridge["ai"], "correct" | "describe" | "release" | "opens"> & {
   /** Opens the API menu, where a key is added. */
   setUp(): void;
 };
 
 /** The repositories, as a part that names "github" is given them; their room is made by the modules page, git asked by the engine. */
 export type PartGitHub = Omit<Bridge["github"], "room" | "makeRoom">;
+
+/** Skills, plugs and plugins, as a part that names "skills" is given them; their room is made by the modules page. */
+export type PartSkills = Omit<Bridge["skills"], "room" | "makeRoom">;
 
 /** What the core hands a part. */
 export type PartContext = {
@@ -48,6 +51,8 @@ export type PartContext = {
   ai?: PartAi;
   /** Given only to a part whose card names "github". */
   github?: PartGitHub;
+  /** Given only to a part whose card names "skills". */
+  skills?: PartSkills;
   /**
    * Opens one of the part's pages; its first, when none is named. A part without pages opens the
    * part that shows notes. `place`, in words the part chose itself, is where in the page: its page
@@ -159,7 +164,7 @@ export type BrainModule = AnyModule & {
 };
 
 /** A module that needs a room in the home which only the core makes: the part names it, the engine alone knows what it writes. */
-export type RoomModule = AnyModule & { room: "github" };
+export type RoomModule = AnyModule & { room: "github" | "skills" };
 
 /** A piece of a part for the deck: the whole of it, or one thing in it, and its name. */
 export type PieceOffer = { of?: string; name: string };

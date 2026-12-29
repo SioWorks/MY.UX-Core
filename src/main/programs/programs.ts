@@ -4,7 +4,7 @@ import { access } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-// THE PERSON'S OWN PROGRAMS that the engine asks — git, and GitHub's own, gh: found, started
+// THE PERSON'S OWN PROGRAMS that the engine asks — git, GitHub's own, gh, and Claude's: found, started
 // without a question they could wait for, heard, and ended whole. No other program is started, and
 // none a repository brings along.
 

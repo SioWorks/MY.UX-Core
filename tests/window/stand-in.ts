@@ -46,12 +46,16 @@ export async function standIn(app: ElectronApplication): Promise<void> {
           return Response.json({ error: {} }, { status: 401 });
         if (stood.status !== 200) return Response.json({ error: {} }, { status: stood.status });
         const words = JSON.stringify({
-          // asked for the words of a commit, of a version, or for a text corrected
-          text: text.includes("<changes>")
-            ? "The second bed is sown"
-            : text.includes("<commits>")
-              ? "Two new beds.\n\n- The third bed\n- The fourth bed"
-              : right.reduce((now, [was, is]) => now.replace(was, is), text),
+          // asked for the words of a commit, of a version, which skill opens, or for a text corrected
+          text: text.includes("<sentence>")
+            ? (/water/i.test(text.split("<sentence>")[1] ?? "") &&
+                /^(\d+)\. water-the-beds:/m.exec(text)?.[1]) ||
+              "none"
+            : text.includes("<changes>")
+              ? "The second bed is sown"
+              : text.includes("<commits>")
+                ? "Two new beds.\n\n- The third bed\n- The fourth bed"
+                : right.reduce((now, [was, is]) => now.replace(was, is), text),
         });
         return Response.json(
           url.includes("anthropic")

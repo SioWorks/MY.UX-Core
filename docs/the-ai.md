@@ -1,6 +1,6 @@
 # The AI, and the keys
 
-**MY.UX asks an AI for small things, with the person's own key, and only when they press.** One piece of the core does the asking, so there is one place where a key lies, one place where a model is chosen, and one place that sends. Two things use it: **Correct**, in every text one writes (`docs/the-logs.md`, `docs/the-look.md`), and **Write it for me**, at a commit and at a version (`docs/the-github.md`).
+**MY.UX asks an AI for small things, with the person's own key, and only when they press.** One piece of the core does the asking, so there is one place where a key lies, one place where a model is chosen, and one place that sends. Three things use it: **Correct**, in every text one writes (`docs/the-logs.md`, `docs/the-look.md`), **Write it for me**, at a commit and at a version (`docs/the-github.md`), and **Try a sentence**, in the toolbox (`docs/the-toolbox.md`).
 
 ## The API, at the top
 
@@ -48,9 +48,13 @@ Between the clock and the look (`src/renderer/src/menus/ApiMenu.tsx`):
 
 **For a version** (`RELEASE_RULES`) it is a sentence or two and a short list, from the words of the commits since the last one, and in the manner of the last two (`docs/the-github.md`); under the same use, and so by the same model.
 
+## Try a sentence
+
+`src/main/ai/opens.ts` — which skill a sentence would open, out of those there are. The engine lays out their names and lines itself, a number before each, and the AI answers with one of the numbers or *none*; anything else is no answer (`docs/the-toolbox.md`). Lines and sentence travel inside marks.
+
 ## For a part
 
-A part whose card names `ai` is given it by `usePart()`: `ai.correct(text)` — the corrected text, or why not — `ai.describe(repository, files)` — the words for a commit — `ai.release(repository)` — those for a version — and `ai.setUp()`, which opens the API. **`useModel("correct")`**, or `"commit"`, says which model is asked now, for the words on a button; nothing while there is no key. A part never sees a key, nor chooses the address (`docs/the-plug.md`).
+A part whose card names `ai` is given it by `usePart()`: `ai.correct(text)` — the corrected text, or why not — `ai.describe(repository, files)` — the words for a commit — `ai.release(repository)` — those for a version — `ai.opens(sentence)` — the skill it opens — and `ai.setUp()`, which opens the API. **`useModel("correct")`**, `"commit"` or `"skill"`, says which model is asked now, for the words on a button; nothing while there is no key. A part never sees a key, nor chooses the address (`docs/the-plug.md`).
 
 ## How it is checked
 

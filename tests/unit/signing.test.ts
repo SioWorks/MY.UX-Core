@@ -135,6 +135,33 @@ describe("signing in", () => {
     expect(await none.who()).toEqual({ who: null, missing: "no-gh" });
     await expect(none.signedIn()).rejects.toMatchObject({ reason: "stopped" });
   });
+
+  test("begun again while the one given up is still ending, it is a new one with a code of its own", async () => {
+    // on Windows a program takes its time to end
+    let begun = 0;
+    const slow = (_gh: string, _args: string[], { hear, signal }: Asking): Promise<Said> => {
+      const mine = ++begun;
+      return new Promise((done) => {
+        end = (said) => done({ code: 0, out: "", said: "", ...said });
+        const its = end;
+        signal?.addEventListener("abort", () => setTimeout(() => its({ code: null }), 80));
+        setTimeout(() => hear?.(`one-time code: AB12-CD3${mine}\n`), 1);
+      });
+    };
+    const signing = keepSigning(here, slow as typeof askProgram, question);
+    expect(await signing.signIn()).toBe("AB12-CD31");
+    const over = expect(signing.signedIn()).rejects.toMatchObject({ reason: "stopped" });
+    // nobody waits for it: the page is gone, and opened again at once
+    const stopped = signing.stop();
+    expect(await signing.signIn()).toBe("AB12-CD32");
+    const done = signing.signedIn();
+    await Promise.all([stopped, over]);
+    expect(signing.busy()).toBe(true);
+    signedIn = true;
+    end({});
+    expect(await done).toEqual({ who: "garden", plain: false });
+    await expect.poll(() => signing.busy()).toBe(false);
+  });
 });
 
 describe("on a made-up GitHub", { timeout: 40_000 }, () => {

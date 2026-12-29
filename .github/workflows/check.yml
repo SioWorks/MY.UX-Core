@@ -50,6 +50,10 @@ jobs:
       - name: The window
         if: runner.os != 'Linux'
         run: npm run check:window -- --shard=${{ matrix.part }}
+      - name: What stood on the page where a check failed, a first try too
+        if: always()
+        shell: bash
+        run: find test-results -name error-context.md -exec cat {} + 2>/dev/null || true
       - name: Its picture
         if: always()
         uses: actions/upload-artifact@v7

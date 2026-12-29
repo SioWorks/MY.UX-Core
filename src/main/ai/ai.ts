@@ -11,9 +11,11 @@ import {
   shownKey,
   whoseKey,
 } from "../../shared/ai";
+import type { Opened, Toolbox } from "../../shared/skills";
 import { type Answer, ask, type Fetch } from "./ask";
 import { CORRECT_RULES, correctedOf, TEXT_FORM, wrapped } from "./correct";
 import { DESCRIBE_RULES, describedOf, RELEASE_RULES, releasedOf } from "./describe";
+import { askedOf, choiceOf, OPENS_RULES, openedOf, opensOf } from "./opens";
 import { type Keys, NotKept } from "./safe";
 
 // THE AI SERVICE of the core: the one place that asks an AI, with the person's own key and the
@@ -126,5 +128,24 @@ export function aiService(keys: Keys, fetch: Fetch) {
     /** The words for a version, from the commits since the last one (`releasing.ts`). */
     release: (commits: string, choice: AiChoice): Promise<AiResult<{ text: string }>> =>
       use("commit", choice, RELEASE_RULES, commits, releasedOf),
+
+    /** Which skill a sentence would open, out of these. */
+    async opens(
+      sentence: unknown,
+      from: Pick<Toolbox, "mine" | "sets">,
+      choice: AiChoice,
+    ): Promise<AiResult<Opened>> {
+      if (typeof sentence !== "string" || !sentence.trim()) return { ok: false, why: "empty" };
+      const skills = choiceOf(from);
+      if (!skills.length) return { ok: true, value: null };
+      const said = await use(
+        "skill",
+        choice,
+        OPENS_RULES,
+        askedOf(skills, sentence.trim()),
+        opensOf(skills),
+      );
+      return said.ok ? { ok: true, value: openedOf(skills, said.value.text) } : said;
+    },
   };
 }

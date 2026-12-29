@@ -143,7 +143,15 @@ test("what an AI proposes: looked at line by line, taken in, got; another turned
     `PUT repos/garden/beans/pulls/7/merge sha=${"c".repeat(40)} merge_method=merge`,
     `PUT repos/garden/beans/pulls/7/merge sha=${"d".repeat(40)} merge_method=merge`,
   ]);
-  const readme = () => readFileSync(path.join(home, "github", "beans", "README.md"), "utf8").trim();
+  // git puts a new file in the place of the old one: for a moment there may be none
+  const file = path.join(home, "github", "beans", "README.md");
+  const readme = () => {
+    try {
+      return readFileSync(file, "utf8").trim();
+    } catch {
+      return null;
+    }
+  };
   expect(readme()).toBe("# Beans");
   await settled(page);
   await page.screenshot(picture("taken"));

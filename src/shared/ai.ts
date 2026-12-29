@@ -63,10 +63,11 @@ export const AIS: readonly Ai[] = [
 ];
 
 /** What in MY.UX asks an AI: each uses a model of its own, chosen in the API menu. */
-export type AiUse = "correct" | "commit";
+export type AiUse = "correct" | "commit" | "skill";
 export const USES: readonly { id: AiUse; name: string; what: string }[] = [
   { id: "correct", name: "Correct", what: "spelling, grammar" },
   { id: "commit", name: "Write it for me", what: "commits and versions" },
+  { id: "skill", name: "Try a sentence", what: "which skill it opens" },
 ];
 
 /** The model each use was given; one not named uses the first there is a key for. */

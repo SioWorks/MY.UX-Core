@@ -37,6 +37,7 @@ import type {
   Year,
 } from "./github";
 import type { Orders } from "./order";
+import type { Opened, SkillAi, SkillsRoom, Toolbox } from "./skills";
 import type { Here, Newest, NotAsked } from "./update";
 import type { Written, WrittenPlace } from "./written";
 
@@ -285,6 +286,26 @@ export interface Bridge {
     describe(repository: string, files: string[]): Promise<AiResult<{ text: string }>>;
     /** The words for a version of a repository, from the commits that came since the last one; the same holds for what is sent. */
     release(repository: string): Promise<AiResult<{ text: string }>>;
+    /** Which skill this sentence would open, the person's own counted whether switched on or not; the sentence is sent, and each skill's name and line. */
+    opens(sentence: string): Promise<AiResult<Opened>>;
+  };
+  /** What an AI knows and can beside its rules: the person's own skills, in the home's `skills/`; and what lies on this computer, and in the Claude account, for Claude. */
+  skills: {
+    room(): Promise<Result<SkillsRoom>>;
+    /** Makes the folder for the skills, where it is not there. */
+    makeRoom(): Promise<Result<SkillsRoom>>;
+    /** All of it, as it stands; what lies outside the home may be a few seconds old, unless it is wanted `anew`. */
+    look(anew?: boolean): Promise<Result<Toolbox>>;
+    /** A mark of what lies outside the home: another one once something of it changed. */
+    mark(): Promise<string>;
+    /** Makes a skill with this name and line; answers with where its text stands. */
+    make(name: string, line: string): Promise<Result<string>>;
+    /** Switches one of the person's own on or off for an AI: a shortcut in that AI's own folder, and nothing else there. */
+    switch(folder: string, ai: SkillAi, on: boolean): Promise<Result<Toolbox>>;
+    /** Has Claude's own program switch a plugin of this computer. */
+    plugin(id: string, on: boolean): Promise<Result<Toolbox>>;
+    /** Opens the page of the Claude account where its connectors are switched, in the computer's own browser. */
+    account(): Promise<null>;
   };
   /** The repositories, each a git repository of its own, in the home's `github/`; git is asked by the engine alone. */
   github: {
@@ -453,6 +474,15 @@ export const CHANNEL = {
   aiCorrect: "myux:ai:correct",
   aiDescribe: "myux:ai:describe",
   aiRelease: "myux:ai:release",
+  aiOpens: "myux:ai:opens",
+  skillsRoom: "myux:skills:room",
+  skillsMakeRoom: "myux:skills:make-room",
+  skillsLook: "myux:skills:look",
+  skillsMark: "myux:skills:mark",
+  skillsMake: "myux:skills:make",
+  skillsSwitch: "myux:skills:switch",
+  skillsPlugin: "myux:skills:plugin",
+  skillsAccount: "myux:skills:account",
   githubRoom: "myux:github:room",
   githubMakeRoom: "myux:github:make-room",
   githubAll: "myux:github:all",

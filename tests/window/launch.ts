@@ -30,7 +30,9 @@ export function launch(
   /** Laid over the surroundings it starts in: the settings of a made-up GitHub. */
   settings: Record<string, string> = {},
 ): Promise<{ app: ElectronApplication; page: Page }> {
-  return start([".", `--user-data-dir=${userData}`], settings);
+  // where an AI keeps its skills, and the Claude app its records: a scratch place, never a person's
+  const places = { MYUX_PLACES: path.join(userData, "places") };
+  return start([".", `--user-data-dir=${userData}`], { ...places, ...settings });
 }
 
 /** Starts it with these words to Electron. Only a check that sees to a scratch place itself uses this; every other, `launch`. */
@@ -126,25 +128,40 @@ export async function sized(
   );
 }
 
-/** Has the engine start the stand-in where it would start gh: `answers` is the folder of what it says (`tests/github/gh.cjs`). */
-export async function withGh(app: ElectronApplication, answers: string): Promise<void> {
+/** Has the engine start a stand-in, by Node, where it would start this program. */
+async function withProgram(
+  app: ElectronApplication,
+  name: string,
+  script: string,
+  told: Record<string, string>,
+): Promise<void> {
   await app.evaluate(
-    (_electron, { script, folder, node }) => {
+    (_electron, { name, script, told, node }) => {
       const programs = process.getBuiltinModule("node:child_process");
       const start = programs.spawn;
+      const its = new RegExp(`[\\\\/]${name}(?:\\.exe)?$`);
       programs.spawn = ((program: string, args: string[], options: { env: NodeJS.ProcessEnv }) =>
-        /[\\/]gh(?:\.exe)?$/.test(program)
+        its.test(program)
           ? start(node, [script, ...args], {
               ...options,
-              env: { ...options.env, ELECTRON_RUN_AS_NODE: "1", MADE_UP_ANSWERS: folder },
+              env: { ...options.env, ELECTRON_RUN_AS_NODE: "1", ...told },
             })
           : start(program, args, options)) as unknown as typeof start;
       process.getBuiltinModule("node:module").syncBuiltinESMExports();
     },
     {
-      script: path.join(import.meta.dirname, "..", "github", "gh.cjs"),
-      folder: answers,
+      name,
+      script: path.join(import.meta.dirname, "..", script),
+      told,
       node: await app.evaluate(() => process.execPath),
     },
   );
 }
+
+/** For gh: `answers` is the folder of what it says (`tests/github/gh.cjs`). */
+export const withGh = (app: ElectronApplication, answers: string) =>
+  withProgram(app, "gh", path.join("github", "gh.cjs"), { MADE_UP_ANSWERS: answers });
+
+/** For Claude's own program: `folder` holds the plugins it names (`tests/skills/claude.cjs`). */
+export const withClaude = (app: ElectronApplication, folder: string) =>
+  withProgram(app, "claude", path.join("skills", "claude.cjs"), { MADE_UP_CLAUDE: folder });

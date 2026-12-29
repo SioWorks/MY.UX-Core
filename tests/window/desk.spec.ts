@@ -588,16 +588,14 @@ test("a brain deleted: asked first, with what goes along; put in the bin, whole"
   writeFileSync(path.join(brains, "Work", "plan.md"), "The harbour.\n");
   writeFileSync(path.join(brains, "Work", "sketch.png"), "x");
   writeFileSync(path.join(home, "AGENTS.md"), "# Rules\n\nAlways: @brains/Rules/ours.md\n");
-  // The check's bin is a scratch one, never the computer's; the first time, the computer refuses.
+  // The check's bin is a scratch one, never the computer's. At first the computer refuses, until it is
+  // let go of: on Windows it is asked more than once.
   await app.evaluate(({ shell }) => {
     const fs = process.getBuiltinModule("node:fs");
-    const kept = globalThis as { binned?: string[] };
-    let refused = false;
+    const kept = globalThis as { binned?: string[]; inUse?: boolean };
+    kept.inUse = true;
     shell.trashItem = async (full: string) => {
-      if (!refused) {
-        refused = true;
-        throw new Error("in use");
-      }
+      if (kept.inUse) throw new Error("in use");
       kept.binned = [...(kept.binned ?? []), full];
       fs.rmSync(full, { recursive: true });
     };
@@ -641,6 +639,7 @@ test("a brain deleted: asked first, with what goes along; put in the bin, whole"
   await start("Work");
   await expect(said).toHaveText("The computer did not take it into the bin.");
   expect(existsSync(path.join(brains, "Work", "plan.md"))).toBe(true);
+  await app.evaluate(() => Object.assign(globalThis, { inUse: false }) && undefined);
   await start("Work");
   await expect(said).toHaveText("“Work” is in the bin.");
   expect(await app.evaluate(() => (globalThis as { binned?: string[] }).binned)).toEqual([

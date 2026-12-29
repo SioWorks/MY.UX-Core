@@ -13,17 +13,21 @@ import { Fragment, type ReactNode, useCallback, useEffect, useState } from "reac
 import type { Choices } from "../../../shared/bridge";
 import { APART_LINE, GITHUB, GITHUB_LINE, GITHUB_LIST } from "../../../shared/github";
 import { relativeImport } from "../../../shared/links";
+import { SKILLS, SKILLS_LINE } from "../../../shared/skills";
 import "./modules.css";
 import type { Part } from "../plug/cards";
 import { Quiet } from "../plug/PartFrame";
 import {
   type RoomStanding,
   roomStanding,
+  type SkillsStanding,
   type Standing,
+  skillsStanding,
   standingOf,
   unwriteModule,
   writeModule,
   writeRoom,
+  writeSkillsRoom,
 } from "./adding";
 
 // THE MODULES PAGE: one list of what this MY.UX holds — what is built in, what may be added to
@@ -285,10 +289,11 @@ function useActing(id: string, onAdded: Pressed["onAdded"], look: () => Promise<
 type PageOf<M> = { part: Fitting; module: M; added: boolean } & Pressed;
 
 function ModulePage({ module, ...page }: PageOf<Module>) {
-  return module.room ? (
+  if (!module.room) return <BrainPage module={module} {...page} />;
+  return module.room === "github" ? (
     <RoomPage module={module} {...page} />
   ) : (
-    <BrainPage module={module} {...page} />
+    <SkillsPage module={module} {...page} />
   );
 }
 
@@ -378,6 +383,100 @@ function BrainPage({ part, module, added: chosen, onAdded, onShow }: PageOf<Brai
   );
 }
 
+/** What stands under one thing a room is made of: whether it is there, or what it is for. */
+const saidOf = (added: boolean) => (there: boolean | null, what: string) => (
+  <small>{added && !there ? "not there" : there && !added ? "there already" : what}</small>
+);
+
+/** The buttons of a module with a room: made, and what is missing of it made again; taken out, all of it stays. */
+function RoomButtons({
+  added,
+  whole,
+  busy,
+  make,
+  takeOut,
+  open,
+}: {
+  added: boolean;
+  whole: boolean;
+  busy: boolean;
+  make: () => void;
+  takeOut: () => void;
+  open: () => void;
+}) {
+  if (!added)
+    return (
+      <Button main disabled={busy} onClick={make}>
+        + Add to home
+      </Button>
+    );
+  return (
+    <>
+      <Button disabled={busy} onClick={takeOut}>
+        Take it out
+      </Button>
+      {!whole && (
+        <Button main disabled={busy} onClick={make}>
+          Add what is missing
+        </Button>
+      )}
+      <Button main={whole} onClick={open}>
+        Open
+      </Button>
+    </>
+  );
+}
+const NOTHING_WRITTEN = () => Promise.resolve({ ok: true } as const);
+
+/** A module that needs the skills' room. */
+function SkillsPage({ part, module, added, onAdded, onOpen }: PageOf<RoomModule>) {
+  const [room, setRoom] = useState<SkillsStanding | null>(null);
+  const look = useCallback(() => skillsStanding().then(setRoom), []);
+  useEffect(() => void look(), [look]);
+  const { busy, refused, act } = useActing(part.card.id, onAdded, look);
+  if (!room) return <Panel className="shell-module-page" order={1} />;
+  const said = saidOf(added);
+  return (
+    <ModuleFrame
+      part={part}
+      module={module}
+      added={added}
+      refused={refused}
+      adds={[
+        {
+          sign: FOLDER,
+          name: "A folder for your skills",
+          what: (
+            <>
+              {said(room.folder, "a folder in it for each")}
+              <code>{SKILLS}/</code>
+            </>
+          ),
+        },
+        {
+          sign: READ,
+          name: "One line in AGENTS.md",
+          what: (
+            <>
+              {said(room.told, "so that any AI knows where they are")}
+              <code>{SKILLS_LINE}</code>
+            </>
+          ),
+        },
+      ]}
+    >
+      <RoomButtons
+        added={added}
+        whole={room.folder && room.told}
+        busy={busy}
+        make={() => void act(() => writeSkillsRoom(part.card.name), true)}
+        takeOut={() => void act(NOTHING_WRITTEN, false)}
+        open={() => onOpen(part.card.id)}
+      />
+    </ModuleFrame>
+  );
+}
+
 /** A module that needs the repositories' room: the engine makes it, and only what is missing of it. Taken out, all of it stays. */
 function RoomPage({ part, module, added, onAdded, onOpen }: PageOf<RoomModule>) {
   const [room, setRoom] = useState<RoomStanding | null>(null);
@@ -388,10 +487,7 @@ function RoomPage({ part, module, added, onAdded, onOpen }: PageOf<RoomModule>) 
 
   // a home copied without its empty folder, or in git only since: what is missing is said, and made
   const whole = room.folder && room.list && room.told && room.apart !== false;
-  const said = (there: boolean | null, what: string) => (
-    <small>{added && !there ? "not there" : there && !added ? "there already" : what}</small>
-  );
-  const make = () => void act(() => writeRoom(part.card.name), true);
+  const said = saidOf(added);
   const adds: Adds[] = [
     {
       sign: FOLDER,
@@ -439,28 +535,14 @@ function RoomPage({ part, module, added, onAdded, onOpen }: PageOf<RoomModule>) 
 
   return (
     <ModuleFrame part={part} module={module} added={added} refused={refused} adds={adds}>
-      {added ? (
-        <>
-          <Button
-            disabled={busy}
-            onClick={() => void act(() => Promise.resolve({ ok: true }), false)}
-          >
-            Take it out
-          </Button>
-          {!whole && (
-            <Button main disabled={busy} onClick={make}>
-              Add what is missing
-            </Button>
-          )}
-          <Button main={whole} onClick={() => onOpen(part.card.id)}>
-            Open
-          </Button>
-        </>
-      ) : (
-        <Button main disabled={busy} onClick={make}>
-          + Add to home
-        </Button>
-      )}
+      <RoomButtons
+        added={added}
+        whole={whole}
+        busy={busy}
+        make={() => void act(() => writeRoom(part.card.name), true)}
+        takeOut={() => void act(NOTHING_WRITTEN, false)}
+        open={() => onOpen(part.card.id)}
+      />
     </ModuleFrame>
   );
 }

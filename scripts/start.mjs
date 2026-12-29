@@ -244,15 +244,20 @@ async function start(told) {
   const place = mkdtempSync(path.join(tmpdir(), "my-ux-up-"));
   const up = path.join(place, "up");
   let isUp = false;
-  // the new version has shown itself: the one before is let go of, and its tools
-  const watch = setInterval(async () => {
-    if (isUp || !existsSync(up)) return;
-    isUp = true;
+  /** The new version has shown itself: the one before is let go of, and its tools. */
+  async function letGo() {
     if (!(await has(BEFORE))) return;
     await git("update-ref", "-d", BEFORE);
     free();
     await clear(TOOLS_BEFORE).catch(() => undefined);
-  }, 300);
+  }
+  let going;
+  const look = () => {
+    if (isUp || !existsSync(up)) return;
+    isUp = true;
+    going = letGo();
+  };
+  const watch = setInterval(look, 300);
   const { code } = await node([VITE, "dev", "--watch", ...process.argv.slice(2)], {
     stdio: "inherit",
     env: {
@@ -263,7 +268,9 @@ async function start(told) {
     },
   });
   clearInterval(watch);
-  isUp ||= existsSync(up);
+  // closed a moment after its window came up: a way back left standing would be taken at the next start
+  look();
+  await going;
   rmSync(place, { recursive: true, force: true });
   return { code, isUp };
 }

@@ -1,6 +1,7 @@
 import { net, safeStorage, shell } from "electron";
 import { aiOf } from "../../shared/ai";
 import { CHANNEL } from "../../shared/bridge";
+import type { Toolbox } from "../../shared/skills";
 import { aiService } from "../ai/ai";
 import { keepKeys } from "../ai/safe";
 import { readChoices } from "../home/home";
@@ -15,6 +16,8 @@ export function answerAi(
   keys: string,
   /** What changed in a repository, and what came since its last version, in words for an AI; null, where something looks like a key. */
   words: { ofChanges: InWords; ofRelease: (home: string, name: string) => Promise<string | null> },
+  /** The skills there are, for a sentence to be tried with. */
+  skills: (home: string) => Promise<Toolbox>,
 ): void {
   const ai = aiService(
     keepKeys(keys, safeStorage),
@@ -53,5 +56,10 @@ export function answerAi(
     if (commits.value === null) return { ok: false, why: "holds-key" };
     const chosen = await withHome(readChoices);
     return ai.release(commits.value, chosen.ok ? chosen.value.ai : {});
+  });
+  answer(CHANNEL.aiOpens, async (sentence) => {
+    const [all, chosen] = await Promise.all([withHome(skills), withHome(readChoices)]);
+    if (!all.ok) return { ok: false, why: "computer" };
+    return ai.opens(sentence, all.value, chosen.ok ? chosen.value.ai : {});
   });
 }

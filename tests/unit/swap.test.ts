@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readKept } from "../../src/main/disk/kept";
-import { swapIn } from "../../src/main/disk/swap";
+import { onceFree, swapIn } from "../../src/main/disk/swap";
 
 // A file written in whole: swapped in by one rename, tried again on Windows
 // while the file is held, never leaving the aside file behind.
@@ -34,6 +34,31 @@ describe("what this computer keeps", () => {
       throw held();
     }) as unknown as typeof readFile;
     await expect(readKept(path.join(dir, "written.json"), read)).rejects.toThrow("held");
+  });
+});
+
+describe("onceFree", () => {
+  const anyNo = { isHeld: () => true };
+
+  it("on Windows, a folder a program looks into goes into the bin a moment later", async () => {
+    let refused = 0;
+    const trash = async () => {
+      // the bin says no without a code
+      if (++refused < 4) throw new Error("Failed to move item to trash");
+    };
+    await onceFree(trash, { platform: "win32", ...anyNo });
+    expect(refused).toBe(4);
+  });
+
+  it("elsewhere a no is a no at once, and so is one on Windows that is not of a thing held", async () => {
+    let asked = 0;
+    const no = async () => {
+      asked++;
+      throw new Error("no bin on that disk");
+    };
+    await expect(onceFree(no, { platform: "darwin", ...anyNo })).rejects.toThrow("no bin");
+    await expect(onceFree(no, { platform: "win32" })).rejects.toThrow("no bin");
+    expect(asked).toBe(2);
   });
 });
 

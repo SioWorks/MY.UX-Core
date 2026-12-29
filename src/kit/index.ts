@@ -86,6 +86,24 @@ export { withoutImport } from "../shared/lines";
 export type { Link } from "../shared/links";
 export { linksIn, linkTo, nameOf, relativeLink, resolve } from "../shared/links";
 export { type Piece, piecesBetween, tokensIn } from "../shared/pieces";
+export type {
+  Beside,
+  MySkill,
+  Opened,
+  Plug,
+  Skill,
+  SkillAi,
+  SkillSet,
+  Toolbox,
+} from "../shared/skills";
+export {
+  isSkillName,
+  LINE_LIMIT,
+  SKILL_AIS,
+  SKILL_FILE,
+  SKILLS,
+  skillNameOf,
+} from "../shared/skills";
 export { daysAgo, when } from "../shared/when";
 export type { Marks, Written, WrittenPlace } from "../shared/written";
 export { linesOf, placeOf, tallyOf, typedIn, wroteIn } from "../shared/written";
@@ -128,6 +146,7 @@ export type {
   PartNeed,
   PartNotes,
   PartPage,
+  PartSkills,
   PieceOffer,
   RoomModule,
 } from "./part";

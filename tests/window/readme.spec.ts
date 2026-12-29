@@ -4,7 +4,8 @@ import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { answerOf, HEAD, listOf, OLDER, yearOf } from "../github/answers";
 import { madeUpGitHub } from "../github/github";
-import { launch, makeHome, settled, sized, withGh } from "./launch";
+import { madeUpComputer, skillText, waterTheBeds } from "../skills/places";
+import { launch, makeHome, settled, sized, withClaude, withGh } from "./launch";
 import { fetched, withBeans } from "./on-github";
 
 // THE README'S PICTURES, taken anew for a release and never by hand: a made-up home, a made-up
@@ -228,6 +229,73 @@ test("GitHub", async () => {
   // small enough to go along with the code
   for (const name of ["desk", "github"])
     expect(readFileSync(path.join(PICTURES, `${name}.png`)).length).toBeLessThan(400_000);
+});
+
+test("the toolbox", async () => {
+  const { places, bin } = madeUpComputer(root);
+  const home = path.join(root, "Garden home");
+  const put = (file: string, text: string | object) => {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, typeof text === "string" ? text : JSON.stringify(text));
+  };
+  const LINE =
+    "Used when it is asked for by its name, or when what is asked fits. Not for anything else";
+  const skills = (folder: string, names: string[]) => {
+    for (const [i, name] of names.entries())
+      put(path.join(folder, name, "SKILL.md"), skillText(name, `${LINE}, ${i} times.`));
+  };
+  // what came in the plugin, what the Claude app brings, and what lies in the account
+  const tools = path.join(places, "tools", "skills");
+  skills(tools, ["dig", "rake", "prune", "graft", "mow", "stake", "mulch", "sow-in-rows"]);
+  const claude = path.join(places, "apps", "Claude");
+  const app = path.join(claude, "local-agent-mode-sessions", "skills-plugin", "a", "b", "skills");
+  skills(app, ["tables", "slides", "pages", "forms", "morning", "research", "pictures"]);
+  const seeds = path.join(claude, "local-agent-mode-sessions", "a", "b", "rpm", "plugin_1");
+  skills(path.join(seeds, "skills"), ["label", "dry", "swap", "store"]);
+  put(path.join(claude, "claude-code-sessions", "a", "b", "local_1.json"), {
+    remoteMcpServersConfig: ["Mail", "Calendar", "Shed"].map((name, i) => ({
+      name,
+      uuid: `0a1b2c3d-0000-4000-8000-00000000000${i}`,
+      url: `https://${name.toLowerCase()}.invalid/mcp`,
+    })),
+  });
+  const own = path.join(places, ".claude.json");
+  const usageCount = 3;
+  put(own, {
+    ...JSON.parse(readFileSync(own, "utf8")),
+    skillUsage: Object.fromEntries(
+      ["water-the-beds", "garden-tools:oil", "garden-tools:prune", "garden-tools:mow"]
+        .concat(["anthropic-skills:letters", "anthropic-skills:tables"])
+        .map((name) => [name, { usageCount }]),
+    ),
+  });
+  const { app: running, page } = await launch(path.join(root, "user"), { MYUX_PLACES: places });
+  await withClaude(running, bin);
+  await makeHome(running, page, home);
+  await sized(running, 1440, 860);
+  waterTheBeds(home);
+  put(
+    path.join(home, "skills", "plan-the-year", "SKILL.md"),
+    skillText(
+      "plan-the-year",
+      `Plans what stands where, with the almanac. ${LINE}.`,
+      "Ask `almanac`.\n",
+    ),
+  );
+  const rail = page.getByRole("navigation", { name: "MY.UX" });
+  await rail.getByRole("button", { name: /^Modules/ }).click();
+  const modules = page.getByRole("region", { name: "Modules" });
+  await modules.getByRole("button", { name: "Toolbox" }).click();
+  await page.getByRole("button", { name: "+ Add to home" }).click();
+  await page.evaluate(() => window.myux.skills.switch("water-the-beds", "claude", true));
+  await ownPicture(page, home);
+  await page.reload();
+  await rail.getByRole("button", { name: "Toolbox" }).click();
+  await expect(page.locator(".toolbox-shelf-title").filter({ hasText: "Seeds" })).toHaveCount(1);
+  await page.mouse.move(700, 852);
+  await taken(page, "toolbox");
+  await running.close();
+  expect(readFileSync(path.join(PICTURES, "toolbox.png")).length).toBeLessThan(400_000);
 });
 
 test("the deck", async () => {

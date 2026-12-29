@@ -54,6 +54,7 @@
 | `ai.correct(text)` | the text corrected by the model chosen, or why not (`docs/the-ai.md`) |
 | `ai.describe(repository, files)` | the words for a commit of these files: the engine lays out what they change and sends that, and nothing where it looks like a key is in it |
 | `ai.release(repository)` | the words for a version of it, from the words of the commits since the last one, laid out by the engine too |
+| `ai.opens(sentence)` | which skill a sentence would open, or none; the sentence is sent, and each skill's name and line, laid out by the engine (`docs/the-toolbox.md`) |
 | `github.room()` | what of the repositories' room the home holds: the folder, the list, and whether the home's own git leaves the folder out — nothing, where the home is in no git (`docs/the-github.md`) |
 | `github.makeRoom()` | makes what is missing of it; what is there stays as it is |
 | `github.all()` | the home itself, where its git goes to GitHub; the repositories on the list, each with whether its folder is here, or it is only followed; the one on its way, and how far; the last that did not come, and why |
@@ -91,6 +92,13 @@
 | `github.loose()`, `github.create(wanted)` | the folders among the repositories that are on no list; a new repository on the person's GitHub, empty or for one of them, private unless `isPublic` |
 | `github.gitPage()`, `github.ghPage()` | opens the page where git, and gh, are had; the addresses are fixed in the engine |
 | `github.onChange(listener)` | tells the window how the repositories stand, at every step of one on its way |
+| `skills.room()`, `skills.makeRoom()` | whether the home has the folder for the person's skills; makes it (`docs/the-toolbox.md`) |
+| `skills.look(anew?)` | all of it as it stands: the person's own skills and for which AI each is on, those that came with a plugin or the Claude app, the plugs by name, the AIs on this computer; what lies outside the home may be a few seconds old, unless it is wanted `anew` |
+| `skills.mark()` | a mark of what lies outside the home, another one once something of it changed; nothing of what it was made from is told |
+| `skills.make(name, line)` | makes a skill in the home; refused with *name*, *exists* |
+| `skills.switch(folder, ai, on)` | puts the shortcut to it where that AI looks, or takes it away; refused with *exists* where something else of that name stands |
+| `skills.plugin(id, on)` | has Claude's own program switch a plugin of this computer |
+| `skills.account()` | opens the page of the Claude account where the rest is switched; the address is fixed in the engine |
 | `onChange(listener)` | every change in the brains, and to a note at the home's top, from anyone: MY.UX, an AI, git |
 
 **Inside a brain only:** a folder is made, and a note or folder moved or binned, below `brains/<brain>/` — never `brains/` or a brain itself, which only `brains.trash` takes. A folder is never moved into itself, and no path inside the home may grow past 200 characters by a move.
@@ -108,11 +116,11 @@
 - **Text only:** UTF-8, no zero byte, **at most 5 MB**. The invisible mark some Windows programs put before the first letter is kept. A note is a `.md` file.
 - **A save names the fingerprint it read** — SHA-256 of the note's bytes, not a time, since git and copying change times. **A note that changed since is refused, never written over:** it is looked at again right before each try to swap the new text in. Saves are done one after another, so of two based on the same fingerprint the second is refused.
 - **What is being written is finished before MY.UX closes:** a note saved a moment before, and the marks that follow what was typed (`finished` in `written.ts`).
-- **A save is whole or nothing:** written beside the note under a hidden name, then swapped in (`src/main/disk/swap.ts`, which `my.ux.json`, the picture behind and this computer's record use too). **On Windows a file just written may be held a moment** — by a virus scanner, the search indexer, a reader — and the swap or a move refused; it is tried again, a little later each time, for about two and a half seconds. **What this computer keeps for MY.UX** is read the same way (`src/main/disk/kept.ts`): there and not to be read, it is never taken for empty and written over. *(GitHub's Windows check lost a picture's save to it once.)*
+- **A save is whole or nothing:** written beside the note under a hidden name, then swapped in (`src/main/disk/swap.ts`, which `my.ux.json`, the picture behind and this computer's record use too). **On Windows a file just written may be held a moment** — by a virus scanner, the search indexer, a reader — and the swap or a move refused; it is tried again, a little later each time, for about two and a half seconds. The bin is asked in the same way (`onceFree`): Windows refuses a folder while a program looks into it, as git does into a repository. **What this computer keeps for MY.UX** is read the same way (`src/main/disk/kept.ts`): there and not to be read, it is never taken for empty and written over. *(GitHub's Windows check lost a picture's save to it once.)*
 
 ## The watch
 
-`src/main/notes/watch.ts`. **The whole home is watched, not single files** — an editor that saves by renaming a new file over the old one leaves a watch on a file looking at nothing. A change in the brains is told to every window once it has settled (120 ms), with whether the thing still exists. Hidden names — the saves' own swaps among them — are not told. **`github/` is left out of the watch itself,** not only of what is told: Linux watches folder by folder, and a repository with its tools installed holds thousands.
+`src/main/notes/watch.ts`. **The whole home is watched, not single files** — an editor that saves by renaming a new file over the old one leaves a watch on a file looking at nothing. A change in the brains or in `skills/` is told to every window once it has settled (120 ms), with whether the thing still exists. Hidden names — the saves' own swaps among them — are not told. **`github/` is left out of the watch itself,** not only of what is told: Linux watches folder by folder, and a repository with its tools installed holds thousands.
 
 ## How it is checked
 

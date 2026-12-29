@@ -42,6 +42,8 @@ export function keepSigning(
 ) {
   const hear = toGitHub(findGh, question);
   let going: Promise<Going> | null = null;
+  /** One given up, until its program has ended: on Windows that takes a moment. */
+  let ending: Promise<void> | null = null;
   let known: Promise<Who> | null = null;
 
   /** Whoever is signed in, as GitHub calls them; or what is missing. */
@@ -115,6 +117,8 @@ export function keepSigning(
 
     /** Begins, and answers with the one-time code; begun already, with the same one. */
     async signIn(): Promise<string> {
+      // the code of one given up is good for nothing any more
+      await ending;
       if (!going) {
         const mine = begin();
         going = mine;
@@ -188,9 +192,17 @@ export function keepSigning(
     },
 
     async stop(): Promise<void> {
-      const mine = await going?.catch(() => null);
-      mine?.stop.abort();
-      await mine?.ended.catch(() => undefined);
+      const mine = going;
+      if (!mine) return;
+      const over = (async () => {
+        const now = await mine.catch(() => null);
+        now?.stop.abort();
+        await now?.ended.catch(() => undefined);
+        if (going === mine) going = null;
+      })();
+      ending = over;
+      await over;
+      if (ending === over) ending = null;
     },
     busy: () => going !== null,
   };

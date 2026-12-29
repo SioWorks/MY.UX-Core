@@ -13,6 +13,7 @@ import { answerGitHub } from "./github";
 import { answerHome } from "./home";
 import { answerItself } from "./itself";
 import { answerNotes } from "./notes";
+import { answerSkills } from "./skills";
 
 // THE BRIDGE, the engine's side: every request the window may make (`src/shared/bridge.ts`), a file
 // for each subject. Here they are put together: what is kept on this computer beside the home, the
@@ -37,7 +38,8 @@ export function openBridge(): void {
   const github = answerGitHub();
   answerHome({ shown: updating.up, changed: watchIt, leaving: github.endWork });
   answerNotes(written, seen);
-  answerAi(path.join(kept, "keys.json"), github.words);
+  const skills = answerSkills(seen);
+  answerAi(path.join(kept, "keys.json"), github.words, skills.look);
 
   // MY.UX closed while a repository comes, or gets its newest: git is ended first, what it brought of
   // a repository not yet whole cleared away

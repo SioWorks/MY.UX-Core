@@ -19,8 +19,14 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 // THE STARTER, on a scratch copy of MY.UX whose tools are stand-ins: it starts, brings the version
 // fetched when it is asked to, and whatever goes wrong on the way, the version before opens again.
 
-/** How a version behaves: whether it can be built, and whether its window comes up. */
-type Behaviour = { builds?: boolean; up?: boolean; tools?: string; stays?: boolean };
+/** How a version behaves: whether it can be built, whether its window comes up, and whether it is closed at once then. */
+type Behaviour = {
+  builds?: boolean;
+  up?: boolean;
+  tools?: string;
+  stays?: boolean;
+  quick?: boolean;
+};
 
 let root: string;
 let copy: string;
@@ -40,7 +46,7 @@ const inCopy = (...names: string[]) => path.join(copy, ...names);
 const VITE = `
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
-const { builds = true, up = true, stays = false } = JSON.parse(readFileSync("behaviour.json", "utf8"));
+const { builds = true, up = true, stays = false, quick = false } = JSON.parse(readFileSync("behaviour.json", "utf8"));
 if (process.argv[2] === "build") process.exit(builds ? 0 : 1);
 const tools = existsSync("node_modules/which")
   ? readFileSync("node_modules/which", "utf8")
@@ -50,7 +56,7 @@ appendFileSync("../starts", JSON.stringify({ version, tools, told, starter: proc
 if (up) writeFileSync(process.env.MYUX_UP, "");
 const [next, ...rest] = readFileSync("../closes", "utf8").split(",");
 writeFileSync("../closes", rest.join(","));
-setTimeout(() => process.exit(Number(next || 0)), stays ? 60_000 : up ? 700 : 50);
+setTimeout(() => process.exit(Number(next || 0)), stays ? 60_000 : quick ? 0 : up ? 700 : 50);
 `;
 /** The stand-in for npm: puts the tools there that the list asks for, or fails halfway. */
 const NPM = `
@@ -169,6 +175,16 @@ describe("the starter", { timeout: 60_000 }, () => {
     expect(said).toContain("MY.UX 0.3.1 is put in place.");
     expect(head()).toBe(second);
     isClean();
+  });
+
+  test("closed the moment its window is up, the new version stays", async () => {
+    const { second } = twoVersions({ tools: "two", quick: true });
+    expect((await start([75, 0])).code).toBe(0);
+    isClean();
+    const { starts, said } = await start([0]);
+    expect(starts).toEqual([{ ...one, version: "0.3.1", tools: "two" }]);
+    expect(said).not.toContain("was not put in place");
+    expect(head()).toBe(second);
   });
 
   test("renews the tools where they changed, and only there", async () => {

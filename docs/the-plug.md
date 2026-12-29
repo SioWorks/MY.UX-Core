@@ -21,7 +21,7 @@ a-part/
 | `id` | its name for the core: a–z, 0–9 and `-`, unique among the parts; what `my.ux.json` records |
 | `name` | its name on screen |
 | `plug` | the plug it was made for. Another plug: listed on the modules page with why, never loaded |
-| `needs` | what it asks the core for. `notes`: the brains, the notes, the watch, and MY.UX's own files to read. `ai`: a text corrected, or the words for a commit, by the AI the person gave a key for (`docs/the-ai.md`). `github`: the repositories, fetched by the engine (`docs/the-github.md`) |
+| `needs` | what it asks the core for. `notes`: the brains, the notes, the watch, and MY.UX's own files to read. `ai`: a text corrected, or the words for a commit, by the AI the person gave a key for (`docs/the-ai.md`). `github`: the repositories, fetched by the engine (`docs/the-github.md`). `skills`: skills, plugs and plugins (`docs/the-toolbox.md`) |
 | `runs` | where it runs: `desktop`, `web` |
 
 **What it gives** — `definePart({ Tile, sizes, usePieces, pages, Badge, Menu, Now, icon, showsNotes, forNotes, module })`: a tile for the deck; its pages, the first of which opens from its tab — **a part without pages has no tab**; if it has them, **`Badge`**, a short count at its tab — what waits for the person there, and nothing while nothing does; **`Menu`**, what its tab opens under the pointer, a few rows out of what it knows, each leading to where it is done; **`Now`**, how it stands in a few words, for the deck's menu; **`sizes`**, the sizes its tile is made for, the first of them how it stands until the person chooses; **`usePieces`**, where it has more than one piece for the deck: the whole of it, and each thing in it that may stand there alone (`docs/the-deck.md`); `icon`, its sign on the bar — without one, the bar shows its first letter in a ring; `showsNotes` when it shows a note another part asks for — the Desk does; `forNotes`, what it adds where notes are shown; and `module`, when it is off until the person adds it to their home.
@@ -34,7 +34,7 @@ a-part/
 
 **A module** — a part people add when they want it: `module` says what it is in one line, the name its brain is offered, its rules for an AI, the line AGENTS.md is given, a short guide, what stays when it is taken out, and draws a small picture of it. It is off until it is added; `my.ux.json` names it in `"added"`. **Its rules and its line speak as the person** — "I" the person, "you" the AI — for they stand in the person's files. Taken out, its line is found by the rules it brings in, whatever its words are by then.
 
-**A module of the other kind needs a room in the home which only the core makes** — `room: "github"` in place of a brain and its rules (`docs/the-github.md`). It names the room, no path: what is written is known to the engine alone. A module with nothing to use yet gives an empty guide, and *How it works* is not there.
+**A module of the other kind needs a room in the home which only the core makes** — `room: "github"` or `"skills"` in place of a brain and its rules (`docs/the-github.md`, `docs/the-toolbox.md`). It names the room, no path: what is written is known to the engine alone. A module with nothing to use yet gives an empty guide, and *How it works* is not there.
 
 **What goes where, decided:** a file you open belongs in the Desk; a tab is for what is not a file.
 
@@ -45,7 +45,7 @@ a-part/
 `src/kit/` — `@myux/kit`:
 
 - **`notes.save(path, text, basedOn, why)`** — a part that writes into a file what the person did not type says why, in a few words: it is then marked until the person accepts it.
-- **`usePart()`** — what the core handed the part: its card, the home's name and a key that tells it from another of the same name — for what a part keeps on this computer — `notes`, `ai` and `github` only when the card names them, `open(page, place)`, `leave()`, `showNote` when a part that shows notes is on, and `modules()`, the way to the modules page, while there are modules.
+- **`usePart()`** — what the core handed the part: its card, the home's name and a key that tells it from another of the same name — for what a part keeps on this computer — `notes`, `ai`, `github` and `skills` only when the card names them, `open(page, place)`, `leave()`, `showNote` when a part that shows notes is on, and `modules()`, the way to the modules page, while there are modules.
 - **`useNoteAsked()`** — in the part that shows notes: the note another part asked it to show. **`useNotesAdded()`** — there too: what the other parts add.
 - **`useAsked()`** — in a part's page: the place in it that was asked for, by its own menu.
 - **`notes.look(path)`** — opens a note for the person to see: its text, and how they last saw it. `notes.read` is for a part that only needs the text: read, a note is not seen.
@@ -96,7 +96,7 @@ a-part/
 - the modules page: the one for plug 0 listed with why; a switch turned off, written down, its tab gone;
 - **started again, the choices stand.**
 
-A module read about, added and taken out: `tests/window/logs.spec.ts` (`docs/the-logs.md`); one with a room, `tests/window/github.spec.ts` (`docs/the-github.md`). `tests/unit/lines.test.ts` — the line put into a file once, before its first section, never into a code block, and taken out without a trace, with a heading it leaves empty, Windows' line ends too; a file asked for no more, its line whole or only its import.
+A module read about, added and taken out: `tests/window/logs.spec.ts` (`docs/the-logs.md`); one with a room, `tests/window/github.spec.ts` (`docs/the-github.md`) and `tests/window/toolbox.spec.ts` (`docs/the-toolbox.md`). `tests/unit/lines.test.ts` — the line put into a file once, before its first section, never into a code block, and taken out without a trace, with a heading it leaves empty, Windows' line ends too; a file asked for no more, its line whole or only its import.
 
 ## Learned
 

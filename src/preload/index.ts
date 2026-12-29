@@ -86,6 +86,17 @@ const myux: Bridge = {
     correct: (text) => ipcRenderer.invoke(CHANNEL.aiCorrect, text),
     describe: (repository, files) => ipcRenderer.invoke(CHANNEL.aiDescribe, repository, files),
     release: (repository) => ipcRenderer.invoke(CHANNEL.aiRelease, repository),
+    opens: (sentence) => ipcRenderer.invoke(CHANNEL.aiOpens, sentence),
+  },
+  skills: {
+    room: () => ipcRenderer.invoke(CHANNEL.skillsRoom),
+    makeRoom: () => ipcRenderer.invoke(CHANNEL.skillsMakeRoom),
+    look: (anew) => ipcRenderer.invoke(CHANNEL.skillsLook, anew),
+    mark: () => ipcRenderer.invoke(CHANNEL.skillsMark),
+    make: (name, line) => ipcRenderer.invoke(CHANNEL.skillsMake, name, line),
+    switch: (folder, ai, on) => ipcRenderer.invoke(CHANNEL.skillsSwitch, folder, ai, on),
+    plugin: (id, on) => ipcRenderer.invoke(CHANNEL.skillsPlugin, id, on),
+    account: () => ipcRenderer.invoke(CHANNEL.skillsAccount),
   },
   github: {
     room: () => ipcRenderer.invoke(CHANNEL.githubRoom),

@@ -2,6 +2,7 @@ import { BrowserWindow, type IpcMainInvokeEvent, ipcMain, shell } from "electron
 import type { Result } from "../../shared/bridge";
 import type { GitHubResult } from "../../shared/github";
 import { Refused } from "../disk/guard";
+import { onceFree } from "../disk/swap";
 import { NotFetched } from "../github/fetching";
 import { readyHome } from "../home/home";
 
@@ -73,9 +74,13 @@ export async function withGitHub<T>(work: (home: string) => Promise<T>): Promise
   return done as GitHubResult<T>;
 }
 
-/** Into the system's bin; it may refuse: a file still in use, no bin on that disk. */
+/** Into the system's bin. Windows refuses a folder while a program looks into it, as git does into a repository, and gives no code for it: any no is tried again there for a moment. */
+export const intoBin = (full: string): Promise<void> =>
+  onceFree(() => shell.trashItem(full), { isHeld: () => true });
+
+/** The same for a note; it may still refuse: a file in use, no bin on that disk. */
 export const toBin = (full: string): Promise<void> =>
-  shell.trashItem(full).catch((error) => {
+  intoBin(full).catch((error) => {
     console.error(error);
     throw new Refused("bin");
   });

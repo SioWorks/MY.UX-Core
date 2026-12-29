@@ -2,6 +2,7 @@ import type { BrainModule, Refusal } from "@myux/kit";
 import { BESIDE_GITHUB, GITHUB_LINE, type GitHubRoom, tellsOfGitHub } from "../../../shared/github";
 import { withItem, withLine, withoutImport } from "../../../shared/lines";
 import { relativeImport } from "../../../shared/links";
+import { BESIDE_SKILLS, SKILLS_LINE, tellsOfSkills } from "../../../shared/skills";
 import { myux } from "../myux";
 
 // ADDING A MODULE to a home, and taking it out: first one that brings a brain, last one with a
@@ -144,16 +145,38 @@ export async function roomStanding(): Promise<RoomStanding> {
   };
 }
 
-/** Makes what is missing of the room, the line too; `name` is the part's, for the mark on it. */
-export async function writeRoom(name: string): Promise<Done<null>> {
-  const made = await myux.github.makeRoom();
-  if (!made.ok) return made;
+/** Tells an AI of a folder of the home, in the list that says what lies where; told in the person's own words, it is told. */
+async function tell(
+  name: string,
+  tellsOfIt: (text: string) => boolean,
+  line: string,
+  beside: string,
+): Promise<Done<null>> {
   const why = `${name} added`;
   const file = await firstReadOrMade(why);
   if (!file.ok) return file;
-  return change(
-    file.value,
-    (text) => (tellsOfGitHub(text) ? text : withItem(text, GITHUB_LINE, BESIDE_GITHUB)),
-    why,
-  );
+  return change(file.value, (text) => (tellsOfIt(text) ? text : withItem(text, line, beside)), why);
+}
+
+/** Makes what is missing of the room, the line too; `name` is the part's, for the mark on it. */
+export async function writeRoom(name: string): Promise<Done<null>> {
+  const made = await myux.github.makeRoom();
+  return made.ok ? tell(name, tellsOfGitHub, GITHUB_LINE, BESIDE_GITHUB) : made;
+}
+
+/** What of the skills' room the home holds: their folder, and the line that tells an AI of it. */
+export type SkillsStanding = { folder: boolean; told: boolean };
+
+export async function skillsStanding(): Promise<SkillsStanding> {
+  const [room, file] = await Promise.all([myux.skills.room(), firstRead()]);
+  const first = file ? await myux.notes.read(file) : null;
+  return {
+    folder: room.ok && room.value.folder,
+    told: first?.ok ? tellsOfSkills(first.value.text) : false,
+  };
+}
+
+export async function writeSkillsRoom(name: string): Promise<Done<null>> {
+  const made = await myux.skills.makeRoom();
+  return made.ok ? tell(name, tellsOfSkills, SKILLS_LINE, BESIDE_SKILLS) : made;
 }

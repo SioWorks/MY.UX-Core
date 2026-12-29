@@ -34,8 +34,9 @@ const LEANS: Record<string, string[]> = {
   home: ["disk", "notes"],
   itself: ["disk", "programs"],
   github: ["disk", "programs", "home", "notes"],
+  skills: ["disk", "programs", "notes"],
   ai: ["disk"],
-  bridge: ["disk", "programs", "home", "notes", "itself", "github", "ai"],
+  bridge: ["disk", "programs", "home", "notes", "itself", "github", "skills", "ai"],
 };
 
 describe("the engine's folders", () => {

@@ -8,6 +8,27 @@ import { rename, rm, writeFile } from "node:fs/promises";
 
 const HELD = new Set(["EPERM", "EACCES", "EBUSY"]);
 
+/**
+ * Does something with a file or a folder; on Windows, where it is held for a moment, once more, a little
+ * later each time. `isHeld` tells such a no from any other.
+ */
+export async function onceFree(
+  work: () => Promise<void>,
+  {
+    platform = process.platform,
+    isHeld = (error) => HELD.has((error as NodeJS.ErrnoException)?.code ?? ""),
+  }: { platform?: NodeJS.Platform; isHeld?: (error: unknown) => boolean } = {},
+): Promise<void> {
+  for (let wait = 10; ; wait *= 2) {
+    try {
+      return await work();
+    } catch (error) {
+      if (platform !== "win32" || !isHeld(error) || wait > 1280) throw error;
+      await new Promise((done) => setTimeout(done, wait));
+    }
+  }
+}
+
 type Ways = {
   platform?: NodeJS.Platform;
   move?: typeof rename;
@@ -16,23 +37,18 @@ type Ways = {
 };
 
 /** Moves a file or a folder; on Windows, one held for a moment is tried again. */
-export async function moveHeld(
+export const moveHeld = (
   from: string,
   to: string,
-  { platform = process.platform, move = rename, still }: Ways = {},
-): Promise<void> {
-  for (let wait = 10; ; wait *= 2) {
-    await still?.();
-    try {
+  { platform, move = rename, still }: Ways = {},
+): Promise<void> =>
+  onceFree(
+    async () => {
+      await still?.();
       await move(from, to);
-      return;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code ?? "";
-      if (platform !== "win32" || !HELD.has(code) || wait > 1280) throw error;
-      await new Promise((done) => setTimeout(done, wait));
-    }
-  }
-}
+    },
+    { platform },
+  );
 
 /** Writes `bytes` beside `file` as `aside`, then swaps it in whole; the aside file is never left behind. */
 export async function swapIn(

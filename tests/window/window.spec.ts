@@ -42,6 +42,7 @@ test("the window opens, empty and without rights", async () => {
       "notes",
       "onChange",
       "own",
+      "skills",
       "update",
     ]);
 

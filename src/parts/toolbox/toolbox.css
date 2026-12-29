@@ -1,0 +1,1011 @@
+/* THE TOOLBOX — the kit's values, and two colours of its own: violet is a skill, green is a plug, here and
+   nowhere else. Told apart by every eye, and by their form as well: a skill is a key, a plug a capsule.
+   White writing reads on the green, 4.8 to 1. */
+.toolbox-page,
+.toolbox-tile,
+.toolbox-picture {
+  --skill: #7a4be0;
+  --on-skill: #fff;
+  --plug: #09816b;
+  --plug-line: #09816b;
+}
+:root[data-mode="dark"] :is(.toolbox-page, .toolbox-tile, .toolbox-picture) {
+  --skill: #9a6cf5;
+  --on-skill: #141316;
+  --plug-line: #16a394;
+}
+.toolbox-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  container: toolbox / inline-size;
+}
+
+/* the sentence, on top, and beside it the way to look again */
+.toolbox-top {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.toolbox-say {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 0 9px 0 20px;
+  border: 1.5px solid var(--mx-line-strong);
+  border-radius: var(--mx-round);
+  background: var(--mx-card);
+  color: var(--mx-dim);
+  transition: border-color var(--mx-fast);
+}
+.toolbox-say:focus-within {
+  border-color: var(--mx-accent-text);
+}
+.toolbox-say > input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--mx-ink);
+  font: 500 17px var(--mx-face-text);
+}
+.toolbox-say > input::placeholder {
+  color: var(--mx-faint);
+}
+.toolbox-no {
+  max-width: 46%;
+  font: 400 13px / 1.4 var(--mx-face-text);
+  color: var(--mx-needs);
+}
+.toolbox-try {
+  appearance: none;
+  flex: none;
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: var(--mx-round);
+  background: var(--mx-nest);
+  color: var(--mx-text);
+  font: 500 13.5px var(--mx-face-text);
+  cursor: pointer;
+  transition: background var(--mx-fast);
+}
+.toolbox-news {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 13.5px var(--mx-face-text);
+  color: var(--mx-ink);
+  animation: toolbox-in var(--mx-move) ease-out;
+}
+/* a button of its own beside the field: what lies outside is looked at again */
+.toolbox-again {
+  appearance: none;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 22px 0 18px;
+  border: 1.5px solid var(--mx-line-strong);
+  border-radius: var(--mx-round);
+  background: var(--mx-card);
+  color: var(--mx-ink);
+  font: 550 14.5px var(--mx-face-text);
+  cursor: pointer;
+  transition:
+    background var(--mx-fast),
+    border-color var(--mx-fast);
+}
+.toolbox-again:hover {
+  border-color: var(--mx-accent-text);
+  background: var(--mx-nest);
+}
+.toolbox-again > svg {
+  flex: none;
+}
+@keyframes toolbox-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.toolbox-try:hover {
+  background: var(--mx-soft);
+}
+
+/* the shelves, and beside them what is looked at: wider for a skill */
+.toolbox-ground {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  gap: 14px;
+  transition: grid-template-columns var(--mx-move) var(--mx-spring);
+}
+.toolbox-ground[data-wide] {
+  grid-template-columns: minmax(0, 1fr) 420px;
+}
+.toolbox-shelves,
+.toolbox-side {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  border-radius: var(--mx-radius);
+  background: var(--mx-card);
+}
+.toolbox-shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  container: shelves / inline-size;
+}
+
+/* a kind: its sign in its colour, its name, how an AI comes to it */
+.toolbox-kind {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  font: 650 18px / 1.2 var(--mx-face-text);
+  letter-spacing: -0.01em;
+  color: var(--mx-ink);
+  white-space: nowrap;
+}
+.toolbox-kind > small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-top: 2px;
+  font: 400 12.5px var(--mx-face-text);
+  letter-spacing: 0;
+  color: var(--mx-dim);
+}
+.toolbox-kind-sign {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: #fff;
+  background: color-mix(in srgb, #6b6b70 88%, var(--mx-card));
+}
+[data-kind="skills"] > .toolbox-kind-sign {
+  background: var(--skill);
+}
+[data-kind="plugs"] > .toolbox-kind-sign {
+  background: var(--plug);
+}
+.toolbox-kind-end {
+  margin-left: auto;
+  font: 500 12.5px var(--mx-face-label);
+  letter-spacing: 0;
+  color: var(--mx-dim);
+}
+
+/* the rules, over all */
+.toolbox-rules {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 11px 10px 13px;
+  border-radius: var(--mx-radius-inner);
+  background: color-mix(in srgb, var(--mx-dim) 12%, var(--mx-card));
+}
+.toolbox-rules > .toolbox-kind {
+  margin-right: auto;
+}
+.toolbox-rule {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 35px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--mx-card);
+  color: var(--mx-dim);
+  font: 500 12px var(--mx-face-label);
+  cursor: pointer;
+  transition: background var(--mx-fast);
+}
+.toolbox-rule:disabled {
+  cursor: default;
+}
+.toolbox-rule:hover:enabled {
+  background: var(--mx-soft);
+}
+.toolbox-rule-name {
+  font: 600 12.5px var(--mx-face-text);
+  color: var(--mx-ink);
+}
+
+/* two lanes, and the rows across them */
+.toolbox-lanes {
+  --row: 40px;
+  --name: 140px;
+  --lane-skills: color-mix(in srgb, var(--skill) 13%, var(--mx-card));
+  --lane-plugs: color-mix(in srgb, var(--plug-line) 14%, var(--mx-card));
+  --plugs: minmax(0, 0.8fr);
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+.toolbox-heads,
+.toolbox-shelf {
+  display: grid;
+  grid-template-columns: var(--name) minmax(0, 1fr) var(--plugs);
+  column-gap: 8px;
+}
+/* the lanes themselves: the heads' two columns, drawn down to the bottom */
+.toolbox-heads > .toolbox-kind {
+  position: relative;
+  min-height: 50px;
+  padding: 0 12px;
+  border-radius: var(--mx-radius-inner) var(--mx-radius-inner) 0 0;
+  background: var(--lane-skills);
+}
+.toolbox-heads > :last-child {
+  background: var(--lane-plugs);
+}
+.toolbox-heads > span {
+  background: var(--mx-card);
+}
+/* nor through the gaps between them */
+.toolbox-heads > .toolbox-kind::before {
+  content: "";
+  position: absolute;
+  inset: 0 100% 0 -8px;
+  background: var(--mx-card);
+}
+.toolbox-lanes::before,
+.toolbox-lanes::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--mx-radius-inner);
+}
+.toolbox-lanes::before {
+  left: calc(var(--name) + 8px);
+  width: calc((100% - var(--name) - 16px) / 1.8);
+  background: var(--lane-skills);
+}
+.toolbox-lanes::after {
+  right: 0;
+  width: calc((100% - var(--name) - 16px) / 1.8 * 0.8);
+  background: var(--lane-plugs);
+}
+.toolbox-lanes > section {
+  position: relative;
+  z-index: 1;
+}
+/* what a lane is stays in view while its rows pass under it */
+.toolbox-heads {
+  position: sticky;
+  /* up to the edge, over the room round the shelves */
+  top: -12px;
+  z-index: 2;
+}
+.toolbox-where {
+  display: grid;
+  grid-template-columns: var(--name) minmax(0, 1fr) var(--plugs);
+  align-items: end;
+  column-gap: 8px;
+  margin-bottom: 2px;
+}
+.toolbox-where > .mx-button {
+  justify-self: end;
+  min-height: 26px;
+  margin-right: 12px;
+  padding: 1px 12px;
+  background: var(--mx-card);
+  font-size: 12.5px;
+}
+.toolbox-where > h3 {
+  margin: 0 0 0 10px;
+  white-space: nowrap;
+  font: 500 12.5px / 1.5 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-lanes ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toolbox-shelf {
+  align-items: center;
+  min-height: var(--row);
+  border-radius: 13px;
+  transition:
+    min-height var(--mx-move) var(--mx-spring),
+    opacity var(--mx-fast);
+}
+.toolbox-shelf[data-many] {
+  min-height: calc(var(--row) + 17px);
+}
+/* a plugin is a frame round what came together */
+.toolbox-shelf[data-plugin] {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mx-ink) 32%, var(--mx-card));
+}
+.toolbox-shelf[data-here] {
+  box-shadow: inset 0 0 0 2px var(--mx-ink);
+}
+.toolbox-shelf-name {
+  appearance: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px 0 11px;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  color: var(--mx-ink);
+  font: 400 14px var(--mx-face-text);
+  text-align: left;
+  cursor: pointer;
+}
+.toolbox-shelf-name > svg {
+  flex: none;
+}
+.toolbox-shelf-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.toolbox-runs {
+  flex: none;
+  display: grid;
+  color: var(--mx-now);
+}
+.toolbox-lane-skills,
+.toolbox-lane-plugs {
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+}
+.toolbox-lane-skills {
+  gap: 3px;
+}
+.toolbox-shelf[data-dense] > .toolbox-lane-skills {
+  flex-wrap: wrap;
+}
+.toolbox-lane-plugs {
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-block: 4px;
+}
+.toolbox-shelf small {
+  font: 400 12.5px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-off {
+  margin-left: 8px;
+}
+
+/* a skill is a key: quiet, bright once it was opened, hollow while it is off */
+.toolbox-key {
+  appearance: none;
+  flex: 0 1 8px;
+  display: block;
+  min-width: 4px;
+  height: 21px;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 3.5px;
+  background: color-mix(in srgb, var(--skill) 46%, var(--mx-card));
+  transition:
+    background var(--mx-fast),
+    transform var(--mx-move) var(--mx-spring);
+}
+.toolbox-key[data-opened] {
+  background: var(--skill);
+  outline: 1.5px solid var(--skill);
+  outline-offset: 1.5px;
+  margin-inline: 2.5px;
+}
+.toolbox-key[data-off] {
+  border-color: color-mix(in srgb, var(--skill) 70%, var(--mx-card));
+  background: none;
+}
+button.toolbox-key {
+  cursor: pointer;
+}
+button.toolbox-key:hover {
+  background: var(--skill);
+  transform: translateY(-2px);
+}
+.toolbox-only {
+  appearance: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0;
+  margin-left: 7px;
+  border: 0;
+  background: none;
+  color: var(--mx-ink);
+  font: 600 13.5px var(--mx-face-text);
+  cursor: pointer;
+}
+/* a plug is a capsule: full once it is set up, dashed while something is missing; a program has a plain one */
+.toolbox-chip {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 8px;
+  border: 1.5px solid var(--plug-line);
+  border-radius: var(--mx-round);
+  color: var(--mx-ink);
+  font: 550 12px / 20px var(--mx-face-text);
+  white-space: nowrap;
+  transition: opacity var(--mx-fast);
+}
+.toolbox-chip[data-state="ready"] {
+  border-color: var(--plug);
+  background: var(--plug);
+  color: #fff;
+}
+.toolbox-chip[data-state="missing"] {
+  border-style: dashed;
+}
+.toolbox-chip[data-state="program"] {
+  border-color: color-mix(in srgb, var(--mx-dim) 55%, var(--mx-card));
+}
+
+/* a row opened: each skill on a line, and on the same line what it can reach */
+.toolbox-drawer {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  animation: toolbox-open var(--mx-move) var(--mx-spring);
+}
+.toolbox-shelf > .toolbox-drawer {
+  grid-template-columns: subgrid;
+  gap: 0 8px;
+  padding-bottom: 8px;
+}
+@keyframes toolbox-open {
+  from {
+    opacity: 0;
+    max-height: 0;
+  }
+  to {
+    max-height: 420px;
+  }
+}
+.toolbox-drawer > li {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 27px;
+  border-radius: 9px;
+}
+.toolbox-drawer > li > * {
+  padding: 2px 12px;
+}
+.toolbox-drawer-one {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.toolbox-drawer > [data-now] {
+  background: color-mix(in srgb, var(--mx-ink) 11%, transparent);
+}
+.toolbox-drawer-skill {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 2px 3px;
+  border: 0;
+  background: none;
+  color: var(--mx-ink);
+  font: 600 13.5px / 1.4 var(--mx-face-text);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.toolbox-drawer-skill:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.toolbox-drawer-skill.more {
+  color: var(--mx-dim);
+  font-weight: 500;
+}
+.toolbox-drawer-skill > i {
+  flex: none;
+  width: 8px;
+  height: 14px;
+}
+
+.toolbox-reach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  min-width: 0;
+}
+.toolbox-reach span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.toolbox-reach .toolbox-chip {
+  display: block;
+  font-size: 11.5px;
+  line-height: 17px;
+}
+
+/* the wires, while nothing is pressed */
+.toolbox-wires {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--plug-line);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  animation: toolbox-in var(--mx-move) ease-out var(--mx-move) backwards;
+}
+@keyframes toolbox-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* beside the shelves: what is looked at, in words */
+.toolbox-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px 22px;
+  color: var(--mx-text);
+}
+.toolbox-side p {
+  margin: 0;
+  font: 400 14.5px / 1.5 var(--mx-face-text);
+}
+.toolbox-side b {
+  font-weight: 650;
+  color: var(--mx-ink);
+}
+.toolbox-side h2 {
+  margin: 0;
+  font: 650 19px / 1.25 var(--mx-face-text);
+  letter-spacing: -0.01em;
+  color: var(--mx-ink);
+  overflow-wrap: anywhere;
+}
+.toolbox-side small {
+  font: 400 13px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-side-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.toolbox-side-sign {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  color: #fff;
+  background: var(--skill);
+}
+.toolbox-side-sign[data-kind="plugs"] {
+  background: var(--plug);
+}
+.toolbox-side-sign[data-kind="plugin"] {
+  border: 2px solid var(--mx-ink);
+  background: none;
+  color: var(--mx-ink);
+}
+.toolbox-side > .toolbox-figure {
+  font: 680 46px / 1 var(--mx-face-text);
+  letter-spacing: -0.035em;
+  color: var(--mx-ink);
+}
+.toolbox-figure > small {
+  display: block;
+  margin-top: 6px;
+  letter-spacing: 0;
+}
+.toolbox-share {
+  align-self: stretch;
+  display: flex;
+  gap: 3px;
+  height: 12px;
+  margin: 2px 0 4px;
+}
+.toolbox-share > i {
+  flex: 1 1 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--mx-dim) 62%, var(--mx-card));
+}
+.toolbox-share > [data-kind="skills"] {
+  background: var(--skill);
+}
+.toolbox-legend {
+  align-self: stretch;
+  display: grid;
+  gap: 9px;
+  margin: auto 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--mx-line);
+  list-style: none;
+  font: 400 13px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-legend > li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+}
+.toolbox-legend .toolbox-key {
+  width: 8px;
+  margin-left: 6px;
+}
+.toolbox-legend .toolbox-chip {
+  width: 20px;
+  height: 14px;
+  padding: 0;
+}
+.toolbox-frame {
+  width: 21px;
+  height: 15px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mx-ink) 45%, var(--mx-card));
+}
+.toolbox-lock {
+  min-height: 34px;
+  padding: 5px 14px;
+  font-size: 13px;
+}
+
+/* a skill, looked at */
+.toolbox-card {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.toolbox-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.toolbox-do > .mx-button {
+  min-height: 34px;
+  padding: 5px 14px;
+  font-size: 13px;
+}
+.toolbox-card > .toolbox-line {
+  font-size: 14px;
+  color: var(--mx-dim);
+}
+.toolbox-card > .toolbox-fault {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--mx-needs);
+}
+.toolbox-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.toolbox-step {
+  counter-increment: step;
+  display: flex;
+  gap: 12px;
+  padding: 3px 0;
+  font: 500 14px / 1.55 var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.toolbox-step::before {
+  content: counter(step);
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--mx-nest);
+  color: var(--mx-dim);
+  font: 500 11.5px / 22px var(--mx-face-label);
+  text-align: center;
+}
+.toolbox-uses {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mx-line);
+}
+.toolbox-uses > h3 {
+  margin: 0;
+  font: 500 12.5px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-uses > ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toolbox-uses li {
+  display: grid;
+  grid-template-columns: 15px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  font: 400 13.5px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-uses li > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toolbox-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mx-line);
+  font: 400 13px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-foot code {
+  font: 400 12px var(--mx-face-label);
+  color: var(--mx-ink);
+}
+
+/* the switch */
+.toolbox-switched {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.toolbox-switched > small {
+  max-width: 220px;
+  color: var(--mx-needs);
+}
+.toolbox-switch {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 27px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mx-ink);
+  font: 500 13.5px var(--mx-face-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.toolbox-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: var(--mx-round);
+  background: var(--mx-line-strong);
+  transition: background var(--mx-move) var(--mx-spring);
+}
+.toolbox-track::after {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--mx-move) var(--mx-spring);
+}
+.toolbox-switch[aria-checked="true"] > .toolbox-track {
+  background: var(--mx-good);
+}
+.toolbox-switch[aria-checked="true"] > .toolbox-track::after {
+  transform: translateX(16px);
+}
+.toolbox-taken {
+  flex: none;
+  max-width: 220px;
+  color: var(--mx-now);
+}
+
+/* a new one */
+.toolbox-new {
+  align-self: stretch;
+  display: grid;
+  gap: 16px;
+}
+.toolbox-new-end-of {
+  margin-left: auto;
+  font: 400 12.5px var(--mx-face-label);
+  color: var(--mx-dim);
+}
+.toolbox-new-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 7px;
+  font: 500 13.5px var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.toolbox-new .mx-textarea {
+  font: 400 14.5px / 1.6 var(--mx-face-text);
+}
+.toolbox-new-no {
+  color: var(--mx-needs);
+}
+.toolbox-new-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* the module's picture */
+.toolbox-picture {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 26px;
+}
+.toolbox-picture-shelf {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) minmax(0, 0.8fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 13px;
+  font: 600 13px var(--mx-face-text);
+  color: var(--mx-ink);
+}
+.toolbox-picture-shelf[data-plugin] {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mx-ink) 32%, var(--mx-card));
+}
+.toolbox-picture-lane {
+  display: flex;
+  gap: 4px;
+}
+
+/* one is looked at: the others make way and step back, what they hold on one line as far as there is room */
+.toolbox-shelf[data-kin] > .toolbox-shelf-name {
+  opacity: 0.38;
+}
+.toolbox-shelf[data-kin] .toolbox-chip:not([data-led]) {
+  opacity: 0.38;
+}
+.toolbox-lanes[data-looked] {
+  --row: 30px;
+}
+.toolbox-lanes[data-looked] .toolbox-shelf:not([data-open]) {
+  min-height: var(--row);
+}
+.toolbox-lanes[data-looked] .toolbox-shelf:not([data-open]) > .toolbox-lane {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent);
+}
+.toolbox-lanes[data-looked] .toolbox-shelf:not([data-here], [data-kin], :hover) {
+  opacity: 0.38;
+}
+
+/* an AI is asked: it goes through them, one after the other */
+[data-asking] .toolbox-shelf .toolbox-key {
+  animation: toolbox-ask 1.4s ease-in-out infinite;
+}
+[data-asking] .toolbox-shelf .toolbox-key:nth-child(3n) {
+  animation-delay: 0.25s;
+}
+[data-asking] .toolbox-shelf .toolbox-key:nth-child(3n + 1) {
+  animation-delay: 0.5s;
+}
+@keyframes toolbox-ask {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  25% {
+    background: var(--skill);
+    transform: translateY(-3px);
+  }
+}
+
+/* where there is less room the lanes grow narrow, then what is looked at stands under the shelves */
+@container toolbox (width < 1080px) {
+  .toolbox-kind > small {
+    display: none;
+  }
+  .toolbox-ground[data-wide] {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+  .toolbox-lanes {
+    --name: 118px;
+  }
+}
+@container toolbox (width < 860px) {
+  .toolbox-ground,
+  .toolbox-ground[data-wide] {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    border-radius: var(--mx-radius);
+  }
+  .toolbox-shelves,
+  .toolbox-side {
+    flex: none;
+    overflow: visible;
+  }
+  .toolbox-try,
+  .toolbox-again > span {
+    display: none;
+  }
+  .toolbox-again {
+    padding: 0 17px;
+  }
+}
+.toolbox-again[data-busy] > svg {
+  animation: toolbox-turn 900ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbox-again[data-busy] > svg {
+    animation: none;
+  }
+  [data-asking] .toolbox-shelf .toolbox-key {
+    animation: none;
+  }
+}

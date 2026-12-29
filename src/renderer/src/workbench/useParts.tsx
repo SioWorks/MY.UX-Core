@@ -61,6 +61,7 @@ function contextOf(
       : undefined,
     ai: card.needs.includes("ai") ? ai : undefined,
     github: card.needs.includes("github") ? myux.github : undefined,
+    skills: card.needs.includes("skills") ? myux.skills : undefined,
     open: (page, place) => {
       const own = part.definition.pages.length ? part : shows;
       const asked = place && own === part ? { place, at: Date.now() } : undefined;

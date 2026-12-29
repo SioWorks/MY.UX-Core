@@ -35,7 +35,7 @@ In the home's `my.ux.json`, at every change, so it travels with the home:
 
 ## Not yet
 
-- **More than one design for a piece.** The Desk's is the dial, the logs' the talk, GitHub's the lines.
+- **More than one design for a piece.** The Desk's is the dial, the logs' the talk, GitHub's the lines, the toolbox's the load.
 
 ## How it is checked
 

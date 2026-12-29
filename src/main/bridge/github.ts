@@ -17,7 +17,7 @@ import { keepStanding } from "../github/standing";
 import { keepTaking } from "../github/taking";
 import { keepYear } from "../github/year";
 import { gitHere } from "../programs/git";
-import { answer, aside, isText, tellWindows, withGitHub, withHome } from "./answers";
+import { answer, aside, intoBin, isText, tellWindows, withGitHub, withHome } from "./answers";
 
 // THE REPOSITORIES, asked for: git on this computer, and GitHub through gh. The window names a
 // repository as it stands on the list, and hands over no folder and no address.
@@ -37,7 +37,7 @@ export function answerGitHub() {
   const taking = keepTaking();
   const releasing = keepReleasing();
   const years = keepYear();
-  const committing = keepCommitting(gitHere, (full) => shell.trashItem(full));
+  const committing = keepCommitting(gitHere, intoBin);
   const looking = keepLooking();
   const pushing = keepPushing();
   /** Ends what is on its way for the repositories, and waits until nothing of it is left. */
@@ -72,9 +72,7 @@ export function answerGitHub() {
       return withGitHub((home) => work(home, name, ...more));
     });
   aboutOne(CHANNEL.githubForget, repositories.forget);
-  aboutOne(CHANNEL.githubTakeOut, (home, name) =>
-    repositories.takeOut(home, name, (full) => shell.trashItem(full)),
-  );
+  aboutOne(CHANNEL.githubTakeOut, (home, name) => repositories.takeOut(home, name, intoBin));
   aboutOne(CHANNEL.githubStand, standing.stand);
   aboutOne(CHANNEL.githubAsk, standing.ask);
   aboutOne(CHANNEL.githubInside, standing.inside);

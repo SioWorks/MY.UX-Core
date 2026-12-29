@@ -52,6 +52,10 @@ function linkMark(kind: "path" | "name" | "import", found: boolean) {
   return Decoration.mark({ class: `cm-md-link ${kind}${found ? "" : " missing"}` });
 }
 
+/** The front of a note: `---`, what a program is told of it, `---`; looked for no further than this. */
+const FRONT = /^---[ \t]*\n[\s\S]*?\n---[ \t]*(?=\n|$)/;
+const FRONT_LIMIT = 5000;
+
 function decorate(view: EditorView): DecorationSet {
   const { state } = view;
   const context = state.facet(linkContext);
@@ -63,6 +67,10 @@ function decorate(view: EditorView): DecorationSet {
     for (let n = a; n <= b; n++) writing.add(n);
   }
   const out: Range<Decoration>[] = [];
+  // what stands at a note's front between two lines of strokes, for programs to read, is no heading
+  const front = FRONT.exec(state.doc.sliceString(0, FRONT_LIMIT))?.[0].length ?? 0;
+  for (let pos = 0; pos < front; pos = state.doc.lineAt(pos).to + 1)
+    out.push(Decoration.line({ class: "cm-md-front" }).range(state.doc.lineAt(pos).from));
   const leads = (link: Link) =>
     context.partly || resolve(context.path, link, context.notes) !== null;
   const hide = (from: number, to: number) => {
@@ -76,6 +84,7 @@ function decorate(view: EditorView): DecorationSet {
       from,
       to,
       enter: (node) => {
+        if (node.to <= front && node.name !== "Document") return false;
         const line = state.doc.lineAt(node.from);
         const level = /^ATXHeading(\d)$/.exec(node.name)?.[1];
         if (level) out.push(Decoration.line({ class: `cm-md-h${level}` }).range(line.from));

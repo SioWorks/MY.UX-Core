@@ -2,6 +2,17 @@
 
 MY.UX shows these lines when it is asked for updates, and once after one.
 
+## 0.3.3
+
+- The toolbox, a module: what your AI knows and can, and how it hangs together.
+- What your AI reads before your first word, by its weight, also on the deck.
+- Make a skill of your own, and switch it on for Claude, Codex or Gemini.
+- Say a sentence, and see which skill it opens.
+- What changes outside shows by itself, and Refresh looks at once.
+- Closed right after an update, the new version stays.
+- On Windows, signing in to GitHub can be begun again right away.
+- On Windows, a repository goes into the bin while git still looks into it.
+
 ## 0.3.2
 
 - The deck is yours to arrange: pieces come out of a tray, in three sizes.
