@@ -35,7 +35,7 @@ The rules a home holds in `PROMPT LOGS.md`, and nothing more (`read.ts`):
 
 ## On the deck
 
-Take C of three, *the talk*, in large and medium; the small size is from take B, *the wave* (`Tile.tsx`, `tile.css`, `docs/the-deck.md`). **It shows what was asked last, in the person's own words;** no number stands there that says nothing to them.
+*The talk* in large and medium, *the wave* in small (`Tile.tsx`, `tile.css`, `docs/the-deck.md`). **It shows what was asked last, in the person's own words;** no number stands there that says nothing to them.
 
 - **A turn is a row:** its number, the question in one line, how long the answer is — a bar beside the longest of its log, and its words. **A prompt without an answer says so,** in amber. **An answer not seen yet has a green edge,** and its log says how many: *1 answer new*.
 - **Medium,** as it first stands there: the log worked in last — its session in its series' colour, its title, its wave, when it changed — and its last four questions. A press on the title opens the log, on a question the log at that turn.

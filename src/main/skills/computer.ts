@@ -1,12 +1,19 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { type Plug, SKILL_AIS, type SkillAi, type SkillSet } from "../../shared/skills";
+import {
+  type Ability,
+  type Connector,
+  SKILL_AIS,
+  type SkillAi,
+  type SkillSet,
+} from "../../shared/skills";
 import { aroundIt, askProgram, programHere } from "../programs/programs";
+import { broughtIn, runsOf } from "./brought";
 import { skillsIn } from "./skill";
 
 // WHAT LIES ON THIS COMPUTER FOR CLAUDE beside the person's own skills. Claude's own program names the
-// plugins and switches them, as gh does for GitHub; the plugs set up here are read by their names
+// plugins and switches them, as gh does for GitHub; the connectors set up here are read by their names
 // alone, for the file that holds them holds keys as well. And what the Claude app noted of the
 // person's account: which plugins are on there, the app's own skills, the connectors. That is the
 // app's own record, in a form nobody promised: what is not found is not shown, and none of it is written.
@@ -61,13 +68,13 @@ export async function aisHere({ own }: Places): Promise<SkillAi[]> {
   return SKILL_AIS.map((a) => a.id).filter((id) => (id === "claude" ? claude : others));
 }
 
-/** Where a plug leads on the net, for two to be known as the same; it never leaves the engine. */
+/** Where a connector leads on the net, for two to be known as the same; it never leaves the engine. */
 const hostOf = (server: unknown): string | null => {
   const url = isObject(server) ? textAt(server, "url") : "";
   return URL.canParse(url) ? new URL(url).hostname : null;
 };
 
-/** What Claude keeps in mind on this computer, by its own notes: which plugs wait for a sign-in, how often it opened which skill. */
+/** What Claude keeps in mind on this computer, by its own notes: which connectors wait for a sign-in, how often it opened which skill. */
 export type Minded = { waits: Set<string>; opened: ((skill: string) => number) | null };
 export async function minded({ own }: Places): Promise<Minded> {
   const [waiting, kept] = await Promise.all([
@@ -86,11 +93,13 @@ export async function minded({ own }: Places): Promise<Minded> {
   };
 }
 
-/** The plugs of the account as they are known in here: with where each leads. */
-export type Connector = Plug & { host: string | null };
+/** The connectors of the account as they are known in here: with where each leads, and what it can do. */
+export type Known = Connector & { host: string | null; abilities: Ability[] };
+/** What came together as it is known in here: with the folder it lies in. */
+export type Placed = SkillSet & { folder: string };
 
-/** Which plugs stand for a word in a plugin's texts: its `CONNECTORS.md` says what `~~design tool` may be. */
-export function placeholders(table: string, plugs: readonly string[]): Map<string, string[]> {
+/** Which connectors stand for a word in a plugin's texts: its `CONNECTORS.md` says what `~~design tool` may be. */
+export function placeholders(table: string, known: readonly string[]): Map<string, string[]> {
   const found = new Map<string, string[]>();
   for (const line of table.split("\n")) {
     const cells = line.split("|").map((c) => c.trim());
@@ -98,7 +107,7 @@ export function placeholders(table: string, plugs: readonly string[]): Map<strin
     if (!word) continue;
     const named = (cells[3] ?? "").replace(/\([^)]*\)/g, "").split(",");
     const its = named.flatMap((n) =>
-      plugs.filter((p) => p.toLowerCase() === n.trim().toLowerCase()),
+      known.filter((c) => c.toLowerCase() === n.trim().toLowerCase()),
     );
     if (its.length) found.set(word.toLowerCase(), its);
   }
@@ -106,41 +115,48 @@ export function placeholders(table: string, plugs: readonly string[]): Map<strin
 }
 
 const plain = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** What a skill's text says of plugs: a word that stands for one, or a plug called by its name — "the Figma connector", "Vercel MCP". */
+/** What a skill's text says of connectors: a word that stands for one, or one called by its name — "the Figma connector", "Vercel MCP". */
 export function wantsIn(
   text: string,
-  plugs: readonly string[],
+  known: readonly string[],
   words: ReadonlyMap<string, string[]> = new Map(),
 ): string[][] {
   const lower = text.toLowerCase();
   const wants = [...words].filter(([word]) => lower.includes(word)).map(([, its]) => its);
-  for (const plug of plugs)
+  for (const name of known)
     if (
-      !wants.some((group) => group.includes(plug)) &&
+      !wants.some((group) => group.includes(name)) &&
       new RegExp(
-        `\\b${plain(plug)}(?:'s)? (?:MCP|connector)\\b|mcp__(?:\\w+_)?${plain(plug)}__`,
+        `\\b${plain(name)}(?:'s)? (?:MCP|connector)\\b|mcp__(?:\\w+_)?${plain(name)}__`,
         "i",
       ).test(text)
     )
-      wants.push([plug]);
+      wants.push([name]);
   return wants;
 }
 
+/** What a plugin says of itself, at the top of its folder. */
+const ABOUT = /^(?:readme|licen[cs]e|notice|connectors)(?:\.(?:md|txt))?$/i;
+
+export type Inside = Pick<
+  Placed,
+  "folder" | "version" | "skills" | "connectors" | "commands" | "helpers" | "runs" | "about"
+>;
 /** What a plugin's folder holds; `called` is the name Claude knows it by. */
-async function inPlugin(
+export async function inPlugin(
   folder: string,
   called: string,
   { waits, opened }: Minded,
-  account: readonly Connector[],
-): Promise<Pick<SkillSet, "skills" | "plugs" | "runs">> {
-  const [hooks, mcp, table] = await Promise.all([
-    jsonOf(path.join(folder, "hooks", "hooks.json")),
+  account: readonly Known[],
+): Promise<Inside> {
+  const [own, mcp, table] = await Promise.all([
+    jsonOf(path.join(folder, ".claude-plugin", "plugin.json")),
     jsonOf(path.join(folder, ".mcp.json")),
     readFile(path.join(folder, "CONNECTORS.md"), "utf8").catch(() => ""),
   ]);
-  const events = isObject(hooks) && isObject(hooks.hooks) ? Object.values(hooks.hooks) : [];
+  const card = isObject(own) ? own : {};
   const servers = isObject(mcp) ? (isObject(mcp.mcpServers) ? mcp.mcpServers : mcp) : {};
-  const plugs = Object.entries(servers).map(([name, server]) => {
+  const connectors = Object.entries(servers).map(([name, server]) => {
     const host = hostOf(server);
     const isProgram = isObject(server) && textAt(server, "command") !== "";
     return {
@@ -150,18 +166,24 @@ async function inPlugin(
       through: account.find((c) => host && c.host === host)?.name ?? null,
     };
   });
-  const names = plugs.map((p) => p.name);
+  const names = connectors.map((c) => c.name);
   const words = placeholders(table, names);
-  return {
-    skills: await skillsIn(path.join(folder, "skills"), {
+  const [skills, commands, helpers, runs, top] = await Promise.all([
+    skillsIn(path.join(folder, "skills"), {
       wants: (text) => wantsIn(text, names, words),
       opened: (name) => opened?.(`${called}:${name}`) ?? null,
+      under: "skills",
     }),
-    plugs,
-    runs: events.flatMap(listOf).reduce((n, one) => n + listOf(one.hooks).length, 0),
-  };
+    broughtIn(folder, card.commands, "commands"),
+    broughtIn(folder, card.agents, "agents"),
+    runsOf(folder, card, jsonOf),
+    readdir(folder).catch((): string[] => []),
+  ]);
+  const about = top.filter((n) => ABOUT.test(n)).sort((a, b) => b.localeCompare(a));
+  const version = textAt(card, "version") || null;
+  return { folder, version, skills, connectors, commands, helpers, runs, about };
 }
-const NO_MIND: Minded = { waits: new Set(), opened: null };
+export const NO_MIND: Minded = { waits: new Set(), opened: null };
 /** The name Claude knows the app's own skills by. */
 const APP_SKILLS = "anthropic-skills";
 /** A plugin's own name: "tools" of "tools@somewhere". */
@@ -201,8 +223,8 @@ const askClaude = (program: string, ...args: string[]) =>
 export async function pluginsHere(
   places: Places,
   mind: Minded = NO_MIND,
-  account: readonly Connector[] = [],
-): Promise<{ program: boolean; sets: SkillSet[] }> {
+  account: readonly Known[] = [],
+): Promise<{ program: boolean; sets: Placed[] }> {
   const program = await claudeProgram(places);
   if (!program) return { program: false, sets: [] };
   const asked = await askClaude(program, "plugin", "list", "--json").catch(() => null);
@@ -217,9 +239,10 @@ export async function pluginsHere(
   );
   const sets = await Promise.all(
     listed.map(
-      async (p): Promise<SkillSet> => ({
+      async (p): Promise<Placed> => ({
         id: textAt(p, "id"),
         name: called(ownName(p)),
+        called: ownName(p),
         where: "computer",
         kind: "plugin",
         enabled: p.enabled === true,
@@ -240,8 +263,8 @@ export async function switchPlugin(places: Places, id: string, on: boolean): Pro
   return done?.code === 0;
 }
 
-/** The plugs set up on this computer, by name, and whether they lead onto the net. */
-export async function plugsHere({ own }: Places, { waits } = NO_MIND): Promise<Plug[]> {
+/** The connectors set up on this computer, by name, and whether they lead onto the net. */
+export async function connectorsHere({ own }: Places, { waits } = NO_MIND): Promise<Connector[]> {
   const kept = await jsonOf(path.join(own, ".claude.json"));
   const servers = isObject(kept) && isObject(kept.mcpServers) ? kept.mcpServers : {};
   return Object.entries(servers).map(([name, one]) => ({
@@ -249,6 +272,8 @@ export async function plugsHere({ own }: Places, { waits } = NO_MIND): Promise<P
     where: "computer",
     net: isObject(one) && typeof one.url === "string",
     setUp: !waits.has(name),
+    // what one can do it says to Claude alone, and nobody notes it here
+    can: null,
   }));
 }
 
@@ -262,7 +287,7 @@ export async function notedAt(places: Places): Promise<number | null> {
   return note ? ((await stat(note).catch(() => null))?.mtimeMs ?? null) : null;
 }
 
-/** What of Claude's own large file belongs here, read again only once it was written: the plugs' names, and what was counted. */
+/** What of Claude's own large file belongs here, read again only once it was written: the connectors' names, and what was counted. */
 let ownFile: { at: number; file: string; says: string } | null = null;
 async function saysOf(file: string): Promise<string> {
   const at = (await stat(file).catch(() => null))?.mtimeMs ?? 0;
@@ -315,11 +340,11 @@ export async function markOf(places: Places): Promise<string> {
 export async function accountSets(
   { apps }: Places,
   mind: Minded = NO_MIND,
-  account: readonly Connector[] = [],
-): Promise<SkillSet[]> {
+  account: readonly Known[] = [],
+): Promise<Placed[]> {
   const claude = path.join(apps, "Claude");
   const sessions = path.join(claude, "local-agent-mode-sessions");
-  const sets: SkillSet[] = [];
+  const sets: Placed[] = [];
   const [own] = await under(path.join(sessions, "skills-plugin"), ANY, ANY, "skills");
   const { opened } = mind;
   const skills = own
@@ -328,16 +353,22 @@ export async function accountSets(
         opened: (name) => opened?.(`${APP_SKILLS}:${name}`) ?? null,
       })
     : [];
-  if (skills.length)
+  if (own && skills.length)
     sets.push({
       id: "app",
       name: "Claude app",
+      called: APP_SKILLS,
       where: "account",
       kind: "app",
       enabled: true,
+      folder: own,
+      version: null,
       skills,
-      plugs: [],
-      runs: 0,
+      connectors: [],
+      commands: [],
+      helpers: [],
+      runs: [],
+      about: [],
     });
   const list = await noteOf({ apps });
   const [names] = await under(sessions, ANY, ANY, "rpm", "manifest.json");
@@ -358,6 +389,7 @@ export async function accountSets(
     sets.push({
       id: textAt(p, "id"),
       name,
+      called: known,
       where: "account",
       kind: "plugin",
       enabled: p.enabled === true,
@@ -370,8 +402,24 @@ export async function accountSets(
 /** How many of the app's records are looked through for the connectors. */
 const RECORDS = 4;
 
-/** The connectors of the account, as the app noted them last. Of a record only their names are taken, and it is let go of. */
-export async function connectors({ apps }: Places): Promise<Connector[]> {
+/** The most that is kept of what one thing a connector can do says of itself. */
+const MOST_SAID = 4000;
+function abilitiesOf(server: Json): Ability[] {
+  return listOf(server.tools)
+    .filter((t) => textAt(t, "name"))
+    .map((tool) => {
+      const says = isObject(tool.annotations) ? tool.annotations.readOnlyHint : null;
+      return {
+        name: textAt(tool, "name"),
+        line: textAt(tool, "description").trim().slice(0, MOST_SAID),
+        looks: typeof says === "boolean" ? says : null,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The connectors of the account, as the app noted them last. Of a record only their names and what they can do is taken, and it is let go of. */
+export async function accountConnectors({ apps }: Places): Promise<Known[]> {
   const records = await under(
     path.join(apps, "Claude", "claude-code-sessions"),
     ANY,
@@ -380,20 +428,23 @@ export async function connectors({ apps }: Places): Promise<Connector[]> {
   );
   for (const record of records.slice(0, RECORDS)) {
     const read = await jsonOf(record);
-    const servers = listOf(isObject(read) ? read.remoteMcpServersConfig : null);
-    const names = servers
+    const servers = listOf(isObject(read) ? read.remoteMcpServersConfig : null)
       // the app's own inner ones have no number of the account
-      .filter((s) => /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(textAt(s, "uuid")))
-      .map((s) => [textAt(s, "name"), hostOf(s)] as const)
-      .filter(([name]) => name);
-    if (names.length)
-      return [...new Map(names)].map(([name, host]) => ({
-        name,
-        where: "account",
-        net: true,
-        setUp: true,
-        host,
-      }));
+      .filter((s) => /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(textAt(s, "uuid")) && textAt(s, "name"));
+    const byName = new Map(servers.map((s) => [textAt(s, "name"), s]));
+    if (byName.size)
+      return [...byName].map(([name, server]) => {
+        const abilities = abilitiesOf(server);
+        return {
+          name,
+          where: "account",
+          net: true,
+          setUp: true,
+          can: Array.isArray(server.tools) ? abilities.length : null,
+          host: hostOf(server),
+          abilities,
+        };
+      });
   }
   return [];
 }

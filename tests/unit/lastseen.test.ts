@@ -160,7 +160,8 @@ test("a large home met for the first time: a note opened meanwhile does not wait
   await meeting;
   write("brains/Garden/Plan.md", "Theirs\n");
   expect((await seen.look(home, "brains/Garden/Plan.md")).was).toBe("One\n\nTwo\n");
-});
+  // so many files take a slow Windows longer than a test is given; how long is not what is asked here
+}, 60_000);
 
 test("a path outside the home is refused, and nothing of it is copied", async () => {
   const seen = keep();

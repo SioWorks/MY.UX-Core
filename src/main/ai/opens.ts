@@ -1,3 +1,4 @@
+import { isOffAt } from "../../shared/borrowed";
 import { LINE_LIMIT, type Opened, type Toolbox } from "../../shared/skills";
 
 // WHICH SKILL A SENTENCE OPENS: an AI is shown what one sees at the start of a session, each skill's
@@ -24,7 +25,7 @@ export function choiceOf({ mine, sets }: Pick<Toolbox, "mine" | "sets">) {
     .filter((s) => s.enabled)
     .flatMap((set) =>
       set.skills
-        .filter((s) => s.line)
+        .filter((s) => s.line && !isOffAt(s.at))
         .map((s) => ({ opens: { set: set.id, name: s.name }, says: `${s.name}: ${s.line}` })),
     );
   return [...own, ...others];

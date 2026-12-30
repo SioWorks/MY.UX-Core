@@ -6,6 +6,7 @@
 // system: "brains/Work/today.md".
 
 import type { AiChoice, AiId, AiResult, AiState, AiUse } from "./ai";
+import type { Finds, LookedAt, LookFor } from "./borrowed";
 import type { Changed } from "./changed";
 import type { Coloured, Colours } from "./colours";
 import type { DeckPiece } from "./deck";
@@ -37,7 +38,7 @@ import type {
   Year,
 } from "./github";
 import type { Orders } from "./order";
-import type { Opened, SkillAi, SkillsRoom, Toolbox } from "./skills";
+import type { Ability, Opened, Reading, SkillAi, SkillsRoom, Toolbox } from "./skills";
 import type { Here, Newest, NotAsked } from "./update";
 import type { Written, WrittenPlace } from "./written";
 
@@ -298,6 +299,10 @@ export interface Bridge {
     look(anew?: boolean): Promise<Result<Toolbox>>;
     /** A mark of what lies outside the home: another one once something of it changed. */
     mark(): Promise<string>;
+    /** A file of one of the person's own skills — `from` null, the file from `skills/` — or of what came together, by its number: only what `look` named, and only text. */
+    read(from: string | null, file: string): Promise<Result<Reading>>;
+    /** What a connector of the account can do, as the Claude app noted it. */
+    can(connector: string): Promise<Result<Ability[]>>;
     /** Makes a skill with this name and line; answers with where its text stands. */
     make(name: string, line: string): Promise<Result<string>>;
     /** Switches one of the person's own on or off for an AI: a shortcut in that AI's own folder, and nothing else there. */
@@ -306,6 +311,32 @@ export interface Bridge {
     plugin(id: string, on: boolean): Promise<Result<Toolbox>>;
     /** Opens the page of the Claude account where its connectors are switched, in the computer's own browser. */
     account(): Promise<null>;
+    /** Searches the list of plugins Claude keeps on this computer; nobody is asked for it. */
+    find(words: string): Promise<Result<Finds>>;
+    /** Has git fetch one state of a repository into a scratch folder of the computer, and says what is in it. Nothing of it comes into the home by it. One is looked at at a time. */
+    lookAt(wanted: LookFor): Promise<GitHubResult<LookedAt>>;
+    /** Takes these parts of what is looked at into the home's `borrowed/`, and gives them to Claude by a shortcut; null: the same that are held, in the newer state that is looked at. Answers with its number among what came together. */
+    take(parts: string[] | null): Promise<Result<string>>;
+    /** Asks GitHub whether what is held is still the newest, once in a while, or at once when it is wanted `anew`; `look` tells of it then. Answers with in how many something is new. */
+    news(anew?: boolean): Promise<GitHubResult<number>>;
+    /** A file that is new in what is looked at, as it was and as it is. */
+    both(file: string): Promise<Result<{ was: string | null; now: string | null }>>;
+    /** Stays with what is held: that newer state is not told of again. */
+    stay(box: string): Promise<Result<Toolbox>>;
+    /** How many wait on the list, and in how many something is new, as far as is known: for a count, GitHub is not asked. */
+    waits(): Promise<Result<{ wanted: number; news: number }>>;
+    /** Brings a skill home that lies loose in an AI's own folder: into `skills/`, a shortcut in its place, and the one that lay there into the computer's bin. */
+    bring(ai: SkillAi, folder: string): Promise<Result<Toolbox>>;
+    /** Makes a borrowed skill the person's own: a copy in `skills/`, and the borrowed one switched off. Answers with its folder. */
+    own(box: string, part: string): Promise<Result<string>>;
+    /** Switches a borrowed one on or off for an AI, by its shortcut. */
+    box(box: string, ai: SkillAi, on: boolean): Promise<Result<Toolbox>>;
+    /** Switches one part of a borrowed one on or off, within its folder. */
+    part(box: string, part: string, on: boolean): Promise<Result<Toolbox>>;
+    /** Takes a borrowed one out of the home, into the computer's bin. */
+    throwOut(box: string): Promise<Result<Toolbox>>;
+    /** Opens what is looked at (null), or a borrowed one, on GitHub, at the state it was taken in. */
+    onGitHub(box: string | null): Promise<null>;
   };
   /** The repositories, each a git repository of its own, in the home's `github/`; git is asked by the engine alone. */
   github: {
@@ -479,10 +510,25 @@ export const CHANNEL = {
   skillsMakeRoom: "myux:skills:make-room",
   skillsLook: "myux:skills:look",
   skillsMark: "myux:skills:mark",
+  skillsRead: "myux:skills:read",
+  skillsCan: "myux:skills:can",
   skillsMake: "myux:skills:make",
   skillsSwitch: "myux:skills:switch",
   skillsPlugin: "myux:skills:plugin",
   skillsAccount: "myux:skills:account",
+  skillsFind: "myux:skills:find",
+  skillsLookAt: "myux:skills:look-at",
+  skillsTake: "myux:skills:take",
+  skillsBox: "myux:skills:box",
+  skillsPart: "myux:skills:part",
+  skillsThrowOut: "myux:skills:throw-out",
+  skillsNews: "myux:skills:news",
+  skillsBoth: "myux:skills:both",
+  skillsStay: "myux:skills:stay",
+  skillsWaits: "myux:skills:waits",
+  skillsBring: "myux:skills:bring",
+  skillsOwn: "myux:skills:own",
+  skillsOnGitHub: "myux:skills:on-github",
   githubRoom: "myux:github:room",
   githubMakeRoom: "myux:github:make-room",
   githubAll: "myux:github:all",

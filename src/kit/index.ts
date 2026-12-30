@@ -8,6 +8,25 @@ import "@fontsource-variable/jetbrains-mono/wght.css";
 import "./look.css";
 
 export type { AiRefusal, AiResult, AiUse, ModelUsed } from "../shared/ai";
+export {
+  BORROWED,
+  CARE,
+  CARE_SKILL,
+  connectorPart,
+  type Finds,
+  type HeldAt,
+  type Inner,
+  isOffAt,
+  type Licence,
+  LOOKED,
+  type LookedAt,
+  type LookFor,
+  type News,
+  type NewsFile,
+  type OnOffer,
+  partsOf,
+  type Wanted,
+} from "../shared/borrowed";
 export type {
   BrainHolds,
   Change,
@@ -87,16 +106,21 @@ export type { Link } from "../shared/links";
 export { linksIn, linkTo, nameOf, relativeLink, resolve } from "../shared/links";
 export { type Piece, piecesBetween, tokensIn } from "../shared/pieces";
 export type {
+  Ability,
   Beside,
+  Brought,
+  Connector,
   MySkill,
   Opened,
-  Plug,
+  Reading,
+  Run,
   Skill,
   SkillAi,
   SkillSet,
   Toolbox,
 } from "../shared/skills";
 export {
+  fileAt,
   isSkillName,
   LINE_LIMIT,
   SKILL_AIS,

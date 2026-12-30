@@ -2,11 +2,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 // A MADE-UP COMPUTER for the checks of the toolbox: the hidden folder Claude keeps its own in, its
-// program with one plugin, a plug set up with a key in it, and what the Claude app noted of an
+// program with one plugin, a connector set up with a key in it, and what the Claude app noted of an
 // account. All of it in a scratch folder; no check looks at a person's.
 
-/** What stands beside a plug's name in Claude's own file: it may never leave the engine. */
-export const PLUG_KEY = "made-up-and-never-shown";
+/** What stands beside a connector's name in Claude's own file: it may never leave the engine. */
+export const HIDDEN_KEY = "made-up-and-never-shown";
+
+/** Where a plugin lies, as it writes it itself. */
+const ROOT = "$".concat("{CLAUDE_PLUGIN_ROOT}");
 
 const write = (file: string, text: string | object) => {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -47,18 +50,19 @@ export function madeUpComputer(root: string): { places: string; bin: string } {
   mkdirSync(path.join(places, ".claude"), { recursive: true });
   write(path.join(places, ".claude.json"), {
     mcpServers: {
-      weather: { type: "http", url: "https://weather.invalid", headers: { key: PLUG_KEY } },
-      almanac: { command: "almanac", env: { KEY: PLUG_KEY } },
+      weather: { type: "http", url: "https://weather.invalid", headers: { key: HIDDEN_KEY } },
+      almanac: { command: "almanac", env: { KEY: HIDDEN_KEY } },
     },
     // what Claude counted: one of the plugin's was opened, and one of nobody's here
     skillUsage: { "garden-tools:oil": { usageCount: 3 }, elsewhere: { usageCount: 1 } },
   });
-  // and which plugs wait for a sign-in
+  // and which connectors wait for a sign-in
   write(path.join(places, ".claude", "mcp-needs-auth-cache.json"), {
-    "plugin:garden-tools:shed": { id: PLUG_KEY },
+    "plugin:garden-tools:shed": { id: HIDDEN_KEY },
   });
 
-  // Claude's own program, and the plugin it knows of: two skills, a plug, and something it runs
+  // Claude's own program, and the plugin it knows of: two skills, a command, a helper, connectors, and
+  // two programs it runs; beside them a file it does not speak of
   const tools = path.join(places, "tools");
   write(
     path.join(tools, "skills", "sharpen", "SKILL.md"),
@@ -77,8 +81,35 @@ export function madeUpComputer(root: string): { places: string; bin: string } {
     "| Category | Placeholder | Included servers |\n|---|---|---|\n| Notebook | `~~the notebook` | Shed, Paper (the old one) |\n",
   );
   write(path.join(tools, "hooks", "hooks.json"), {
-    hooks: { SessionStart: [{ hooks: [{ type: "command", command: "true" }] }] },
+    hooks: {
+      SessionStart: [
+        {
+          hooks: [
+            { type: "command", command: `node "${ROOT}/hooks/look.mjs" --all` },
+            { type: "command", command: "true" },
+          ],
+        },
+      ],
+      PostToolUse: [
+        {
+          matcher: "Skill",
+          hooks: [{ type: "command", command: `node ${ROOT}/hooks/look.mjs` }],
+        },
+      ],
+    },
   });
+  write(path.join(tools, "hooks", "look.mjs"), "// looks at the beds\n");
+  write(path.join(tools, ".claude-plugin", "plugin.json"), {
+    name: "garden-tools",
+    version: "1.2.0",
+    commands: ["./commands/rake.md", "../out.md"],
+  });
+  write(path.join(tools, "commands", "rake.md"), skillText("", "Rakes.", "# Rake\n\nSlowly.\n"));
+  write(path.join(tools, "commands", "_how.md"), "for its makers");
+  write(path.join(tools, "agents", "gardener.md"), skillText("gardener", "Knows it all."));
+  write(path.join(tools, "README.md"), "# Garden tools\n");
+  write(path.join(tools, "notes.md"), HIDDEN_KEY);
+  write(path.join(tools, "skills", "oil", "OILS.md"), "# Oils\n");
   write(path.join(bin, process.platform === "win32" ? "claude.exe" : "claude"), "");
   write(path.join(bin, "plugins.json"), [
     { id: "garden-tools@made-up", enabled: true, installPath: tools },
@@ -106,7 +137,12 @@ export function madeUpComputer(root: string): { places: string; bin: string } {
         name: "Mail",
         uuid: "0a1b2c3d-0000-4000-8000-000000000000",
         url: "https://mail.invalid/mcp",
-        key: PLUG_KEY,
+        key: HIDDEN_KEY,
+        tools: [
+          { name: "send_mail", description: "Sends it.", annotations: { readOnlyHint: false } },
+          { name: "find_mail", description: "Finds it.", annotations: { readOnlyHint: true } },
+          { name: "count" },
+        ],
       },
       { name: "inner", uuid: "inner" },
     ],

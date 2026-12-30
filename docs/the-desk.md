@@ -20,7 +20,7 @@
   - **A dot** — blue — marks a note changed outside MY.UX since it was last looked at here: by an AI, git, another editor. A note made after the Desk first opened on this computer counts. A closed folder carries the dot of a note inside it. Opening the note clears it, and shows what changed: see *What changed outside*. What was looked at when is kept on this computer — it is how this computer shows things, not knowledge.
   - **A count** — *+1*, *−1*, *±2*, *new* — marks a note MY.UX wrote in by itself: see *What MY.UX writes by itself*.
   - **While typing is unsaved,** the tree changes nothing: *Save first.*
-- **A file or a folder has a colour when the person gives it one** — take A of three, *the row*: the colour stays on the row it was given to, and what is in a folder keeps its own.
+- **A file or a folder has a colour when the person gives it one**: the colour stays on the row it was given to, and what is in a folder keeps its own.
   - **By a right-click, anywhere on the Desk that names the file** — the tree, *Ongoing*, search, the links, *Always read*, the name over the note, what a new log's AI reads first. In the tree the colours stand among the row's actions; elsewhere alone. **Two rows: its background and its text,** each the eight and none (`ColourRows.tsx`). Chosen, it shows at once and everywhere, and the menu stays, so both can be tried.
   - **The eight** — red, orange, yellow, green, teal, blue, violet, pink — are the same in every palette, and every text reads on every background (`docs/the-look.md`). **The file that is open shows its background in full,** under white writing; a name alone coloured, on the lit row, takes the tone that reads there.
   - **Kept in the home,** in `my.ux.json`, by path (`docs/the-home.md`): nothing is written into the file itself. **It goes along** with a new name and a move, a folder's with all that is in it; the bin takes it off. **Renamed outside MY.UX, a file's colour does not follow** — only a log's, known again by its session (`same`, `docs/the-plug.md`) when its AI gives it a title. Gone and back under its old name, it has it again.
@@ -69,7 +69,7 @@
 
 ## What changed outside
 
-**A note opened for the first time after somebody else wrote in it shows where and what** — take A of three, *the marks*: an AI, git, another editor. Nothing is to be confirmed; the marks go when the note is left, and opened again it is clean.
+**A note opened for the first time after somebody else wrote in it shows where and what**: an AI, git, another editor. Nothing is to be confirmed; the marks go when the note is left, and opened again it is clean.
 
 - **In the text,** in the colours of a change: a line added has a green line down its side and a green ground; a changed one is amber, the words that are gone struck through before the new ones, which are lit; a deleted one stands struck through, in red, under the line it stood under. The first of them is in sight. In *Live* and in *Source*.
 - **Over the text,** a row (`Changed.tsx`): *Changed outside · 2 lines added · 1 changed · 1 deleted*, the way from place to place, and × to have the marks away before their time. A note made outside is *Made outside*, and has none.
@@ -90,7 +90,7 @@
 
 ## On the deck
 
-**Every note on one dial, and beside it what is worth a press** — take A of three, *the dial*, the sister of the one beside a log (`Dial.tsx`, its shape in `round.ts`, `Tile.tsx`).
+**Every note on one dial, and beside it what is worth a press**: *the dial*, the sister of the one beside a log (`Dial.tsx`, its shape in `round.ts`, `Tile.tsx`).
 
 - **A note is a spoke:** as long as it is written, bright when it was changed today and fainter with the days, a green dot at one changed outside. The brains stand side by side on the ring, each in its own colour; the newest note of each comes first, clockwise. **A spoke's length is measured by the note in the middle of them all:** a log of thirty thousand words does not make a stub of every other note, and the longer note still has the longer spoke.
 - **Pointed at,** the spokes beside it make way, and the middle says its name, its words, when it was changed; its row in the list is lit, and the other way round. **Pressed, it opens.** A brain on the ring, or its name, opens wide: its own numbers in the middle, its newest notes in the list. The middle pressed, or Esc, lets go. With the keys: left and right go from note to note, Enter opens it.

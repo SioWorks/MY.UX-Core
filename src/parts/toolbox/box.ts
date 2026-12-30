@@ -1,5 +1,7 @@
 import {
+  CARE,
   type FoundationFile,
+  isOffAt,
   type MySkill,
   type PartNotes,
   type PartSkills,
@@ -13,7 +15,7 @@ import {
   useShared,
 } from "@myux/kit";
 
-// THE TOOLBOX AS IT STANDS: one look at the skills, the plugs, the plugins and the rules, shared by
+// THE TOOLBOX AS IT STANDS: one look at the skills, the connectors, the plugins and the rules, shared by
 // the page, the menu and the piece on the deck. It follows the home; what lies outside it nobody
 // tells MY.UX, so it asks every few seconds whether something there changed, and looks again when the
 // person comes back to the window.
@@ -44,7 +46,8 @@ function lookOf(skills: PartSkills, notes: PartNotes | undefined): Look {
       again = look;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const stop = notes?.onChange(({ path }) => {
-        if (path.startsWith("brains/") && !read.has(path)) return;
+        const isCare = path.startsWith(`${CARE}/`);
+        if (path.startsWith("brains/") && !isCare && !read.has(path)) return;
         clearTimeout(timer);
         timer = setTimeout(look, 250);
       });
@@ -97,103 +100,184 @@ export function useToolbox(): {
   };
 }
 
-/** What is looked at: one skill; a shelf, all that lies in one place or came in one plugin; or a new skill. Nothing: the whole. */
+/** The kinds a thing in here is of, and the page's first layer. */
+export type Kind = "rules" | "skills" | "connectors" | "plugins";
+
+/** Where a connector comes from: this computer, the account, or a plugin, by its number. */
+export type From = string;
+
+/** What is looked at: a kind; one thing of it; or a new skill. */
 export type Shown =
-  { of: "skill"; set: string | null; name: string } | { of: "shelf"; id: string } | { of: "new" };
+  | { of: "kind"; kind: Kind }
+  | { of: "rule"; path: string }
+  | { of: "skill"; set: string | null; name: string }
+  | { of: "connector"; from: From; name: string }
+  | { of: "plugin"; id: string }
+  | { of: "new" }
+  /** One to be added, of one of the kinds: by its link, or found by a word. */
+  | { of: "add"; kind: Kind }
+  /** One on the list of those that are wanted, by its link. */
+  | { of: "waiting"; link: string }
+  /** What is new in one that is held, by its folder in `borrowed/`. */
+  | { of: "news"; box: string; kind: Kind };
+
+const KIND_OF: Record<Exclude<Shown["of"], "kind" | "add" | "news">, Kind> = {
+  rule: "rules",
+  skill: "skills",
+  connector: "connectors",
+  plugin: "plugins",
+  new: "skills",
+  waiting: "skills",
+};
+export const kindOf = (shown: Shown): Kind =>
+  shown.of === "kind" || shown.of === "add" || shown.of === "news" ? shown.kind : KIND_OF[shown.of];
 
 /** The same as one word, for the menu and the deck to ask for a place in the page: "skill::water-the-beds". */
-export const placeOf = (shown: Shown) =>
-  shown.of === "skill"
-    ? `skill:${shown.set ?? ""}:${shown.name}`
-    : shown.of === "shelf"
-      ? `shelf:${shown.id}`
-      : shown.of;
+export function placeOf(shown: Shown): string {
+  switch (shown.of) {
+    case "kind":
+    case "add":
+      return `${shown.of}:${shown.kind}`;
+    case "rule":
+      return `rule:${shown.path}`;
+    case "skill":
+      return `skill:${shown.set ?? ""}:${shown.name}`;
+    case "connector":
+      return `connector:${shown.from}:${shown.name}`;
+    case "plugin":
+      return `plugin:${shown.id}`;
+    case "waiting":
+      return `waiting:${shown.link}`;
+    case "news":
+      return `news:${shown.kind}:${shown.box}`;
+    case "new":
+      return "new";
+  }
+}
 export function shownAt(place: string): Shown | null {
   const [of, ...rest] = place.split(":");
-  if (of === "skill") return { of, set: rest[0] || null, name: rest.slice(1).join(":") };
-  if (of === "shelf") return { of, id: rest.join(":") };
-  return of === "new" ? { of } : null;
+  const [first = "", ...last] = rest;
+  switch (of) {
+    case "kind":
+    case "add":
+      return KINDS.includes(first as Kind) ? { of, kind: first as Kind } : null;
+    case "rule":
+      return { of, path: rest.join(":") };
+    case "skill":
+      return { of, set: first || null, name: last.join(":") };
+    case "connector":
+      return { of, from: first, name: last.join(":") };
+    case "plugin":
+      return { of, id: rest.join(":") };
+    case "waiting":
+      return { of, link: rest.join(":") };
+    case "news":
+      return KINDS.includes(first as Kind)
+        ? { of, kind: first as Kind, box: last.join(":") }
+        : null;
+    case "new":
+      return { of };
+    default:
+      return null;
+  }
+}
+export const KINDS: readonly Kind[] = ["rules", "skills", "connectors", "plugins"];
+
+/** Skills that lie in one place: the person's own, or what came together. */
+export type Shelf = { id: string; name: string; set: SkillSet | null; skills: Skill[] };
+export const MINE = "mine";
+export const shelvesOf = (box: Toolbox): Shelf[] => [
+  { id: MINE, name: "Mine", set: null, skills: box.mine },
+  ...box.sets.map((set) => ({ id: set.id, name: set.name, set, skills: set.skills })),
+];
+/** A shelf's place in the page: its plugin, else its first skill. */
+export function shownOf(shelf: Shelf): Shown {
+  const [first] = shelf.skills;
+  if (shelf.set?.kind === "plugin") return { of: "plugin", id: shelf.set.id };
+  return shelf.set && first
+    ? { of: "skill", set: shelf.set.id, name: first.name }
+    : { of: "kind", kind: "skills" };
 }
 
-/** A thing in the lane of the plugs: a plug, set up or not, or nobody says; or a program called without one. */
-export type Socket = { name: string; state: "ready" | "missing" | "unknown" | "program" };
-const socketOf = ({ name, setUp }: { name: string; setUp: boolean | null }): Socket => ({
-  name,
-  state: setUp === null ? "unknown" : setUp ? "ready" : "missing",
-});
-const programsOf = (skills: readonly Skill[]): Socket[] =>
-  [...new Set(skills.flatMap((s) => s.programs))].map((name) => ({ name, state: "program" }));
+/** Whether a connector is set up; or nobody says. */
+export type State = "ready" | "missing" | "unknown";
+export const stateOf = (setUp: boolean | null): State =>
+  setUp === null ? "unknown" : setUp ? "ready" : "missing";
 
-/** One row of the page: where its things lie, and what they are. */
-export type Shelf = {
-  id: string;
-  place: "In my home" | "On this computer" | "In my Claude account";
-  name: string;
-  /** What came together, where it did — a plugin, the app's own; the rest lies there loose. */
-  set: SkillSet | null;
-  skills: Skill[];
-  sockets: Socket[];
-};
-/** The shelves that are no plugin: the person's own skills, the plugs of this computer, those of the account. */
-export const [MINE, HERE, THERE] = ["mine", "computer", "account"] as const;
+/** A connector, wherever it comes from. */
+export type Reach = { from: From; name: string; state: State; can: number | null };
 
-/** The person's own, then what is on this computer, then the account's; on each the loose plugs beside the plugins. */
-export function shelvesOf(box: Toolbox): Shelf[] {
-  const sets = (where: SkillSet["where"], place: Shelf["place"]): Shelf[] =>
-    box.sets
-      .filter((s) => s.where === where)
-      .map((set) => ({
-        id: set.id,
-        place,
-        name: set.name,
-        set,
-        skills: set.skills,
-        sockets: set.plugs.map(socketOf),
-      }));
-  const loose = (id: SkillSet["where"], place: Shelf["place"], name: string): Shelf[] => {
-    // one that a plugin's plug leads to as well stands first, right under it
-    const led = new Set(box.sets.flatMap((s) => s.plugs.map((p) => p.through)));
-    const sockets = box.plugs
-      .filter((p) => p.where === id)
-      .sort((a, b) => Number(led.has(b.name)) - Number(led.has(a.name)))
-      .map(socketOf);
-    return sockets.length ? [{ id, place, name, set: null, skills: [], sockets }] : [];
-  };
-  const mine = { id: MINE, name: "Mine", set: null, skills: box.mine };
+/** The connectors by where they come from: the account's, this computer's, then each plugin's. */
+export function connectorsOf(box: Toolbox): { from: From; name: string; its: Reach[] }[] {
+  const loose = (where: "account" | "computer", name: string) => ({
+    from: where,
+    name,
+    its: box.connectors
+      .filter((c) => c.where === where)
+      .map((c): Reach => ({ from: where, name: c.name, state: stateOf(c.setUp), can: c.can })),
+  });
   return [
-    { ...mine, place: "In my home", sockets: programsOf(box.mine) },
-    ...loose(HERE, "On this computer", "Plugs"),
-    ...sets(HERE, "On this computer"),
-    ...sets(THERE, "In my Claude account"),
-    ...loose(THERE, "In my Claude account", "Connectors"),
-  ];
+    loose("account", "In my Claude account"),
+    loose("computer", "On this computer"),
+    ...box.sets.map((set) => ({ from: set.id, name: set.name, its: broughtBy(set) })),
+  ].filter(({ its }) => its.length > 0);
+}
+export const broughtBy = (set: SkillSet): Reach[] =>
+  set.connectors
+    .filter((c) => !c.off)
+    .map((c) => ({
+      from: set.id,
+      name: c.name,
+      state: stateOf(c.setUp),
+      can: null,
+    }));
+
+/** The connectors one skill says it can use: groups of which any one will do. */
+export function reachOf(box: Toolbox, set: SkillSet | null, skill: Skill): Reach[][] {
+  const known = set ? broughtBy(set) : connectorsOf(box).flatMap(({ its }) => its);
+  return skill.wants
+    .map((group) => group.flatMap((name) => known.find((c) => c.name === name) ?? []))
+    .filter((group) => group.length > 0);
 }
 
-/** What one skill can reach: groups of plugs of which any one will do, then the programs it calls. */
-export function reachOf(box: Toolbox, shelf: Shelf, skill: Skill): Socket[][] {
-  const known = shelf.set ? shelf.sockets : box.plugs.map(socketOf);
-  const plugs = skill.wants.map((group) =>
-    group.map((name) => known.find((s) => s.name === name) ?? { name, state: "unknown" as const }),
-  );
-  return [...plugs, ...programsOf([skill]).map((one) => [one])];
-}
+/** Those in which something is new. */
+export const newIn = (box: Toolbox) => box.sets.filter((s) => s.held?.news);
+
+/** What was taken from GitHub, and what Claude has from elsewhere. */
+export const isBorrowed = (set: SkillSet) => set.held !== undefined;
+export const pluginsOf = (box: Toolbox) => box.sets.filter((s) => s.kind === "plugin");
+export const ruleName = (path: string) => (path.split("/").pop() ?? path).replace(/\.md$/i, "");
 
 export const mineOf = (box: Toolbox, folder: string) => box.mine.find((s) => s.folder === folder);
 export const setOf = (box: Toolbox, id: string | null) => box.sets.find((s) => s.id === id);
 
-/** Whether an AI has this skill now: one's own for any of them, a plugin's with its plugin. */
-export const isKnown = (shelf: Shelf, skill: Skill) =>
-  shelf.set ? shelf.set.enabled : isOn(skill as MySkill);
+/** A skill that is looked at: the set it came with, if any, and whether an AI has it now. */
+export function findSkill(box: Toolbox, set: string | null, name: string) {
+  if (set === null) {
+    const own = mineOf(box, name);
+    return own ? { skill: own as Skill, set: null, own, on: isOn(own) } : null;
+  }
+  const its = setOf(box, set);
+  const skill = its?.skills.find((s) => s.name === name);
+  return skill && its ? { skill, set: its, own: null, on: isKnown({ set: its }, skill) } : null;
+}
+export type Found = NonNullable<ReturnType<typeof findSkill>>;
+
+/** Whether an AI has this skill now: one's own for any of them, a plugin's with its plugin, where it is not switched off in it. */
+export const isKnown = ({ set }: Pick<Shelf, "set">, skill: Skill) =>
+  set ? set.enabled && !isOffAt(skill.at) : isOn(skill as MySkill);
 /** Whether a skill of the person's own is switched on for any AI. */
 export const isOn = (skill: MySkill) => Object.values(skill.on).includes("on");
 
 /** How many words of lines an AI reads at the start of every session: its own skills', and, for Claude, those that came with something. */
 export const linesFor = (box: Toolbox, ai: SkillAi) =>
   wordsOf(box.mine.filter((s) => s.on[ai] === "on")) +
-  (ai === "claude" ? box.sets.filter((s) => s.enabled) : []).reduce(
-    (n, set) => n + wordsOf(set.skills),
-    0,
-  );
+  box.sets
+    // what lies loose is read by the AI in whose folder it lies, all else by Claude
+    .filter((s) => s.enabled && (s.loose ?? "claude") === ai)
+    .reduce((n, set) => n + wordsOf(onIn(set)), 0);
+/** The skills of a plugin that are not switched off in it. */
+export const onIn = (set: SkillSet) => set.skills.filter((s) => !isOffAt(s.at));
 export const wordsOf = (skills: readonly Skill[]) => skills.reduce((n, s) => n + s.lineWords, 0);
 
 export const figure = (n: number) => n.toLocaleString();
@@ -210,40 +294,3 @@ export function sentences(box: Toolbox, most = 3): string[] {
   const all = Array.from({ length: turns }, (_, i) => said.flatMap((s) => s[i] ?? [])).flat();
   return [...new Set(all)].slice(0, most);
 }
-
-/** A file a skill uses: one beside it, a folder of them, or one it names. */
-export type Used = { kind: "file" | "run"; name: string; how: string };
-
-/** Files in a folder of their own stand as that folder once they are more than this. */
-const APART = 2;
-
-export function usedBy(skill: Skill): Used[] {
-  const folders = new Map<string, typeof skill.beside>();
-  const alone: Used[] = [];
-  for (const file of skill.beside) {
-    const folder = file.path.includes("/") ? (file.path.split("/")[0] ?? "") : "";
-    if (folder) folders.set(folder, [...(folders.get(folder) ?? []), file]);
-    else alone.push(asUsed(file));
-  }
-  const beside = [...folders].flatMap(([folder, files]): Used[] => {
-    if (files.length <= APART) return files.map(asUsed);
-    const helpers = files.filter((f) => f.helper).length;
-    return [
-      {
-        kind: helpers === files.length ? "run" : "file",
-        name: `${folder}/`,
-        how: `${helpers === files.length ? plural(helpers, "helper") : plural(files.length, "file")} beside it`,
-      },
-    ];
-  });
-  return [
-    ...alone,
-    ...beside,
-    ...skill.names.map((name): Used => ({ kind: "file", name, how: "named in its text" })),
-  ];
-}
-const asUsed = (file: Skill["beside"][number]): Used => ({
-  kind: file.helper ? "run" : "file",
-  name: file.path.split("/").pop() ?? file.path,
-  how: file.helper ? "a helper beside it" : "beside it",
-});

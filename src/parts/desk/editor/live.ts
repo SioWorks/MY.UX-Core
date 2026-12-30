@@ -125,6 +125,19 @@ function decorate(view: EditorView): DecorationSet {
             hide(close, node.to);
             return false;
           }
+          case "HTMLTag": {
+            // a picture for light and for dark, as GitHub wants it written: its words, as above
+            const tag = state.doc.sliceString(node.from, node.to);
+            if (!/^<\/?(?:picture|source|img)\b/i.test(tag)) return;
+            const said = /^<img\b[^>]*?\salt="([^"]+)"/i.exec(tag);
+            if (!said?.[1]) return hide(node.from, node.to);
+            const close = node.from + said[0].length - 1;
+            const open = close - said[1].length;
+            hide(node.from, open);
+            out.push(Decoration.mark({ class: "cm-md-picture" }).range(open, close));
+            hide(close, node.to);
+            return;
+          }
           case "Link": {
             const text = state.doc.sliceString(node.from, node.to);
             const link = linksIn(text)[0];

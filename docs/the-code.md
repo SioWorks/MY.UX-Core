@@ -25,11 +25,11 @@ And two that belong to more than one: `src/shared/` — what the engine and the 
 | `notes/` | the brains: read, saved, moved, searched, watched; the foundation; what MY.UX wrote by itself, how each note was last seen, and how long each is |
 | `github/` | the repositories: fetched, committed, pushed, checked, released, and what GitHub knows of them |
 | `ai/` | the person's own AIs: the keys' safe, and each question that is asked |
-| `skills/` | the person's own skills, read, made and switched on; what lies on the computer for Claude |
+| `skills/` | the person's own skills, read, made and switched on; what lies on the computer for Claude, and what is in it; what is taken from GitHub, found, looked at, held, and what is new in it; what lies loose, and what becomes one's own |
 | `programs/` | the programs of the person's own that are asked: git, gh, and Claude's own |
 | `itself/` | MY.UX itself: a newer version, the workshop, started again while it is worked on |
 
-**Which may lean on which:** `disk/` and `programs/` on nothing here; `notes/` and `ai/` on `disk/`; `home/` on `notes/`, for a new home is given its foundation; `skills/` on `disk/`, `programs/` and `notes/`; `github/` and `itself/` on those before them; `bridge/` on all, and nothing on `bridge/`.
+**Which may lean on which:** `disk/` and `programs/` on nothing here; `notes/` and `ai/` on `disk/`; `home/` on `notes/`, for a new home is given its foundation; `github/` and `itself/` on those before them; `skills/` on `disk/`, `programs/`, `notes/` and `github/`; `bridge/` on all, and nothing on `bridge/`.
 
 ## The shell, `src/renderer/src/`
 

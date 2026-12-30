@@ -1,0 +1,30 @@
+name: Something doesn't work
+description: MY.UX does something wrong, or nothing at all.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, step by step, and what you expected instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your system
+      options: [macOS, Windows, Linux]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Your version of MY.UX
+      description: Click the name MY.UX at the top. The version is in the menu.
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Lines from the terminal, or a screenshot. Everyone can read this, so make sure there are no private notes, names or keys in it.

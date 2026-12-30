@@ -1,0 +1,16 @@
+name: An idea
+description: Something MY.UX could do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: wish
+    attributes:
+      label: What would you like to do?
+      description: And what stops you today, or how you do it now.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How could it work?
+      description: Only if you have something in mind already.

@@ -76,10 +76,10 @@ export async function mySkills(home: string, own: string, around?: Around): Prom
     found.push({
       ...(read ?? {
         name: folder,
+        at: folder,
         line: "",
         lineWords: 0,
         words: 0,
-        steps: [],
         names: [],
         programs: [],
         wants: [],

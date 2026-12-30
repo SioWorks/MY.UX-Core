@@ -18,7 +18,7 @@ const aiOf = (id: SkillAi) => SKILL_AIS.find((a) => a.id === id);
 /** The AIs a switch is offered for: those on this computer. */
 export const aisOf = (box: Toolbox) => SKILL_AIS.filter(({ id }) => box.here.includes(id));
 
-function Toggle({
+export function Toggle({
   on,
   name,
   title,
@@ -111,6 +111,32 @@ export function SkillSwitch({
 export function SetSwitch({ set, box, words }: { set: SkillSet; box: Toolbox; words?: boolean }) {
   const { skills } = usePart();
   const { again } = useToolbox();
+  const { held } = set;
+  if (held)
+    return aisOf(box).map(({ id, name, place }) => {
+      const where = `~/${place}/${id === "claude" ? held.box : "…"}`;
+      if (held.on[id] === "taken")
+        return (
+          <small key={id} className="toolbox-taken" title={where}>
+            Something else has its name there for {name}
+          </small>
+        );
+      const isOn = held.on[id] === "on";
+      return (
+        <Toggle
+          key={id}
+          on={isOn}
+          name={`${set.name}, on for ${name}`}
+          title={isOn ? `Takes the shortcut ${where} away` : `Puts a shortcut at ${where}`}
+          words={words ? (isOn ? `On for ${name}` : `Off for ${name}`) : undefined}
+          onPress={async () => {
+            const r = await skills?.box(held.box, id, !isOn);
+            again();
+            return r && !r.ok ? REFUSED[r.reason] : null;
+          }}
+        />
+      );
+    });
   if (set.where === "account") return null;
   if (!box.program) return null;
   return (
@@ -122,6 +148,41 @@ export function SetSwitch({ set, box, words }: { set: SkillSet; box: Toolbox; wo
         const r = await skills?.plugin(set.id, !set.enabled);
         again();
         return r && !r.ok ? "Claude's program did not do it." : null;
+      }}
+    />
+  );
+}
+
+/** One part of what was taken from GitHub, on or off within its folder. */
+export function PartSwitch({
+  set,
+  part,
+  name,
+  on,
+  words,
+}: {
+  set: SkillSet;
+  part: string;
+  name: string;
+  on: boolean;
+  words?: boolean;
+}) {
+  const { skills } = usePart();
+  const { again } = useToolbox();
+  const { held } = set;
+  if (!held) return null;
+  return (
+    <Toggle
+      on={on}
+      name={`${name}, on in ${set.name}`}
+      title={
+        on ? `Puts it into borrowed/${held.box}/off` : `Takes it out of borrowed/${held.box}/off`
+      }
+      words={words ? (on ? "On" : "Off") : undefined}
+      onPress={async () => {
+        const r = await skills?.part(held.box, part, !on);
+        again();
+        return r && !r.ok ? REFUSED[r.reason] : null;
       }}
     />
   );

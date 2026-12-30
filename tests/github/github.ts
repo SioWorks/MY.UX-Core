@@ -129,16 +129,24 @@ export async function madeUpGitHub() {
     /** Puts a repository there, with these files in one commit. */
     put(repository: string, files: Record<string, string | Buffer>): void {
       const work = mkdtempSync(path.join(root, "work-"));
-      git(work, "init", "-q", "-b", "main");
       for (const [name, what] of Object.entries(files)) {
         mkdirSync(path.dirname(path.join(work, name)), { recursive: true });
         writeFileSync(path.join(work, name), what);
       }
+      this.putFolder(repository, work);
+      rmSync(work, { recursive: true, force: true });
+    },
+    /** The same for a folder as it lies, shortcuts and all. */
+    putFolder(repository: string, work: string): void {
+      git(work, "init", "-q", "-b", "main");
       git(work, "add", "-A");
       git(work, "commit", "-q", "-m", "The first");
       mkdirSync(path.dirname(path.join(root, repository)), { recursive: true });
       git(root, "clone", "-q", "--bare", work, `${repository}.git`);
-      rmSync(work, { recursive: true, force: true });
+      // as GitHub does, it hands out any state it is asked for by its number
+      git(path.join(root, `${repository}.git`), "config", "uploadpack.allowAnySHA1InWant", "true");
+      // and only what is asked for of it
+      git(path.join(root, `${repository}.git`), "config", "uploadpack.allowFilter", "true");
     },
     /** One more commit there, as from another computer. */
     goOn(repository: string, files: Record<string, string>, words = "One more"): void {

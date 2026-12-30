@@ -1,6 +1,6 @@
 # The update
 
-**"Check for updates", under MY.UX's name in the bar** — take A of three, *the name*. A new release is a press away: MY.UX closes, brings itself up to date and opens again. The home is not touched.
+**"Check for updates", under MY.UX's name in the bar**. A new release is a press away: MY.UX closes, brings itself up to date and opens again. The home is not touched.
 
 ## What the person sees
 

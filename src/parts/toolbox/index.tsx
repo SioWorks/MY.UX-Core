@@ -4,19 +4,22 @@ import { ToolboxPicture } from "./Picture";
 import { Sign } from "./signs";
 import { ToolboxTile, useToolboxPieces } from "./Tile";
 import { ToolboxMenu, ToolboxNow } from "./ToolboxMenu";
+import { ToolboxBadge } from "./waits";
 import "./toolbox.css";
+import "./find.css";
 
-// THE TOOLBOX, a module with a tab of its own: what an AI knows and can beside its rules — skills,
-// plugs, plugins — on shelves, how they hang together, and each one's switch.
+// THE TOOLBOX, a module with a tab of its own: what an AI goes by, knows and can — rules, skills,
+// connectors, plugins — in layers from a kind down to its words, and each one's switch.
 export default definePart({
   Tile: ToolboxTile,
   sizes: ["m", "l", "s"],
   usePieces: useToolboxPieces,
   Menu: ToolboxMenu,
   Now: ToolboxNow,
-  pages: [{ id: "shelves", title: "The shelves", Page: ToolboxPage }],
+  Badge: ToolboxBadge,
+  pages: [{ id: "layers", title: "The layers", Page: ToolboxPage }],
   module: {
-    what: "What your AI knows and can: skills, plugs and plugins.",
+    what: "What your AI knows and can: skills, connectors and plugins.",
     room: "skills",
     guide: [
       {
@@ -37,7 +40,19 @@ export default definePart({
       },
       {
         title: "See what else is there",
-        text: "Plugs, through which an AI uses other programs, and plugins, which bring skills and plugs along. Each with what it costs at every start.",
+        text: "Connectors, through which an AI uses other programs, and plugins, which bring skills, connectors and more in one box. Each with what it costs at every start.",
+      },
+      {
+        title: "Take one from GitHub",
+        text: "Paste its link or find it by a word, read it first, and take only what you want. It lies in your home, in borrowed/, and stays as you took it. What runs by itself is left out.",
+      },
+      {
+        title: "See what is new in it",
+        text: "MY.UX tells you when a part you took is another on GitHub. Read what changed, line by line, then take it or stay with what you have.",
+      },
+      {
+        title: "Read what is in it",
+        text: "Every file of a skill or a plugin, what a connector can do, and what a plugin runs by itself. Only to read; your own you write in the Desk.",
       },
     ],
     stays:

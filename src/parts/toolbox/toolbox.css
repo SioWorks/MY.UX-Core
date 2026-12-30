@@ -1,18 +1,42 @@
-/* THE TOOLBOX — the kit's values, and two colours of its own: violet is a skill, green is a plug, here and
-   nowhere else. Told apart by every eye, and by their form as well: a skill is a key, a plug a capsule.
-   White writing reads on the green, 4.8 to 1. */
+/* THE TOOLBOX — the kit's values, and a colour for each kind, here and nowhere else: grey for the rules,
+   violet a skill, green a connector, blue a plugin. Told apart by every eye, and by their form as well: a
+   skill is a key, a connector a capsule, a plugin a box. White writing reads on the green, 4.8 to 1. */
 .toolbox-page,
 .toolbox-tile,
 .toolbox-picture {
+  --rule: #6b6b70;
   --skill: #7a4be0;
   --on-skill: #fff;
-  --plug: #09816b;
-  --plug-line: #09816b;
+  --connector: #09816b;
+  --plugin: #1c69b8;
+  /* how much of its colour a layer has, and the one that is pressed */
+  --tint: 9%;
+  --held: 34%;
 }
 :root[data-mode="dark"] :is(.toolbox-page, .toolbox-tile, .toolbox-picture) {
+  --rule: #8b8b92;
   --skill: #9a6cf5;
   --on-skill: #141316;
-  --plug-line: #16a394;
+  --connector: #16a394;
+  --plugin: #4d9de9;
+  --tint: 11%;
+  --held: 42%;
+}
+.toolbox-page [data-kind="rules"],
+.toolbox-picture [data-kind="rules"] {
+  --k: var(--rule);
+}
+.toolbox-page [data-kind="skills"],
+.toolbox-picture [data-kind="skills"] {
+  --k: var(--skill);
+}
+.toolbox-page [data-kind="connectors"],
+.toolbox-picture [data-kind="connectors"] {
+  --k: var(--connector);
+}
+.toolbox-page [data-kind="plugins"],
+.toolbox-picture [data-kind="plugins"] {
+  --k: var(--plugin);
 }
 .toolbox-page {
   flex: 1;
@@ -127,292 +151,313 @@
   background: var(--mx-soft);
 }
 
-/* the shelves, and beside them what is looked at: wider for a skill */
+.toolbox-svg {
+  flex: none;
+}
+
+/* the layers, each a step to the right; between them room for the colour that runs on */
 .toolbox-ground {
+  --gap: 26px;
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 292px;
-  gap: 14px;
-  transition: grid-template-columns var(--mx-move) var(--mx-spring);
+  grid-template-columns: 188px minmax(0, 262px) minmax(0, 1fr);
+  column-gap: var(--gap);
 }
-.toolbox-ground[data-wide] {
-  grid-template-columns: minmax(0, 1fr) 420px;
+.toolbox-ground[data-deep] {
+  grid-template-columns: 188px minmax(0, 254px) minmax(0, 282px) minmax(0, 1fr);
 }
-.toolbox-shelves,
-.toolbox-side {
+.toolbox-layer {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.toolbox-list,
+.toolbox-inside {
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--mx-radius);
+  background: color-mix(in srgb, var(--k) var(--tint), var(--mx-card));
+}
+.toolbox-read {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--mx-radius);
+  background: var(--mx-card);
+  color: var(--mx-text);
+}
+.toolbox-scroll {
+  flex: 1;
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  scrollbar-width: thin;
-  border-radius: var(--mx-radius);
-  background: var(--mx-card);
+  scrollbar-width: none;
 }
-.toolbox-shelves {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  container: shelves / inline-size;
+.toolbox-list > .toolbox-scroll,
+.toolbox-inside > .toolbox-scroll {
+  padding: 10px 9px 12px;
+  animation: toolbox-in var(--mx-move) ease-out;
+}
+@keyframes toolbox-in {
+  from {
+    opacity: 0;
+  }
 }
 
-/* a kind: its sign in its colour, its name, how an AI comes to it */
+/* the colour of what is pressed runs on into the next layer */
+.toolbox-pours {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.toolbox-pours > path {
+  fill: color-mix(in srgb, var(--k) var(--held), var(--mx-card));
+  opacity: 0;
+  transition:
+    d var(--mx-move) var(--mx-spring),
+    opacity var(--mx-fast),
+    fill var(--mx-move);
+}
+.toolbox-pours > path[data-shown] {
+  opacity: 1;
+}
+
+/* the four kinds */
+.toolbox-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  container: kinds / size;
+}
 .toolbox-kind {
+  appearance: none;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template: "name name" 1fr "many said" auto / auto minmax(0, 1fr);
+  align-items: end;
+  gap: 4px 10px;
+  padding: 13px 14px 12px;
+  border: 2px solid transparent;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--k) calc(var(--tint) * 1.7), var(--mx-card));
+  color: var(--mx-ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--mx-move),
+    border-color var(--mx-move);
+}
+.toolbox-kind:hover {
+  border-color: color-mix(in srgb, var(--k) 45%, var(--mx-card));
+}
+.toolbox-kind[data-now] {
+  border-color: var(--k);
+  background: color-mix(in srgb, var(--k) var(--held), var(--mx-card));
+}
+.toolbox-kind-name {
+  grid-area: name;
+  align-self: start;
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  margin: 0;
-  font: 650 18px / 1.2 var(--mx-face-text);
+  font: 660 17px / 1.2 var(--mx-face-text);
   letter-spacing: -0.01em;
-  color: var(--mx-ink);
-  white-space: nowrap;
 }
-.toolbox-kind > small {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding-top: 2px;
-  font: 400 12.5px var(--mx-face-text);
-  letter-spacing: 0;
-  color: var(--mx-dim);
-}
-.toolbox-kind-sign {
+.toolbox-sign {
   flex: none;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
+  width: 31px;
+  height: 31px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--k) 88%, #000);
   color: #fff;
-  background: color-mix(in srgb, #6b6b70 88%, var(--mx-card));
 }
-[data-kind="skills"] > .toolbox-kind-sign {
-  background: var(--skill);
+.toolbox-kind-many {
+  grid-area: many;
+  font: 690 34px / 1 var(--mx-face-text);
+  letter-spacing: -0.03em;
 }
-[data-kind="plugs"] > .toolbox-kind-sign {
-  background: var(--plug);
-}
-.toolbox-kind-end {
-  margin-left: auto;
-  font: 500 12.5px var(--mx-face-label);
-  letter-spacing: 0;
+.toolbox-kind-said {
+  grid-area: said;
+  font: 400 12.5px / 1.35 var(--mx-face-text);
   color: var(--mx-dim);
+  text-align: right;
 }
-
-/* the rules, over all */
-.toolbox-rules {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 11px 10px 13px;
-  border-radius: var(--mx-radius-inner);
-  background: color-mix(in srgb, var(--mx-dim) 12%, var(--mx-card));
-}
-.toolbox-rules > .toolbox-kind {
-  margin-right: auto;
-}
-.toolbox-rule {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 35px;
-  padding: 0 13px;
-  border: 0;
-  border-radius: 11px;
-  background: var(--mx-card);
-  color: var(--mx-dim);
-  font: 500 12px var(--mx-face-label);
-  cursor: pointer;
-  transition: background var(--mx-fast);
-}
-.toolbox-rule:disabled {
-  cursor: default;
-}
-.toolbox-rule:hover:enabled {
-  background: var(--mx-soft);
-}
-.toolbox-rule-name {
-  font: 600 12.5px var(--mx-face-text);
+.toolbox-kind[data-now] > .toolbox-kind-said {
   color: var(--mx-ink);
 }
+/* low, the number stands beside the name */
+@container kinds (height < 430px) {
+  .toolbox-kind {
+    grid-template: "name many" 1fr / minmax(0, 1fr) auto;
+    align-items: center;
+    padding-block: 4px;
+  }
+  .toolbox-kind-name {
+    align-self: center;
+  }
+  .toolbox-kind-many {
+    font-size: 22px;
+  }
+  .toolbox-kind-said {
+    display: none;
+  }
+}
 
-/* two lanes, and the rows across them */
-.toolbox-lanes {
-  --row: 40px;
-  --name: 140px;
-  --lane-skills: color-mix(in srgb, var(--skill) 13%, var(--mx-card));
-  --lane-plugs: color-mix(in srgb, var(--plug-line) 14%, var(--mx-card));
-  --plugs: minmax(0, 0.8fr);
-  position: relative;
-  flex: 1 0 auto;
+/* what there is, row by row */
+.toolbox-group-head {
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
-  padding-bottom: 6px;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 6px 9px 2px;
 }
-.toolbox-heads,
-.toolbox-shelf {
-  display: grid;
-  grid-template-columns: var(--name) minmax(0, 1fr) var(--plugs);
-  column-gap: 8px;
-}
-/* the lanes themselves: the heads' two columns, drawn down to the bottom */
-.toolbox-heads > .toolbox-kind {
-  position: relative;
-  min-height: 50px;
-  padding: 0 12px;
-  border-radius: var(--mx-radius-inner) var(--mx-radius-inner) 0 0;
-  background: var(--lane-skills);
-}
-.toolbox-heads > :last-child {
-  background: var(--lane-plugs);
-}
-.toolbox-heads > span {
-  background: var(--mx-card);
-}
-/* nor through the gaps between them */
-.toolbox-heads > .toolbox-kind::before {
-  content: "";
-  position: absolute;
-  inset: 0 100% 0 -8px;
-  background: var(--mx-card);
-}
-.toolbox-lanes::before,
-.toolbox-lanes::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: var(--mx-radius-inner);
-}
-.toolbox-lanes::before {
-  left: calc(var(--name) + 8px);
-  width: calc((100% - var(--name) - 16px) / 1.8);
-  background: var(--lane-skills);
-}
-.toolbox-lanes::after {
-  right: 0;
-  width: calc((100% - var(--name) - 16px) / 1.8 * 0.8);
-  background: var(--lane-plugs);
-}
-.toolbox-lanes > section {
-  position: relative;
-  z-index: 1;
-}
-/* what a lane is stays in view while its rows pass under it */
-.toolbox-heads {
-  position: sticky;
-  /* up to the edge, over the room round the shelves */
-  top: -12px;
-  z-index: 2;
-}
-.toolbox-where {
-  display: grid;
-  grid-template-columns: var(--name) minmax(0, 1fr) var(--plugs);
-  align-items: end;
-  column-gap: 8px;
-  margin-bottom: 2px;
-}
-.toolbox-where > .mx-button {
-  justify-self: end;
-  min-height: 26px;
-  margin-right: 12px;
-  padding: 1px 12px;
-  background: var(--mx-card);
-  font-size: 12.5px;
-}
-.toolbox-where > h3 {
-  margin: 0 0 0 10px;
-  white-space: nowrap;
-  font: 500 12.5px / 1.5 var(--mx-face-text);
+.toolbox-group-name {
+  flex: 1;
+  margin: 0;
+  font: 550 12.5px var(--mx-face-text);
   color: var(--mx-dim);
 }
-.toolbox-lanes ul {
-  display: grid;
-  gap: 5px;
+.toolbox-row-end {
+  flex: none;
+  font: 500 12.5px var(--mx-face-text);
+  font-variant-numeric: tabular-nums;
+  color: var(--mx-dim);
+}
+.toolbox-group-head > .mx-button {
+  min-height: 26px;
+  padding: 1px 12px;
+  font-size: 12.5px;
+}
+.toolbox-rows {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.toolbox-shelf {
-  align-items: center;
-  min-height: var(--row);
-  border-radius: 13px;
-  transition:
-    min-height var(--mx-move) var(--mx-spring),
-    opacity var(--mx-fast);
-}
-.toolbox-shelf[data-many] {
-  min-height: calc(var(--row) + 17px);
-}
-/* a plugin is a frame round what came together */
-.toolbox-shelf[data-plugin] {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mx-ink) 32%, var(--mx-card));
-}
-.toolbox-shelf[data-here] {
-  box-shadow: inset 0 0 0 2px var(--mx-ink);
-}
-.toolbox-shelf-name {
-  appearance: none;
-  align-self: stretch;
+.toolbox-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  border-radius: 10px;
+}
+.toolbox-row-go,
+.toolbox-row-still {
+  appearance: none;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
-  padding: 0 4px 0 11px;
+  min-height: 30px;
+  padding: 3px 9px;
   border: 0;
-  border-radius: 13px;
+  border-radius: 10px;
   background: none;
   color: var(--mx-ink);
-  font: 400 14px var(--mx-face-text);
+  font: 540 13.5px / 1.3 var(--mx-face-text);
   text-align: left;
+}
+.toolbox-row-still {
+  color: var(--mx-dim);
+}
+.toolbox-row-go {
   cursor: pointer;
 }
-.toolbox-shelf-name > svg {
-  flex: none;
+.toolbox-folder {
+  margin: 0;
 }
-.toolbox-shelf-title {
+/* a long folder's name stays in sight, and with it the way to close it */
+.toolbox-scroll > .toolbox-group > .toolbox-folder {
+  position: sticky;
+  top: -10px;
+  z-index: 1;
+  background: color-mix(in srgb, var(--k) var(--tint), var(--mx-card));
+}
+.toolbox-row:has(> .toolbox-row-go):hover {
+  background: color-mix(in srgb, var(--k) calc(var(--tint) * 1.9), var(--mx-card));
+}
+/* a folder: what came from one place, or lies together; its rows stand in under it */
+.toolbox-folder > .toolbox-row-go {
+  min-height: 34px;
+  font-weight: 600;
+}
+.toolbox-caret {
+  flex: none;
+  width: 0;
+  height: 0;
+  margin-inline: 1px 0;
+  border: 4px solid transparent;
+  border-left: 5px solid currentColor;
+  border-right: 0;
+  opacity: 0.6;
+  transition: transform var(--mx-fast);
+}
+[aria-expanded="true"] > .toolbox-caret {
+  transform: rotate(90deg);
+}
+.toolbox-unfolds {
+  display: grid;
+  padding-left: 17px;
+  animation: toolbox-unfold var(--mx-move) var(--mx-spring);
+}
+.toolbox-unfolds > .toolbox-rows {
+  min-height: 0;
+  min-width: 0;
+  animation: toolbox-clip var(--mx-move);
+}
+/* only while it unfolds: a pressed row reaches over its folder's side */
+@keyframes toolbox-clip {
+  from,
+  to {
+    overflow: clip;
+  }
+}
+@keyframes toolbox-unfold {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+  }
+}
+
+/* pressed, a row reaches the side of its layer, where its colour runs on */
+.toolbox-list .toolbox-row[data-now],
+.toolbox-inside .toolbox-row[data-now] {
+  margin-right: -9px;
+  padding-right: 9px;
+  border-radius: 10px 0 0 10px;
+  background: color-mix(in srgb, var(--k) var(--held), var(--mx-card));
+}
+.toolbox-row[data-now] .toolbox-row-end {
+  color: var(--mx-ink);
+}
+.toolbox-row-name {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 600;
 }
-.toolbox-runs {
-  flex: none;
-  display: grid;
+/* where there are few, they stand larger */
+.toolbox-ground:not([data-kind="skills"]) > .toolbox-list .toolbox-row-go {
+  min-height: 42px;
+  font-size: 14.5px;
+  font-weight: 620;
+}
+/* what runs without being asked is what one wants to know of first */
+.toolbox-row[data-tone="runs"]:not([data-now]) > .toolbox-row-go,
+.toolbox-row[data-tone="runs"]:not([data-now]) .toolbox-row-end {
   color: var(--mx-now);
-}
-.toolbox-lane-skills,
-.toolbox-lane-plugs {
-  align-self: stretch;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  padding: 0 12px;
-}
-.toolbox-lane-skills {
-  gap: 3px;
-}
-.toolbox-shelf[data-dense] > .toolbox-lane-skills {
-  flex-wrap: wrap;
-}
-.toolbox-lane-plugs {
-  flex-wrap: wrap;
-  gap: 3px;
-  padding-block: 4px;
-}
-.toolbox-shelf small {
-  font: 400 12.5px var(--mx-face-text);
-  color: var(--mx-dim);
-}
-.toolbox-off {
-  margin-left: 8px;
 }
 
 /* a skill is a key: quiet, bright once it was opened, hollow while it is off */
@@ -426,9 +471,7 @@
   border: 1.5px solid transparent;
   border-radius: 3.5px;
   background: color-mix(in srgb, var(--skill) 46%, var(--mx-card));
-  transition:
-    background var(--mx-fast),
-    transform var(--mx-move) var(--mx-spring);
+  transition: background var(--mx-fast);
 }
 .toolbox-key[data-opened] {
   background: var(--skill);
@@ -440,216 +483,116 @@
   border-color: color-mix(in srgb, var(--skill) 70%, var(--mx-card));
   background: none;
 }
-button.toolbox-key {
-  cursor: pointer;
-}
-button.toolbox-key:hover {
-  background: var(--skill);
-  transform: translateY(-2px);
-}
-.toolbox-only {
-  appearance: none;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 0;
-  margin-left: 7px;
-  border: 0;
-  background: none;
-  color: var(--mx-ink);
-  font: 600 13.5px var(--mx-face-text);
-  cursor: pointer;
-}
-/* a plug is a capsule: full once it is set up, dashed while something is missing; a program has a plain one */
-.toolbox-chip {
-  flex: none;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0 8px;
-  border: 1.5px solid var(--plug-line);
-  border-radius: var(--mx-round);
-  color: var(--mx-ink);
-  font: 550 12px / 20px var(--mx-face-text);
-  white-space: nowrap;
-  transition: opacity var(--mx-fast);
-}
-.toolbox-chip[data-state="ready"] {
-  border-color: var(--plug);
-  background: var(--plug);
-  color: #fff;
-}
-.toolbox-chip[data-state="missing"] {
-  border-style: dashed;
-}
-.toolbox-chip[data-state="program"] {
-  border-color: color-mix(in srgb, var(--mx-dim) 55%, var(--mx-card));
-}
-
-/* a row opened: each skill on a line, and on the same line what it can reach */
-.toolbox-drawer {
-  grid-column: 1 / -1;
-  overflow: hidden;
-  animation: toolbox-open var(--mx-move) var(--mx-spring);
-}
-.toolbox-shelf > .toolbox-drawer {
-  grid-template-columns: subgrid;
-  gap: 0 8px;
-  padding-bottom: 8px;
-}
-@keyframes toolbox-open {
-  from {
-    opacity: 0;
-    max-height: 0;
-  }
-  to {
-    max-height: 420px;
-  }
-}
-.toolbox-drawer > li {
-  grid-column: 2 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: center;
-  min-height: 27px;
-  border-radius: 9px;
-}
-.toolbox-drawer > li > * {
-  padding: 2px 12px;
-}
-.toolbox-drawer-one {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-}
-.toolbox-drawer > [data-now] {
-  background: color-mix(in srgb, var(--mx-ink) 11%, transparent);
-}
-.toolbox-drawer-skill {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-  overflow: hidden;
-  padding: 2px 3px;
-  border: 0;
-  background: none;
-  color: var(--mx-ink);
-  font: 600 13.5px / 1.4 var(--mx-face-text);
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.toolbox-drawer-skill:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.toolbox-drawer-skill.more {
-  color: var(--mx-dim);
-  font-weight: 500;
-}
-.toolbox-drawer-skill > i {
+.toolbox-row .toolbox-key,
+.toolbox-legend .toolbox-key,
+.toolbox-picture .toolbox-key {
   flex: none;
   width: 8px;
-  height: 14px;
+  height: 15px;
+  /* room for the ring of one that was opened, so that all names stand in one line */
+  margin-inline: 2.5px;
+}
+/* a connector is a capsule: full once it is set up, dashed while something is missing, plain where nobody says */
+.toolbox-cap {
+  flex: none;
+  width: 17px;
+  height: 11px;
+  border: 1.5px solid var(--connector);
+  border-radius: var(--mx-round);
+}
+.toolbox-cap[data-state="ready"] {
+  background: var(--connector);
+}
+.toolbox-cap[data-state="missing"] {
+  border-style: dashed;
 }
 
-.toolbox-reach {
+/* the last layer: the words */
+.toolbox-read-head {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 9px;
-  min-width: 0;
-}
-.toolbox-reach span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.toolbox-reach .toolbox-chip {
-  display: block;
-  font-size: 11.5px;
-  line-height: 17px;
-}
-
-/* the wires, while nothing is pressed */
-.toolbox-wires {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-  fill: none;
-  stroke: var(--plug-line);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  animation: toolbox-in var(--mx-move) ease-out var(--mx-move) backwards;
-}
-@keyframes toolbox-in {
-  from {
-    opacity: 0;
-  }
-}
-
-/* beside the shelves: what is looked at, in words */
-.toolbox-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
   gap: 10px;
-  padding: 20px 22px;
-  color: var(--mx-text);
+  min-height: 52px;
+  padding: 7px 10px 7px 20px;
+  border-bottom: 1px solid var(--mx-line);
+  color: var(--mx-ink);
 }
-.toolbox-side p {
+.toolbox-read-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin: 0;
-  font: 400 14.5px / 1.5 var(--mx-face-text);
+  font: 640 15px var(--mx-face-text);
 }
-.toolbox-side b {
+.toolbox-read-name > small {
+  margin-left: 10px;
+  font: 400 12.5px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-read-head > .mx-button {
+  flex: none;
+  min-height: 34px;
+  padding: 5px 14px;
+  font-size: 13px;
+}
+.toolbox-words {
+  padding: 18px 24px 26px;
+  scrollbar-width: thin;
+  animation: toolbox-in var(--mx-move) ease-out;
+}
+.toolbox-words > p {
+  max-width: 74ch;
+  margin: 0 0 12px;
+  font: 400 15px / 1.55 var(--mx-face-text);
+}
+.toolbox-words b {
   font-weight: 650;
   color: var(--mx-ink);
 }
-.toolbox-side h2 {
-  margin: 0;
-  font: 650 19px / 1.25 var(--mx-face-text);
-  letter-spacing: -0.01em;
+.toolbox-words-name {
   color: var(--mx-ink);
-  overflow-wrap: anywhere;
+  margin: 0 0 10px;
+  font: 660 20px / 1.25 var(--mx-face-text);
+  letter-spacing: -0.01em;
 }
-.toolbox-side small {
+.toolbox-words small {
   font: 400 13px var(--mx-face-text);
   color: var(--mx-dim);
 }
-.toolbox-side-head {
+.toolbox-words > .mx-md {
+  max-width: 78ch;
+  overflow-wrap: anywhere;
+}
+.toolbox-words > .toolbox-line {
+  margin-bottom: 18px;
+  padding: 11px 15px;
+  border-radius: var(--mx-radius-small);
+  background: color-mix(in srgb, var(--k) calc(var(--tint) * 1.5), var(--mx-card));
+  font-size: 14px;
+}
+.toolbox-source {
+  margin: 0;
+  font: 400 12.5px / 1.65 var(--mx-face-label);
+  color: var(--mx-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.toolbox-words > .toolbox-cut {
+  margin-top: 14px;
+  color: var(--mx-dim);
+}
+.toolbox-words > .toolbox-no {
+  max-width: none;
+  font-size: 14px;
+}
+.toolbox-start {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 4px;
+  flex-direction: column;
 }
-.toolbox-side-sign {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  color: #fff;
-  background: var(--skill);
-}
-.toolbox-side-sign[data-kind="plugs"] {
-  background: var(--plug);
-}
-.toolbox-side-sign[data-kind="plugin"] {
-  border: 2px solid var(--mx-ink);
-  background: none;
-  color: var(--mx-ink);
-}
-.toolbox-side > .toolbox-figure {
+.toolbox-words > .toolbox-figure {
   font: 680 46px / 1 var(--mx-face-text);
   letter-spacing: -0.035em;
   color: var(--mx-ink);
@@ -674,138 +617,114 @@ button.toolbox-key:hover {
 .toolbox-share > [data-kind="skills"] {
   background: var(--skill);
 }
+.toolbox-words > .toolbox-share {
+  flex: none;
+  max-width: 520px;
+  margin-bottom: 14px;
+}
 .toolbox-legend {
-  align-self: stretch;
-  display: grid;
-  gap: 9px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
   margin: auto 0 0;
-  padding: 14px 0 0;
+  padding: 16px 0 0;
   border-top: 1px solid var(--mx-line);
   list-style: none;
   font: 400 13px var(--mx-face-text);
   color: var(--mx-dim);
 }
-.toolbox-legend > li {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
+.toolbox-legend-one {
+  display: flex;
   align-items: center;
+  gap: 10px;
 }
-.toolbox-legend .toolbox-key {
-  width: 8px;
-  margin-left: 6px;
+
+/* what a plugin runs by itself */
+.toolbox-run-when {
+  margin: 6px 0;
+  font: 650 16px var(--mx-face-text);
+  color: var(--mx-ink);
 }
-.toolbox-legend .toolbox-chip {
-  width: 20px;
-  height: 14px;
+.toolbox-run-list {
+  margin: 0 0 18px;
   padding: 0;
+  list-style: none;
 }
-.toolbox-frame {
-  width: 21px;
-  height: 15px;
-  border-radius: 5px;
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mx-ink) 45%, var(--mx-card));
+.toolbox-run {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 34px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--mx-text);
+  text-align: left;
+}
+button.toolbox-run {
+  cursor: pointer;
+}
+button.toolbox-run:hover {
+  background: var(--mx-nest);
+}
+.toolbox-run > code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 500 13px var(--mx-face-label);
+  color: var(--mx-ink);
+}
+.toolbox-run-read {
+  margin-left: auto;
+  font: 500 13px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+
+/* what it costs, and its switch, under its text */
+.toolbox-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  min-height: 52px;
+  padding: 8px 12px 8px 24px;
+  border-top: 1px solid var(--mx-line);
+  font: 400 13px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-foot b {
+  font-weight: 650;
+  color: var(--mx-ink);
+}
+.toolbox-foot code {
+  font: 400 12px var(--mx-face-label);
+  color: var(--mx-ink);
+}
+.toolbox-foot > .toolbox-fault {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 500;
+  font-size: 13.5px;
+  color: var(--mx-needs);
+}
+.toolbox-foot-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.toolbox-foot-end > .mx-button {
+  min-height: 32px;
+  padding: 4px 13px;
+  font-size: 13px;
 }
 .toolbox-lock {
   min-height: 34px;
   padding: 5px 14px;
   font-size: 13px;
-}
-
-/* a skill, looked at */
-.toolbox-card {
-  align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.toolbox-do {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-}
-.toolbox-do > .mx-button {
-  min-height: 34px;
-  padding: 5px 14px;
-  font-size: 13px;
-}
-.toolbox-card > .toolbox-line {
-  font-size: 14px;
-  color: var(--mx-dim);
-}
-.toolbox-card > .toolbox-fault {
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--mx-needs);
-}
-.toolbox-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: step;
-}
-.toolbox-step {
-  counter-increment: step;
-  display: flex;
-  gap: 12px;
-  padding: 3px 0;
-  font: 500 14px / 1.55 var(--mx-face-text);
-  color: var(--mx-ink);
-}
-.toolbox-step::before {
-  content: counter(step);
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--mx-nest);
-  color: var(--mx-dim);
-  font: 500 11.5px / 22px var(--mx-face-label);
-  text-align: center;
-}
-.toolbox-uses {
-  display: grid;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--mx-line);
-}
-.toolbox-uses > h3 {
-  margin: 0;
-  font: 500 12.5px var(--mx-face-text);
-  color: var(--mx-dim);
-}
-.toolbox-uses > ul {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.toolbox-uses li {
-  display: grid;
-  grid-template-columns: 15px auto minmax(0, 1fr);
-  align-items: center;
-  gap: 9px;
-  font: 400 13.5px var(--mx-face-text);
-  color: var(--mx-dim);
-}
-.toolbox-uses li > * {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.toolbox-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  padding-top: 12px;
-  border-top: 1px solid var(--mx-line);
-  font: 400 13px var(--mx-face-text);
-  color: var(--mx-dim);
-}
-.toolbox-foot code {
-  font: 400 12px var(--mx-face-label);
-  color: var(--mx-ink);
 }
 
 /* the switch */
@@ -814,6 +733,9 @@ button.toolbox-key:hover {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+}
+.toolbox-row > .toolbox-switched {
+  padding-right: 8px;
 }
 .toolbox-switched > small {
   max-width: 220px;
@@ -896,60 +818,60 @@ button.toolbox-key:hover {
 /* the module's picture */
 .toolbox-picture {
   display: grid;
+  grid-template-columns: 1fr 1fr 0.9fr;
   align-content: center;
-  gap: 8px;
+  gap: 10px;
   height: 100%;
-  padding: 0 26px;
-}
-.toolbox-picture-shelf {
-  display: grid;
-  grid-template-columns: 74px minmax(0, 1fr) minmax(0, 0.8fr);
-  align-items: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 0 14px;
-  border-radius: 13px;
-  font: 600 13px var(--mx-face-text);
+  padding: 0 22px;
+  font: 600 12.5px var(--mx-face-text);
   color: var(--mx-ink);
 }
-.toolbox-picture-shelf[data-plugin] {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mx-ink) 32%, var(--mx-card));
+.toolbox-picture-kinds {
+  display: grid;
+  gap: 5px;
 }
-.toolbox-picture-lane {
+.toolbox-picture-kinds > span {
   display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--k) calc(var(--tint) * 1.7), var(--mx-card));
+}
+.toolbox-picture .toolbox-sign {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+.toolbox-picture-layer {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
+  padding: 7px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--k) var(--tint), var(--mx-card));
+}
+.toolbox-picture-layer > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+.toolbox-picture [data-now] {
+  background: color-mix(in srgb, var(--k) var(--held), var(--mx-card));
 }
 
-/* one is looked at: the others make way and step back, what they hold on one line as far as there is room */
-.toolbox-shelf[data-kin] > .toolbox-shelf-name {
-  opacity: 0.38;
-}
-.toolbox-shelf[data-kin] .toolbox-chip:not([data-led]) {
-  opacity: 0.38;
-}
-.toolbox-lanes[data-looked] {
-  --row: 30px;
-}
-.toolbox-lanes[data-looked] .toolbox-shelf:not([data-open]) {
-  min-height: var(--row);
-}
-.toolbox-lanes[data-looked] .toolbox-shelf:not([data-open]) > .toolbox-lane {
-  flex-wrap: nowrap;
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent);
-}
-.toolbox-lanes[data-looked] .toolbox-shelf:not([data-here], [data-kin], :hover) {
-  opacity: 0.38;
-}
-
-/* an AI is asked: it goes through them, one after the other */
-[data-asking] .toolbox-shelf .toolbox-key {
+/* an AI is asked: it goes through the skills, one after the other */
+[data-asking] .toolbox-row .toolbox-key {
   animation: toolbox-ask 1.4s ease-in-out infinite;
 }
-[data-asking] .toolbox-shelf .toolbox-key:nth-child(3n) {
+[data-asking] .toolbox-row:nth-child(3n) .toolbox-key {
   animation-delay: 0.25s;
 }
-[data-asking] .toolbox-shelf .toolbox-key:nth-child(3n + 1) {
+[data-asking] .toolbox-row:nth-child(3n + 1) .toolbox-key {
   animation-delay: 0.5s;
 }
 @keyframes toolbox-ask {
@@ -960,35 +882,68 @@ button.toolbox-key:hover {
   }
   25% {
     background: var(--skill);
-    transform: translateY(-3px);
+    transform: translateX(3px);
   }
 }
 
-/* where there is less room the lanes grow narrow, then what is looked at stands under the shelves */
+/* on the violet of a pressed row a quiet one would be lost */
+.toolbox-row[data-now] .toolbox-key:not([data-off]) {
+  background: var(--skill);
+}
+
+/* less room: the kinds in a row on top, the layers under them */
 @container toolbox (width < 1080px) {
-  .toolbox-kind > small {
+  .toolbox-ground,
+  .toolbox-ground[data-deep] {
+    --gap: 10px;
+    grid-template-rows: max-content minmax(0, 1fr);
+    row-gap: 10px;
+  }
+  .toolbox-ground {
+    grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
+  }
+  .toolbox-ground[data-deep] {
+    grid-template-columns: minmax(0, 0.44fr) minmax(0, 0.48fr) minmax(0, 1fr);
+  }
+  .toolbox-kinds {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    container: none;
+  }
+  .toolbox-kind {
+    grid-template: "name many" auto / minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 46px;
+    padding: 4px 12px 4px 8px;
+    border-radius: 16px;
+  }
+  .toolbox-kind-name {
+    align-self: center;
+    font-size: 15px;
+  }
+  .toolbox-kind-many {
+    font-size: 19px;
+  }
+  .toolbox-kind-said,
+  .toolbox-pours {
     display: none;
   }
-  .toolbox-ground[data-wide] {
-    grid-template-columns: minmax(0, 1fr) 340px;
-  }
-  .toolbox-lanes {
-    --name: 118px;
-  }
 }
-@container toolbox (width < 860px) {
+/* narrower still, what is read stands under what it is chosen from */
+@container toolbox (width < 720px) {
   .toolbox-ground,
-  .toolbox-ground[data-wide] {
-    display: flex;
-    flex-direction: column;
+  .toolbox-ground[data-deep] {
     overflow: auto;
+    scrollbar-width: none;
     border-radius: var(--mx-radius);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: max-content minmax(180px, 0.7fr) minmax(260px, 1fr);
   }
-  .toolbox-shelves,
-  .toolbox-side {
-    flex: none;
-    overflow: visible;
+  .toolbox-ground:not([data-deep]) > .toolbox-list,
+  .toolbox-read {
+    grid-column: 1 / -1;
   }
+  .toolbox-kind .toolbox-sign,
   .toolbox-try,
   .toolbox-again > span {
     display: none;
@@ -1002,10 +957,15 @@ button.toolbox-key:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toolbox-again[data-busy] > svg {
+  .toolbox-again[data-busy] > svg,
+  [data-asking] .toolbox-row .toolbox-key {
     animation: none;
   }
-  [data-asking] .toolbox-shelf .toolbox-key {
+  .toolbox-pours > path {
+    transition: none;
+  }
+  .toolbox-unfolds,
+  .toolbox-unfolds > .toolbox-rows {
     animation: none;
   }
 }

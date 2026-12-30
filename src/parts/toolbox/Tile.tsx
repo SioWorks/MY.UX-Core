@@ -5,11 +5,13 @@ import {
   isOn,
   type Known,
   MINE,
+  onIn,
   placeOf,
   plural,
   type Shelf,
   type Shown,
   shelvesOf,
+  shownOf,
   useToolbox,
   wordsOf,
 } from "./box";
@@ -18,9 +20,9 @@ import { SkillSwitch } from "./Switch";
 import { Sign } from "./signs";
 import "./tile.css";
 
-// THE TOOLBOX ON THE DECK: the load (take B) — all that an AI reads before the person's first word, as
+// THE TOOLBOX ON THE DECK: the load — all that an AI reads before the person's first word, as
 // fields by their weight, in three sizes. The person's own skills can stand there alone, each with its
-// switch (from take C), and so can every plugin. A press leads to its place in the page.
+// switch, and so can every plugin. A press leads to its place in the page.
 
 /** What the toolbox has for the deck: the whole load, the person's own, and every plugin that brought skills. */
 export function useToolboxPieces(): PieceOffer[] | null {
@@ -130,7 +132,7 @@ function One({
 }) {
   const [pointed, setPointed] = useState<Pointed | null>(null);
   const isOff = shelf.set ? !shelf.set.enabled : false;
-  const words = figure(wordsOf(shelf.skills));
+  const words = figure(wordsOf(shelf.set ? onIn(shelf.set) : shelf.skills));
   return (
     <div className="toolbox-tile" data-size={size} data-off={isOff || undefined}>
       <header>
@@ -177,7 +179,7 @@ const standing = (skill: MySkill) =>
 function MyOwn({ box, size, onShow }: { box: Known; size: TileSize; onShow: (at: Shown) => void }) {
   const all = box.mine;
   const some = all.slice(0, MOST[size]);
-  const make = <Button onClick={() => onShow({ of: "new" })}>+ New skill</Button>;
+  const make = <Button onClick={() => onShow({ of: "add", kind: "skills" })}>+ Add a skill</Button>;
   if (!all.length)
     return (
       <div className="toolbox-tile" data-size={size}>
@@ -218,7 +220,7 @@ function MyOwn({ box, size, onShow }: { box: Known; size: TileSize; onShow: (at:
           <button
             type="button"
             className="toolbox-tile-more"
-            onClick={() => onShow({ of: "shelf", id: MINE })}
+            onClick={() => onShow({ of: "kind", kind: "skills" })}
           >
             and {all.length - some.length} more
           </button>
@@ -249,7 +251,7 @@ export function ToolboxTile({ size, of }: { size: TileSize; of?: string }) {
   const go = (at: Pointed) => {
     if (at.of === "skill")
       show({ of: "skill", set: at.shelf.set?.id ?? null, name: nameOf(at.skill) });
-    else if (at.of === "shelf") show({ of: "shelf", id: at.shelf.id });
+    else if (at.of === "shelf") show(shownOf(at.shelf));
     else if (at.file.inside && showNote) showNote.open(at.file.path);
     else open();
   };
@@ -257,11 +259,5 @@ export function ToolboxTile({ size, of }: { size: TileSize; of?: string }) {
   if (of === MINE) return <MyOwn box={box} size={size} onShow={show} />;
   const shelf = shelvesOf(box).find((s) => s.set?.name === of && s.skills.length > 0);
   if (!shelf) return <Title>It is not there any more.</Title>;
-  return (
-    <One
-      shelf={shelf}
-      size={size}
-      onOpen={(at) => (at ? go(at) : show({ of: "shelf", id: shelf.id }))}
-    />
-  );
+  return <One shelf={shelf} size={size} onOpen={(at) => (at ? go(at) : show(shownOf(shelf)))} />;
 }

@@ -14,9 +14,13 @@
 
 **When:** at a change, the small ones: the style, the types, the guards' own tests whose code changed, and the window's checks of the piece that changed — about a minute. A script that a test starts as a program of its own (`scripts/start.mjs`) is not found by `--changed`: its test is named. **The whole check once, before a push,** for all that was made since the last one. A private copy's push is not checked on macOS by GitHub, so this run is the one that covers it. A release starts from a commit that was pushed and passed, and needs no run of its own.
 
-**Where it runs:** on this computer; on GitHub at every push, on Linux (`ubuntu-24.04`, on a pretend screen) and Windows, whose window checks are done on two machines, half on each, for it is the slowest by far — and on macOS where the repository is public, since GitHub's minutes are free there (`.github/workflows/check.yml`). A private copy checks macOS on its own Macs.
+**Where it runs:** on this computer; on GitHub at every push, on Linux (`ubuntu-24.04`, on a pretend screen) and Windows — and on macOS where the repository is public, since GitHub's minutes are free there (`.github/workflows/check.yml`). There it is shared out over eight machines at once: on each system the small checks have one of their own, and the window's are done in parts, two on Linux and four on Windows, which is the slowest by far. A Mac is hard to get at GitHub, so one does it all. A private copy checks macOS on its own Macs.
 
-**On GitHub a window check that fails tries once more** before it counts (`playwright.config.ts`): a slower machine's timing then costs a second try, not a failed run and an email. A real fault fails twice and still fails the run. A check that passes only on its second try is reported *flaky*, its trace kept with the run and what stood on the page written into its log, and is fixed — every run is read, not only the failed ones. On this computer there is no second try.
+**On GitHub a check that fails tries once more** before it counts, the window's (`playwright.config.ts`) and the guards' own tests (`vitest.config.ts`), which are given longer there as well: a slower machine's timing then costs a second try, not a failed run and an email. A real fault fails twice and still fails the run. A check that passes only on its second try is reported — *flaky* among the window's, its trace kept with the run and what stood on the page written into its log; as a warning on the run among the guards' — and is fixed — every run is read, not only the failed ones. On this computer there is no second try.
+
+**Only what failed is run again,** where the fault lay in the machine or in the check and nothing was changed: `gh run rerun <run> --failed`. **A push that changes only words** — a table of releases, a note — goes without GitHub's check: `[skip ci]` in its commit message, once `npm test` passed here, for one test reads the map of the code.
+
+**It cannot be made here.** MY.UX's check on a Mac, slowed down to GitHub's speed, showed none of three faults that Windows and Linux had found: they come of how those systems are, more than of how slow. So Windows is checked at every push, though it costs the most.
 
 ## Out of the person's way
 
@@ -33,7 +37,7 @@
 
 ## What it proves now
 
-`tests/window/window.spec.ts`, step 1:
+`tests/window/window.spec.ts`:
 
 - the window opens, titled *MY.UX*, with the shell in it, and is **shown**, not only made;
 - nothing goes wrong in the window while it loads — the page is loaded again once listening, so an error while loading is caught too;
@@ -54,7 +58,7 @@
 
 `tests/window/github.spec.ts`: **GitHub** — its room, its page, its tile; a repository fetched from a made-up GitHub on this computer (`docs/the-github.md`).
 
-`tests/window/toolbox.spec.ts`: **the toolbox** — skills, plugs and plugins on a made-up computer, a plugin switched by a made-up Claude (`docs/the-toolbox.md`).
+`tests/window/toolbox.spec.ts`: **the toolbox** — skills, connectors and plugins on a made-up computer, their files read, a plugin switched by a made-up Claude (`docs/the-toolbox.md`).
 
 `tests/window/sending.spec.ts`: **commit and push** on a repository's way, to that made-up GitHub; a look inside, a file undone, the history, a commit taken back; what looks like a key held back; the words an AI writes for a commit. What stands in for the AIs, the lock and the browser is shared with the API's check (`stand-in.ts`).
 
@@ -64,17 +68,17 @@
 
 `tests/unit/look.test.ts`: **every ink against every ground, 4.5 : 1 at least**, and every value of the look present.
 
-`tests/window/home.spec.ts`, step 2: the home folder and the bridge — `docs/the-home.md` and `docs/the-bridge.md` say what each proves.
+`tests/window/home.spec.ts`: the home folder and the bridge — `docs/the-home.md` and `docs/the-bridge.md` say what each proves.
 
-`tests/window/plug.spec.ts` and `desk.spec.ts`, step 3: the plug and the Desk — `docs/the-plug.md` and `docs/the-desk.md`. **The window's checks run on a check build** (`npm run build:check`): MY.UX's own parts, and three examples in `tests/parts/` that the build people use never holds.
+`tests/window/plug.spec.ts` and `desk.spec.ts`: the plug and the Desk — `docs/the-plug.md` and `docs/the-desk.md`. **The window's checks run on a check build** (`npm run build:check`): MY.UX's own parts, and three examples in `tests/parts/` that the build people use never holds.
 
 **Every window check starts from a shown window** (`tests/window/launch.ts`), and the system's own windows — save, open — are answered by the check.
 
-**It can fail:** with the window given Node and the sandbox switched off, the check failed (macOS, step 1). A check that cannot fail proves nothing.
+**It can fail:** with the window given Node and the sandbox switched off, the check failed. A check that cannot fail proves nothing.
 
-**Proven in step 1:** macOS on our Mac; Linux in 34 seconds and Windows in 57 on GitHub (run 50490252704). The window's picture on Windows' machine is 1008 × 655, smaller than asked for: its screen is small.
+**On GitHub's Windows the window is smaller than asked for,** 1008 × 655: that machine's screen is small.
 
-**The README's pictures** (`docs/pictures/`) are taken anew for a release by a script and never by hand, in a made-up home: `MYUX_PICTURES=1 npx playwright test readme`, after `npm run build`. Not asked for, it is passed over.
+**The README's pictures** (`docs/pictures/`) are taken anew for a release by a script and never by hand, in a made-up home, each in light and in dark: `MYUX_PICTURES=1 npx playwright test readme`, after `npm run build`. Not asked for, it is passed over.
 
 ## Learned
 

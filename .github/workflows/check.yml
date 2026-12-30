@@ -1,10 +1,14 @@
 # THE CHECK, on GitHub's machines: every push is built and its window opened
 # on Linux and Windows — and on macOS where the repository is public and
 # GitHub's minutes are free. A private copy checks macOS on its own Macs.
+# It is shared out over several machines at once, so that nobody waits for
+# the slowest: the small checks on one of their own, the window's in parts.
 name: check
 
 on:
   push:
+    # a version's tag stands for a commit that was checked already
+    branches: ["**"]
   pull_request:
 
 concurrency:
@@ -18,12 +22,23 @@ jobs:
   check:
     strategy:
       fail-fast: false
-      # Windows is the slowest by far: its window checks are done on two machines, half on each
+      # `does`: "small", the style, the types, the guards' tests and the build people get; or "window",
+      # one part of the window's checks. A Mac is hard to get at GitHub: there one machine does "all".
       matrix:
-        include: ${{ fromJSON(github.event.repository.private && '[{"os":"ubuntu-24.04","part":"1/1"},{"os":"windows-latest","part":"1/2"},{"os":"windows-latest","part":"2/2"}]' || '[{"os":"ubuntu-24.04","part":"1/1"},{"os":"windows-latest","part":"1/2"},{"os":"windows-latest","part":"2/2"},{"os":"macos-latest","part":"1/1"}]') }}
-    name: ${{ matrix.os }}${{ matrix.part != '1/1' && format(', part {0}', matrix.part) || '' }}
+        include: >-
+          ${{ fromJSON(format('[
+          {{"os":"ubuntu-24.04","does":"small"}},
+          {{"os":"ubuntu-24.04","does":"window","part":"1/2"}},
+          {{"os":"ubuntu-24.04","does":"window","part":"2/2"}},
+          {{"os":"windows-latest","does":"small"}},
+          {{"os":"windows-latest","does":"window","part":"1/4"}},
+          {{"os":"windows-latest","does":"window","part":"2/4"}},
+          {{"os":"windows-latest","does":"window","part":"3/4"}},
+          {{"os":"windows-latest","does":"window","part":"4/4"}}{0}
+          ]', !github.event.repository.private && ',{"os":"macos-latest","does":"all","part":"1/1"}' || '')) }}
+    name: ${{ matrix.os }}, ${{ matrix.does }}${{ matrix.does == 'window' && format(' {0}', matrix.part) || '' }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.does == 'all' && 25 || 15 }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -31,31 +46,36 @@ jobs:
           node-version: lts/*
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
+      - if: matrix.does != 'window'
+        run: npm run lint
+      - if: matrix.does != 'window'
+        run: npm run typecheck
       - name: The guards' own tests
-        if: startsWith(matrix.part, '1/')
+        if: matrix.does != 'window'
         run: npm test
-      - run: npm run build
+      - if: matrix.does != 'window'
+        run: npm run build
       - name: The build for the check, with its example parts
+        if: matrix.does != 'small'
         run: npm run build:check
       - name: Electron's own program
+        if: matrix.does != 'small'
         run: npx --no install-electron --no
       - name: Let Electron's sandbox run (Ubuntu 24.04 restricts it)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.does != 'small'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: The window, on a pretend screen
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.does != 'small'
         run: xvfb-run --auto-servernum npm run check:window -- --shard=${{ matrix.part }}
       - name: The window
-        if: runner.os != 'Linux'
+        if: runner.os != 'Linux' && matrix.does != 'small'
         run: npm run check:window -- --shard=${{ matrix.part }}
       - name: What stood on the page where a check failed, a first try too
-        if: always()
+        if: always() && matrix.does != 'small'
         shell: bash
         run: find test-results -name error-context.md -exec cat {} + 2>/dev/null || true
       - name: Its picture
-        if: always()
+        if: always() && matrix.does != 'small'
         uses: actions/upload-artifact@v7
         with:
           name: window-${{ matrix.os }}-${{ strategy.job-index }}

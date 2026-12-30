@@ -5,10 +5,18 @@ import { type Beside, SKILL_FILE, type Skill } from "../../shared/skills";
 import { isSafeName, NOTE_LIMIT, textOf } from "../disk/guard";
 import { wordsIn } from "../notes/foundation";
 
-// ONE SKILL, READ: its name and its line from the front of `SKILL.md`, its steps from the text, and
-// what lies beside it. The same for the person's own and for those of others.
+// ONE SKILL, READ: its name and its line from the front of `SKILL.md`, what its text names and calls,
+// and what lies beside it. The same for the person's own and for those of others.
 
 const FRONT = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+
+/** A text apart: what stands at its front, for programs, and the text itself. */
+export function frontOf(text: string): { front: string; body: string } {
+  const front = FRONT.exec(text);
+  return front
+    ? { front: front[1] ?? "", body: text.slice(front[0].length) }
+    : { front: "", body: text };
+}
 
 /** The value of one key at the front, as YAML writes a text: plain, quoted, or a block, over as many lines as it takes. */
 export function frontValue(front: string, key: string): string | null {
@@ -32,46 +40,6 @@ export function frontValue(front: string, key: string): string | null {
     }
   if (/^'.*'$/.test(whole)) return whole.slice(1, -1).replaceAll("''", "'");
   return whole.replace(/\s#.*$/, "");
-}
-
-const MOST_STEPS = 14;
-const bare = (words: string) =>
-  words
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[*`]/g, "")
-    .trim();
-
-/** A step in a few words: what stands bold at its beginning, or its first sentence. */
-function shortly(item: string): string {
-  const bold = /^\*\*(.+?)\*\*/.exec(item)?.[1];
-  const said = bare(bold ?? /^.*?[.:!?](?=\s|$)/.exec(item)?.[0] ?? item).replace(/[.:,]$/, "");
-  return said.length > 90 ? `${said.slice(0, 88).trimEnd()}…` : said;
-}
-
-/** How a skill goes: its longest numbered list, where it has one of three steps or more; else the headings of its text. */
-export function stepsOf(text: string): string[] {
-  const code = codeIn(text);
-  const isCode = (at: number) => code.some(([from, to]) => at >= from && at < to);
-  let longest: string[] = [];
-  let list: string[] = [];
-  const headings: string[] = [];
-  let at = 0;
-  for (const line of text.split("\n")) {
-    const start = at;
-    at += line.length + 1;
-    if (isCode(start)) continue;
-    const item = /^\d+[.)]\s+(\S.*)/.exec(line)?.[1];
-    if (item) list.push(shortly(item));
-    // a list goes on over what is set in under its items, and over blank lines
-    else if (/^\S/.test(line)) {
-      if (list.length > longest.length) longest = list;
-      list = [];
-    }
-    const heading = /^##\s+(\S.*?)\s*#*\s*$/.exec(line)?.[1];
-    if (heading) headings.push(bare(heading));
-  }
-  if (list.length > longest.length) longest = list;
-  return (longest.length >= 3 ? longest : headings).slice(0, MOST_STEPS);
 }
 
 const MOST_NAMES = 8;
@@ -102,28 +70,42 @@ export function programsIn(text: string): string[] {
 }
 
 const HELPER = /\.(?:sh|bash|zsh|ps1|bat|cmd|[cm]?js|ts|py|rb|pl|php)$/i;
-const MOST_BESIDE = 60;
+/** Far more than any skill has; the largest met so far had 151. */
+const MOST_FILES = 500;
+const DEEP = 5;
 
-/** The files beside a skill's text, a few folders deep, the helpers last. */
-async function besideOf(folder: string): Promise<Beside[]> {
-  const found: Beside[] = [];
+/** Every file under a folder, from there, a few folders deep; hidden ones and names no system could hold are left out. */
+export async function filesUnder(folder: string): Promise<string[]> {
+  const found: string[] = [];
   async function walk(dir: string, relative: string, depth: number): Promise<void> {
     const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
     for (const e of entries) {
-      if (found.length >= MOST_BESIDE || !isSafeName(e.name)) continue;
+      if (found.length >= MOST_FILES || !isSafeName(e.name)) continue;
       const here = relative ? `${relative}/${e.name}` : e.name;
-      if (e.isDirectory() && depth < 3) await walk(path.join(dir, e.name), here, depth + 1);
-      else if (e.isFile() && here !== SKILL_FILE)
-        found.push({ path: here, helper: HELPER.test(e.name) });
+      if (e.isDirectory() && depth < DEEP) await walk(path.join(dir, e.name), here, depth + 1);
+      else if (e.isFile()) found.push(here);
     }
   }
   await walk(folder, "", 0);
-  return found.sort((a, b) => Number(a.helper) - Number(b.helper) || a.path.localeCompare(b.path));
+  return found.sort((a, b) => a.localeCompare(b));
 }
+/** The files beside a skill's text, the helpers last. */
+const besideOf = async (folder: string): Promise<Beside[]> =>
+  (await filesUnder(folder))
+    .filter((file) => file !== SKILL_FILE)
+    .map((file) => ({ path: file, helper: HELPER.test(file) }))
+    .sort((a, b) => Number(a.helper) - Number(b.helper));
 
-/** What is known beside a skill's own folder: which plugs its text says it can use, and how often it was opened. */
-export type Around = { wants(text: string): string[][]; opened(name: string): number | null };
+/** What is known beside a skill's own folder: which connectors its text says it can use, how often it was opened, and where the folder of skills it lies in stands. */
+export type Around = {
+  wants(text: string): string[][];
+  opened(name: string): number | null;
+  /** "skills" in a plugin; left out where files are read from the folder of skills itself. */
+  under?: string;
+};
 const NOTHING: Around = { wants: () => [], opened: () => null };
+/** A folder of skills has this skill in this folder. */
+export const atOf = (folder: string, under?: string) => (under ? `${under}/${folder}` : folder);
 
 /** The skill in this folder, or null when there is none that can be read. */
 export async function readSkill(folder: string, around = NOTHING): Promise<Skill | null> {
@@ -131,17 +113,16 @@ export async function readSkill(folder: string, around = NOTHING): Promise<Skill
   try {
     if ((await stat(file)).size > NOTE_LIMIT) return null;
     const text = textOf(await readFile(file));
-    const front = FRONT.exec(text);
-    const body = front ? text.slice(front[0].length) : text;
-    const line = (front && frontValue(front[1] ?? "", "description")) ?? "";
+    const { front, body } = frontOf(text);
+    const line = frontValue(front, "description") ?? "";
     const beside = await besideOf(folder);
-    const name = (front && frontValue(front[1] ?? "", "name")) || path.basename(folder);
+    const name = frontValue(front, "name") || path.basename(folder);
     return {
       name,
+      at: atOf(path.basename(folder), around.under),
       line,
       lineWords: wordsIn(line),
       words: wordsIn(body),
-      steps: stepsOf(body),
       names: namesIn(body, beside),
       programs: programsIn(body),
       wants: around.wants(text),

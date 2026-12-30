@@ -2,7 +2,7 @@
 
 **Every repository a person works on, in one place: in their home, on GitHub, out in the world** — a module with a tab of its own, in `src/parts/github/`. A person adds it to their home from the modules page (`docs/the-plug.md`); until then nothing of it shows. **It holds** its room in the home, and a repository fetched into it, chosen from what the person has on GitHub or by its link, or made new; one only followed, without files; a fork with its original; what waits on each way, and from all of them on top; commit and push, a look inside before both, the history; why a check failed; what others propose; versions published; the person's year; signed in and out from the page.
 
-**It was one with *Projects* at first, *Projects and Git*,** and was split on 25.12.2026, before any release held it: GitHub is where repositories are; what a person works on, on GitHub or not, is a matter of its own, and a module of its own, later. It can then point to repositories here.
+**It holds repositories, not projects.** What a person works on, on GitHub or not, is a matter of its own, for a module of its own later. That one can then point to repositories here.
 
 **MY.UX holds the tool; everything added is in the person's home.** So two people with the same MY.UX hold different repositories, and an update of MY.UX touches none.
 
@@ -237,7 +237,7 @@ A part whose card names `github` is given them by `usePart()` (`docs/the-plug.md
 
 ## On the deck
 
-Take A of three, *the lines*, in all three sizes (`Tile.tsx`, `tile.css`, `docs/the-deck.md`). **Every repository is a line through the same three places as on the page,** in the colour of its name, and what waits stands where it waits (`lines.ts`, pure):
+*The lines*, in all three sizes (`Tile.tsx`, `tile.css`, `docs/the-deck.md`). **Every repository is a line through the same three places as on the page,** in the colour of its name, and what waits stands where it waits (`lines.ts`, pure):
 
 - **In the home,** how many files are to be committed. **On the line,** a bead for each commit on its way, five at most, leaning the way it goes: to GitHub what is to be pushed, back what is new there. One that is not on this computer has a broken line.
 - **On GitHub,** the most pressing of it: a check that failed, the requests to look at, a new version of something followed, checks running, checks passed. What GitHub did not say is an empty stop, and claims nothing.
@@ -252,7 +252,7 @@ Take A of three, *the lines*, in all three sizes (`Tile.tsx`, `tile.css`, `docs/
 
 ## The empty way
 
-**Take B of three, the journey:** a repository is a way with three stops — *In my home*, *On my GitHub*, *Out in the world* — and what waits shows where it waits. Forked and followed repositories fit the same way: theirs begins at another stop.
+**The journey:** a repository is a way with three stops — *In my home*, *On my GitHub*, *Out in the world* — and what waits shows where it waits. Forked and followed repositories fit the same way: theirs begins at another stop.
 
 `Way.tsx` draws it as large as its place is wide: across the page, on the tile, as the module's picture. **Empty, the way itself is the page;** a light travels along it, once in a breath (`--mx-breath`), and each stop's ring lights as it is reached. With motion reduced it stands still, without the light.
 
@@ -262,7 +262,7 @@ Take A of three, *the lines*, in all three sizes (`Tile.tsx`, `tile.css`, `docs/
 - **MY.UX never runs a repository's code.** It shows and fetches. Add-ons, which run inside MY.UX, are another matter, decided apart.
 - **Fetching and showing come first; committing and pushing are a step of their own,** and a push is always asked: for some repositories it is a release.
 - **Git is asked in the core,** in one place, as an AI is: a part names what it needs on its card, and starts no program itself.
-- **Commit and push: take A of three, *on the way*,** 25.12.2026. The stop at home, pressed, opens the commit under the way; what waits on the line, pressed, opens the push. Two steps, each asked for itself. In every take: a push says where it goes and whether a site goes live by it; it is never forced; before a commit MY.UX looks for keys and passwords and stops if it finds one; an AI writes the sentence only when asked.
+- **Commit and push stand on the way itself.** The stop at home, pressed, opens the commit under the way; what waits on the line, pressed, opens the push. Two steps, each asked for itself. A push says where it goes and whether a site goes live by it; it is never forced; before a commit MY.UX looks for keys and passwords and stops if it finds one; an AI writes the sentence only when asked.
 
 **Left out on purpose:** changing the branch a repository is on. It changes the files under the hands of whoever is at work there.
 

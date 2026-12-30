@@ -1,0 +1,338 @@
+/* FROM GITHUB in the toolbox: the window one is added by, what was found, the way into the home, and what is held there */
+.toolbox-back {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--mx-ink);
+  font: 640 14.5px var(--mx-face-text);
+  cursor: pointer;
+}
+.toolbox-back:hover {
+  background: color-mix(in srgb, var(--k) calc(var(--tint) * 1.9), var(--mx-card));
+}
+/* what one does here: a link pasted, a word looked for, one's own */
+.toolbox-find-name {
+  display: block;
+  margin: 0;
+  padding: 8px 9px 6px;
+  font: 560 13px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-find-word {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: color-mix(in srgb, var(--k) var(--tint), var(--mx-card));
+}
+.toolbox-find-field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  margin: 0 0 8px;
+  padding: 0 13px;
+  border: 1.5px solid transparent;
+  border-radius: var(--mx-round);
+  background: var(--mx-card);
+  color: var(--mx-dim);
+}
+.toolbox-find-field[data-main] {
+  height: 46px;
+  padding: 0 6px 0 16px;
+  border: 2px solid color-mix(in srgb, var(--k) 70%, var(--mx-card));
+}
+/* what was pasted is what is looked at: its colour runs on into the next layer */
+.toolbox-find-field[data-now] {
+  margin-right: -9px;
+  border-color: transparent;
+  border-radius: 23px 0 0 23px;
+  background: color-mix(in srgb, var(--k) var(--held), var(--mx-card));
+}
+.toolbox-find-field .mx-button {
+  flex: none;
+  min-height: 32px;
+  padding: 4px 14px;
+  font-size: 13px;
+}
+.toolbox-find-own {
+  margin: 0 2px;
+}
+.toolbox-find-field:focus-within {
+  border-color: var(--k);
+}
+.toolbox-find-field > input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--mx-ink);
+  font: 540 14px var(--mx-face-text);
+}
+.toolbox-find-field > input::placeholder {
+  color: var(--mx-faint);
+}
+.toolbox-find-field > small {
+  flex: none;
+  font: 500 12px var(--mx-face-text);
+}
+.toolbox-find-no {
+  margin: 6px 9px;
+  font: 400 13px / 1.45 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-hit .toolbox-row-name > small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 400 12px / 1.4 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-hit > .toolbox-row-go {
+  min-height: 46px;
+  font-weight: 620;
+}
+.toolbox-hit-by {
+  align-self: flex-start;
+  flex: none;
+  padding-top: 5px;
+  font: 500 11.5px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-hit-by[data-by] {
+  color: var(--mx-good);
+}
+.toolbox-hit[data-now] :is(.toolbox-hit-by, .toolbox-row-name > small) {
+  color: var(--mx-ink);
+}
+.toolbox-hit[data-busy] {
+  animation: toolbox-wait 1.2s ease-in-out infinite;
+}
+@keyframes toolbox-wait {
+  50% {
+    opacity: 0.55;
+  }
+}
+.toolbox-inside[data-foot] {
+  flex-direction: column;
+}
+.toolbox-take {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 12px 18px;
+  border-top: 1px solid color-mix(in srgb, var(--mx-ink) 14%, transparent);
+  color: var(--mx-dim);
+  font: 400 12.5px / 1.3 var(--mx-face-text);
+}
+.toolbox-take > span {
+  flex: 1 0 100%;
+}
+.toolbox-take > span > b {
+  font: 690 19px / 1 var(--mx-face-text);
+  letter-spacing: -0.02em;
+  color: var(--mx-ink);
+}
+.toolbox-take > .toolbox-no {
+  flex: 1 0 100%;
+  max-width: none;
+  margin: 0;
+}
+.toolbox-take > .mx-button {
+  min-height: 34px;
+  padding: 5px 14px;
+  font-size: 13px;
+}
+.toolbox-pin {
+  flex: none;
+  display: grid;
+  color: var(--mx-dim);
+}
+/* what is to be known before it is in the home */
+.toolbox-facts {
+  max-width: 78ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toolbox-fact {
+  display: flex;
+  gap: 13px;
+  padding: 11px 0;
+  border-top: 1px solid var(--mx-line);
+  font: 400 14.5px / 1.5 var(--mx-face-text);
+  color: var(--mx-text);
+}
+.toolbox-fact:first-child {
+  border-top: 0;
+}
+.toolbox-fact > .toolbox-svg {
+  margin-top: 1px;
+  color: var(--mx-dim);
+}
+.toolbox-fact[data-look] > .toolbox-svg {
+  color: var(--mx-now);
+}
+.toolbox-fact code {
+  font: 400 12.5px var(--mx-face-label);
+  color: var(--mx-ink);
+}
+.toolbox-fact button {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mx-accent-text);
+  font: 600 14.5px var(--mx-face-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.toolbox-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 18px;
+}
+.toolbox-do .mx-button {
+  min-height: 34px;
+  padding: 5px 14px;
+  font-size: 13px;
+}
+.toolbox-sure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 14px;
+  border-radius: var(--mx-radius-small);
+  background: var(--mx-tint-needs);
+}
+.toolbox-sure > span {
+  flex: 1 1 260px;
+  font: 400 14px / 1.45 var(--mx-face-text);
+}
+.toolbox-take > .mx-button:last-child {
+  margin-left: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toolbox-hit[data-busy] {
+    animation: none;
+  }
+}
+
+/* WHAT WAITS AND WHAT IS NEW: a dot on the row, a word on the folder */
+.toolbox-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 12px;
+  border-radius: 50%;
+  background: var(--mx-now);
+}
+.toolbox-new-in {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 12px var(--mx-face-text);
+  color: var(--mx-now);
+}
+.toolbox-new-in::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* what the person's AI found, over what a program can say */
+.toolbox-says {
+  max-width: 78ch;
+  margin: 0 0 14px;
+  padding: 13px 18px 6px;
+  border-radius: var(--mx-radius-small);
+  background: color-mix(in srgb, var(--k) calc(var(--tint) * 1.9), var(--mx-card));
+}
+.toolbox-says > header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 4px;
+  font: 400 15px var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-says > header > b {
+  font-weight: 660;
+  color: var(--mx-ink);
+}
+.toolbox-says-when {
+  margin-left: auto;
+  font-size: 12.5px;
+}
+/* a file that is another now, line by line */
+.toolbox-diff {
+  max-width: 92ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 400 14px / 1.6 var(--mx-face-text);
+  color: var(--mx-dim);
+}
+.toolbox-diff > li {
+  padding: 2px 12px;
+  border-left: 3px solid transparent;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.toolbox-diff > li:not([data-kind="same"], .toolbox-diff-gap) {
+  color: var(--mx-ink);
+}
+.toolbox-diff > [data-kind="added"] {
+  border-color: var(--mx-good);
+  background: color-mix(in srgb, var(--mx-good) 13%, var(--mx-card));
+}
+.toolbox-diff > [data-kind="deleted"] {
+  border-color: var(--mx-needs);
+  background: color-mix(in srgb, var(--mx-needs) 11%, var(--mx-card));
+}
+.toolbox-diff > [data-kind="changed"] {
+  border-color: var(--mx-now);
+}
+.toolbox-diff ins {
+  text-decoration: none;
+}
+.toolbox-diff del {
+  color: var(--mx-dim);
+}
+.toolbox-diff > [data-kind="changed"] ins,
+.toolbox-diff > [data-kind="changed"] del {
+  padding: 1px 4px;
+  border-radius: 5px;
+}
+.toolbox-diff > [data-kind="changed"] ins {
+  background: color-mix(in srgb, var(--mx-good) 26%, var(--mx-card));
+}
+.toolbox-diff > [data-kind="changed"] del {
+  background: color-mix(in srgb, var(--mx-needs) 20%, var(--mx-card));
+}
+.toolbox-diff > .toolbox-diff-gap {
+  height: 1px;
+  margin: 12px 0;
+  padding: 0;
+  background: var(--mx-line-strong);
+}
+.toolbox-foot > .toolbox-foot-end {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}

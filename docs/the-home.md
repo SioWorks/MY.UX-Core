@@ -1,6 +1,6 @@
 # The home folder
 
-**One folder holds everything a person makes in MY.UX, in the open** — take A of three, *one house*: nothing hidden, nothing scattered. Backing up is copying one folder.
+**One folder holds everything a person makes in MY.UX, in the open**: nothing hidden, nothing scattered. Backing up is copying one folder.
 
 ```
 Your home/
@@ -11,6 +11,7 @@ Your home/
   look/         the pictures chosen to lie behind the frame (docs/the-look.md); in profile/ the person's own (docs/the-bar.md)
   github/       the repositories from GitHub, each with a git of its own — with the module GitHub (docs/the-github.md)
   skills/       the person's own skills, a folder for each — with the module Toolbox (docs/the-toolbox.md)
+  borrowed/     skills and plugins of others, from GitHub, held as they were taken — made with the first one (docs/the-toolbox.md)
   my.ux.json    marks the folder as a home, and holds the person's choices:
                 { "format": 1, "off": [the parts switched off], "added": [the modules added], "look": { "palette": "iris", "mode": "system", "picture": null, "soft": 0.25, "quiet": 0.45 }, "profile": "look/profile/Me.jpg", "ai": { "correct": "claude-haiku-5-5" }, "colours": { "brains/Garden/Plan.md": { "background": "blue", "text": "red" } }, "order": { "brains/Garden": ["Plan.md", "Beds", "Tools"] }, "deck": [{ "part": "desk", "size": "l" }, { "part": "desk", "of": "Garden", "size": "s" }] }
 ```

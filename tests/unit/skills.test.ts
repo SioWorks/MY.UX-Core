@@ -18,23 +18,26 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { askedOf, choiceOf, openedOf, opensOf } from "../../src/main/ai/opens";
 import { AGENTS } from "../../src/main/notes/foundation";
+import { broughtIn, insideOf, runsIn, runsOf } from "../../src/main/skills/brought";
 import {
+  accountConnectors,
   accountSets,
   aisHere,
-  connectors,
+  connectorsHere,
   markOf,
   minded,
   notedAt,
   placeholders,
   pluginsHere,
-  plugsHere,
   wantsIn,
 } from "../../src/main/skills/computer";
 import { makeSkill, makeSkillsRoom, mySkills, switchSkill } from "../../src/main/skills/mine";
-import { frontValue, namesIn, programsIn, readSkill, stepsOf } from "../../src/main/skills/skill";
+import { MOST_READ, readMine, readOf } from "../../src/main/skills/reading";
+import { frontValue, namesIn, programsIn, readSkill } from "../../src/main/skills/skill";
 import { withItem } from "../../src/shared/lines";
 import {
   BESIDE_SKILLS,
+  filesOf,
   isSkillName,
   SKILLS_LINE,
   type Skill,
@@ -42,7 +45,7 @@ import {
   skillNameOf,
   tellsOfSkills,
 } from "../../src/shared/skills";
-import { madeUpComputer, PLUG_KEY, skillText, waterTheBeds } from "../skills/places";
+import { HIDDEN_KEY, madeUpComputer, skillText, waterTheBeds } from "../skills/places";
 
 // THE TOOLBOX'S ENGINE: a skill read as an AI is given it; the person's own switched on by a shortcut
 // and off again, nothing else in those places touched; one made; and what lies on a computer for
@@ -94,19 +97,7 @@ describe("a skill's front", () => {
   });
 });
 
-describe("how a skill goes", () => {
-  test("its longest list of three steps or more, each in a few words; else its headings", () => {
-    const list =
-      "1. **Look.** Then\n2. Water it. Slowly.\n\n   More of it.\n3. [Write](x.md) it `down`\n";
-    expect(stepsOf(`# A\n\n${list}\nAnd.\n\n1. One\n2. Two\n`)).toEqual([
-      "Look",
-      "Water it",
-      "Write it down",
-    ]);
-    expect(stepsOf("# A\n\n## First\n\n1. a\n2. b\n\n## Then ##\n")).toEqual(["First", "Then"]);
-    expect(stepsOf("```\n## no\n1. a\n2. b\n3. c\n```\n")).toEqual([]);
-  });
-
+describe("what a skill holds", () => {
   test("the files its text names, and the programs it calls", () => {
     const text =
       "See `RELEASE.md`, `a/HOW IT GOES.md`, `MY.UX`, `a.b.byok`, `node x.mjs`, `https://a.b/c.md`, `near.md`.\n\n```sh\n$ git status\nnpm run check\necho gh\n```\n";
@@ -121,7 +112,7 @@ describe("how a skill goes", () => {
     expect(skill).toMatchObject({
       name: "water-the-beds",
       lineWords: 19,
-      steps: ["Look at the soil", "The south wall first", "Write it down"],
+      at: "water-the-beds",
       names: ["Plan.md"],
       programs: ["node"],
       beside: [
@@ -227,7 +218,7 @@ describe("the person's own", () => {
     expect(await makeSkill(home, "water-it", line)).toBe("skills/water-it/SKILL.md");
     const text = readFileSync(path.join(home, "skills", "water-it", "SKILL.md"), "utf8");
     expect(text).toMatch(/^---\nname: water-it\ndescription: ".*"\n---\n\n# Water it\n$/);
-    expect((await mySkills(home, own))[0]).toMatchObject({ line, fault: null, steps: [] });
+    expect((await mySkills(home, own))[0]).toMatchObject({ line, fault: null });
     await makeSkill(home, "sow", "Sows  the\nseeds.");
     expect((await mySkills(home, own))[0]).toMatchObject({
       folder: "sow",
@@ -255,7 +246,12 @@ describe("what lies on the computer for Claude", () => {
   const all = async () => {
     const { places } = madeUpComputer(root);
     const where = { own: places, apps: path.join(places, "apps") };
-    return Promise.all([accountSets(where), plugsHere(where), connectors(where), aisHere(where)]);
+    return Promise.all([
+      accountSets(where),
+      connectorsHere(where),
+      accountConnectors(where),
+      aisHere(where),
+    ]);
   };
 
   test("the account's plugins and the app's own skills, as the app noted them", async () => {
@@ -270,28 +266,39 @@ describe("what lies on the computer for Claude", () => {
     });
   });
 
-  test("the plugs by name alone: no key beside one ever comes along", async () => {
+  test("the connectors by name alone: no key beside one ever comes along", async () => {
     const found = await all();
-    const [, plugs, connected, here] = found;
-    expect(plugs).toEqual([
-      { name: "weather", where: "computer", net: true, setUp: true },
-      { name: "almanac", where: "computer", net: false, setUp: true },
+    const [, own, connected, here] = found;
+    expect(own).toEqual([
+      { name: "weather", where: "computer", net: true, setUp: true, can: null },
+      { name: "almanac", where: "computer", net: false, setUp: true, can: null },
     ]);
     expect(connected).toEqual([
-      { name: "Mail", where: "account", net: true, setUp: true, host: "mail.invalid" },
+      {
+        name: "Mail",
+        where: "account",
+        net: true,
+        setUp: true,
+        can: 3,
+        host: "mail.invalid",
+        // whether one changes something, only where it says so
+        abilities: [
+          { name: "count", line: "", looks: null },
+          { name: "find_mail", line: "Finds it.", looks: true },
+          { name: "send_mail", line: "Sends it.", looks: false },
+        ],
+      },
     ]);
     expect(here).toEqual(["claude"]);
-    expect(JSON.stringify(found)).not.toContain(PLUG_KEY);
+    expect(JSON.stringify(found)).not.toContain(HIDDEN_KEY);
   });
 
   test("where nothing of it is there, or it is no longer what it was, nothing is shown and nothing breaks", async () => {
     const where = { own, apps: path.join(own, "apps"), bin: path.join(own, "claude") };
     writeFileSync(path.join(own, ".claude.json"), "{ broken");
-    expect(await Promise.all([accountSets(where), plugsHere(where), connectors(where)])).toEqual([
-      [],
-      [],
-      [],
-    ]);
+    expect(
+      await Promise.all([accountSets(where), connectorsHere(where), accountConnectors(where)]),
+    ).toEqual([[], [], []]);
     expect(await pluginsHere(where)).toEqual({ program: false, sets: [] });
     mkdirSync(path.join(own, "apps", "Claude", "plugin-list", "a", "b"), { recursive: true });
     writeFileSync(
@@ -303,39 +310,39 @@ describe("what lies on the computer for Claude", () => {
 });
 
 describe("how things hang together", () => {
-  test("a word that stands for a plug, by the plugin's own table; any one named beside it will do", () => {
+  test("a word that stands for a connector, by the plugin's own table; any one named beside it will do", () => {
     const table =
       "| Category | Placeholder | Included servers | Other |\n|--|--|--|--|\n| Chat | `~~chat` | Slack | Teams |\n| Tracker | `~~the tracker` | Linear, Atlassian (Jira/Confluence), Nobody | — |\n| Data | `~~data` | — | Mixpanel |\n";
-    const plugs = ["slack", "linear", "atlassian", "figma"];
-    const words = placeholders(table, plugs);
+    const known = ["slack", "linear", "atlassian", "figma"];
+    const words = placeholders(table, known);
     expect([...words]).toEqual([
       ["~~chat", ["slack"]],
       ["~~the tracker", ["linear", "atlassian"]],
     ]);
-    expect(wantsIn("Put it into ~~The tracker, with ~~data.", plugs, words)).toEqual([
+    expect(wantsIn("Put it into ~~The tracker, with ~~data.", known, words)).toEqual([
       ["linear", "atlassian"],
     ]);
-    // one called by its name, and only as a plug
-    expect(wantsIn("Over the Figma connector, or mcp__slack__post.", plugs)).toEqual([
+    // one called by its name, and only as a connector
+    expect(wantsIn("Over the Figma connector, or mcp__slack__post.", known)).toEqual([
       ["slack"],
       ["figma"],
     ]);
-    expect(wantsIn("Figma files, a linear way, Slack.", plugs)).toEqual([]);
+    expect(wantsIn("Figma files, a linear way, Slack.", known)).toEqual([]);
   });
 
   // the made-up program is a script a shell starts: on Windows the window's check covers it
   test.skipIf(process.platform === "win32")(
-    "a plugin's plugs: waiting for a sign-in, without an address, leading where a connector leads; and what was opened",
+    "a plugin's connectors: waiting for a sign-in, without an address, leading where a connector leads; and what was opened",
     async () => {
       const { places, bin } = madeUpComputer(root);
       const program = path.join(bin, "claude");
       writeFileSync(program, `#!/bin/sh\ncat "${path.join(bin, "plugins.json")}"\n`);
       chmodSync(program, 0o755);
       const where = { own: places, apps: path.join(places, "apps"), bin: program };
-      const [mind, account] = await Promise.all([minded(where), connectors(where)]);
+      const [mind, account] = await Promise.all([minded(where), accountConnectors(where)]);
       const { sets } = await pluginsHere(where, mind, account);
       expect(sets.map((s) => s.name)).toEqual(["Garden tools"]);
-      expect(sets[0]?.plugs).toEqual([
+      expect(sets[0]?.connectors).toEqual([
         { name: "shed", setUp: false, through: null },
         { name: "post", setUp: null, through: "Mail" },
         { name: "paper", setUp: false, through: null },
@@ -344,7 +351,7 @@ describe("how things hang together", () => {
         ["oil", 3, []],
         ["sharpen", 0, [["shed", "paper"]]],
       ]);
-      expect(JSON.stringify(sets)).not.toContain(PLUG_KEY);
+      expect(JSON.stringify(sets)).not.toContain(HIDDEN_KEY);
       expect(JSON.stringify(sets)).not.toContain("invalid");
     },
   );
@@ -353,6 +360,117 @@ describe("how things hang together", () => {
     expect((await minded({ own, apps: own })).opened).toBeNull();
     waterTheBeds(home);
     expect((await mySkills(home, own))[0]?.opened).toBeNull();
+  });
+});
+
+describe("what is in a plugin, and read of it", () => {
+  // what Claude's program would name, asked for without it: the folder of the made-up plugin
+  const tools = () => path.join(madeUpComputer(root).places, "tools");
+  const jsonOf = async (file: string) => {
+    try {
+      return JSON.parse(readFileSync(file, "utf8")) as unknown;
+    } catch {
+      return null;
+    }
+  };
+
+  test("its commands and helpers: what its card names, else what lies in the usual folder; nothing outside it", async () => {
+    const at = tools();
+    const card = (await jsonOf(path.join(at, ".claude-plugin", "plugin.json"))) as {
+      commands: string[];
+    };
+    const rake = { name: "rake", line: "Rakes.", words: 3, file: "commands/rake.md" };
+    expect(await broughtIn(at, card.commands, "commands")).toEqual([rake]);
+    expect((await broughtIn(at, "./commands", "commands")).map((c) => c.name)).toEqual([
+      "_how",
+      "rake",
+    ]);
+    expect(await broughtIn(at, undefined, "agents")).toEqual([
+      { name: "gardener", line: "Knows it all.", words: 0, file: "agents/gardener.md" },
+    ]);
+    expect(await broughtIn(at, undefined, "nowhere")).toEqual([]);
+    for (const out of ["../a.md", "a/../../b.md", "", "./", ".hidden/a.md"])
+      expect(insideOf(out), out).toBeNull();
+    expect(insideOf(".\\hooks\\a.mjs")).toBe("hooks/a.mjs");
+  });
+
+  test("what it runs by itself, and when: its file where it lies in the plugin, else the words", async () => {
+    const at = tools();
+    const runs = await runsOf(at, {}, jsonOf);
+    expect(runs.map((r) => [r.event, r.only, r.file])).toEqual([
+      ["SessionStart", "", "hooks/look.mjs"],
+      ["SessionStart", "", null],
+      ["PostToolUse", "Skill", "hooks/look.mjs"],
+    ]);
+    expect(runs[1]?.calls).toBe("true");
+    // held by the card itself, or in a file it names
+    const own = { SessionEnd: [{ hooks: [{ type: "prompt", prompt: "Say  goodbye." }] }] };
+    expect((await runsOf(at, { hooks: own }, jsonOf)).at(-1)).toEqual({
+      event: "SessionEnd",
+      only: "",
+      calls: "Say goodbye.",
+      file: null,
+    });
+    expect(await runsOf(at, { hooks: "./hooks/hooks.json" }, jsonOf)).toHaveLength(3);
+    // one that is not there, or leads out of the plugin, is no file to be read
+    const lost = (file: string) => ({
+      Stop: [{ hooks: [{ command: `node "\${CLAUDE_PLUGIN_ROOT}/${file}"` }] }],
+    });
+    for (const file of ["hooks/gone.mjs", "../../own/.claude.json"])
+      expect((await runsOf(at, { hooks: lost(file) }, jsonOf)).at(-1)?.file, file).toBeNull();
+    expect(runsIn("broken")).toEqual([]);
+  });
+
+  test("of the account's plugins and the app's skills a file is read once it was named, and none other", async () => {
+    const { places } = madeUpComputer(root);
+    const [app, seeds] = await accountSets({ own: places, apps: path.join(places, "apps") });
+    if (!app || !seeds) throw new Error("two of them");
+    expect(filesOf(app)).toEqual(["letters/SKILL.md"]);
+    expect((await readOf(app, app.folder, "letters/SKILL.md")).text).toContain("Writes letters");
+    expect(filesOf(seeds)).toEqual(["skills/sow/SKILL.md"]);
+    writeFileSync(path.join(seeds.folder, "skills", "sow", "later.md"), HIDDEN_KEY);
+    for (const file of [
+      "skills/sow/later.md",
+      ".claude-plugin/plugin.json",
+      "../../../../../../.claude.json",
+      "skills/sow/../sow/SKILL.md",
+    ])
+      await expect(readOf(seeds, seeds.folder, file), file).rejects.toMatchObject({
+        reason: "outside",
+      });
+    // named, and a shortcut out of it since: it is not followed
+    const file = path.join(seeds.folder, "skills", "sow", "SKILL.md");
+    rmSync(file);
+    await expect(readOf(seeds, seeds.folder, "skills/sow/SKILL.md")).rejects.toMatchObject({
+      reason: "missing",
+    });
+    if (process.platform !== "win32") {
+      symlinkSync(path.join(places, ".claude.json"), file);
+      await expect(readOf(seeds, seeds.folder, "skills/sow/SKILL.md")).rejects.toMatchObject({
+        reason: "outside",
+      });
+    }
+  });
+
+  test("one's own: whatever lies in `skills/` and is text; a very long one up to where it is cut", async () => {
+    waterTheBeds(home);
+    const folder = path.join(home, "skills", "water-the-beds");
+    expect(await readMine(home, "water-the-beds/scripts/rain.mjs")).toEqual({
+      text: "// how much rain fell\n",
+      cut: 0,
+    });
+    writeFileSync(path.join(folder, "picture.png"), Buffer.from([1, 0, 2]));
+    writeFileSync(path.join(folder, "long.txt"), "a".repeat(MOST_READ + 7));
+    expect((await readMine(home, "water-the-beds/long.txt")).cut).toBe(7);
+    const refused = (file: string) =>
+      readMine(home, file).then(
+        () => null,
+        (e) => e.reason,
+      );
+    expect(await refused("water-the-beds/picture.png")).toBe("not-text");
+    expect(await refused("water-the-beds/none.md")).toBe("missing");
+    expect(await refused("water-the-beds")).toBe("missing");
+    expect(await refused("../brains/a.md")).toBe("outside");
   });
 });
 
@@ -379,7 +497,7 @@ describe("what changes outside the home", () => {
     expect(second).not.toBe(first);
     expect(await accountSets(where)).toHaveLength(1);
 
-    // of Claude's own large file only the plugs' names and the counts are of interest
+    // of Claude's own large file only the connectors' names and the counts are of interest
     const kept = JSON.parse(readFileSync(own, "utf8"));
     put(own, JSON.stringify({ ...kept, somethingElse: 1 }));
     expect(await markOf(where)).toBe(second);
@@ -404,7 +522,7 @@ describe("which skill a sentence opens", () => {
     line,
     lineWords: 1,
     words: 1,
-    steps: [],
+    at: name,
     names: [],
     programs: [],
     wants: [],
@@ -424,12 +542,17 @@ describe("which skill a sentence opens", () => {
     ({
       id,
       name: id,
+      called: id,
       where: "computer",
       kind: "plugin",
       enabled,
       skills: [skill("oil", "Oils.")],
-      plugs: [],
-      runs: 0,
+      version: null,
+      connectors: [],
+      commands: [],
+      helpers: [],
+      runs: [],
+      about: [],
     }) satisfies SkillSet;
   const choice = choiceOf({ mine: [...mine], sets: [set("tools", true), set("off", false)] });
 

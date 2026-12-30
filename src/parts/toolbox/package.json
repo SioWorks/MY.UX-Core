@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "What your AI knows and can: skills, plugs and plugins.",
+  "description": "What your AI knows and can: skills, connectors and plugins.",
   "myux": {
     "id": "toolbox",
     "name": "Toolbox",

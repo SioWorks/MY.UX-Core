@@ -1,6 +1,6 @@
 # The deck
 
-**Where MY.UX opens: the pieces of the parts that are on, put together by the person like building blocks.** In `src/renderer/src/deck/`; what is kept of it, `src/shared/deck.ts`. Take A of three, *the tray*: on an ordinary day the deck is quiet, no tool comes up under the pointer; it is changed after a press on **Arrange**.
+**Where MY.UX opens: the pieces of the parts that are on, put together by the person like building blocks.** In `src/renderer/src/deck/`; what is kept of it, `src/shared/deck.ts`. On an ordinary day the deck is quiet, no tool comes up under the pointer; it is changed after a press on **Arrange**.
 
 ## A piece
 

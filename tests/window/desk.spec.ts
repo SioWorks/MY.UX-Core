@@ -825,7 +825,8 @@ test("MY.UX's own files: read, never written; what an update changed marked unti
   // a picture is not drawn in a note: what it shows stands there in words
   await own.getByRole("button", { name: "README.md" }).click();
   await expect(note.locator(".cm-md-picture").first()).toContainText("The deck");
-  await expect(note).not.toContainText("docs/pictures/deck.png");
+  await expect(note).not.toContainText("docs/pictures/deck");
+  await expect(note).not.toContainText("<");
   await own.getByRole("button", { name: "AGENTS.md" }).click();
   const file = page.getByRole("region", { name: "MY.UX's own file", exact: true });
   await expect(file).toContainText("Read only");

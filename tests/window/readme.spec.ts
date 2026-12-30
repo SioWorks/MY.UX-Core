@@ -25,10 +25,17 @@ test.afterEach(() =>
   rmSync(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }),
 );
 
-/** The page at the README's size: one point is one dot, so that the file stays small. */
+/** The page at the README's size, light and dark: one point is one dot, so that the file stays small. */
 async function taken(page: Page, name: string): Promise<void> {
-  await settled(page);
-  await page.screenshot({ path: path.join(PICTURES, `${name}.png`), scale: "css" });
+  for (const [mode, file] of [
+    ["dark", `${name}-dark`],
+    ["light", name],
+  ] as const) {
+    await page.emulateMedia({ colorScheme: mode });
+    await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
+    await settled(page);
+    await page.screenshot({ path: path.join(PICTURES, `${file}.png`), scale: "css" });
+  }
 }
 
 /** A picture of nobody's: a hill at sunrise, drawn on the page; the bar shows it as the person's own. */
@@ -291,7 +298,14 @@ test("the toolbox", async () => {
   await ownPicture(page, home);
   await page.reload();
   await rail.getByRole("button", { name: "Toolbox" }).click();
-  await expect(page.locator(".toolbox-shelf-title").filter({ hasText: "Seeds" })).toHaveCount(1);
+  // the menu that opened under the pointer goes first: it lies over the list
+  await page.mouse.move(700, 852);
+  await expect(page.locator(".shell-top[data-moving]")).toHaveCount(0);
+  const layers = page.locator(".toolbox-list");
+  await expect(layers.getByRole("heading", { name: "Seeds" })).toBeAttached();
+  await layers.getByRole("button", { name: /^Garden tools/ }).click();
+  await layers.getByRole("button", { name: "water-the-beds" }).first().click();
+  await expect(page.getByText("Look at the soil")).toBeVisible();
   await page.mouse.move(700, 852);
   await taken(page, "toolbox");
   await running.close();

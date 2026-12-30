@@ -6,7 +6,7 @@ import { WayPicture } from "./Way";
 import "./github.css";
 
 // GITHUB, a module with a tab of its own: every repository as a way from the home to
-// GitHub and out into the world (take B, the journey). Added to a home it makes the repositories'
+// GitHub and out into the world (the journey). Added to a home it makes the repositories'
 // room there; a repository is fetched into it from its link on GitHub.
 export default definePart({
   Tile: GitHubTile,

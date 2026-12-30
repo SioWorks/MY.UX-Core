@@ -1,32 +1,42 @@
-// THE MODULE'S PICTURE: three shelves, made up and small — skills in one lane, plugs in the other, two
-// of them brought together by a plugin.
+import { KINDS } from "./box";
+import { KIND } from "./Layers";
+import { Sign } from "./signs";
 
-const ROWS = [
-  { name: "Mine", keys: 2, chips: [] },
-  { name: "Garden", keys: 5, chips: ["weather", "shed"], plugin: true },
-  { name: "Letters", keys: 3, chips: ["mail"], plugin: true },
-];
+// THE MODULE'S PICTURE: the layers, made up and small — the kinds, two skills of one, and what lies in it.
 
 export function ToolboxPicture() {
   return (
     <div className="toolbox-picture" aria-hidden="true">
-      {ROWS.map(({ name, keys, chips, plugin }) => (
-        <div key={name} className="toolbox-picture-shelf" data-plugin={plugin}>
-          {name}
-          <span className="toolbox-picture-lane">
-            {Array.from({ length: keys }, (_, i) => `${name}${i}`).map((key, i) => (
-              <i key={key} className="toolbox-key" data-opened={i === 1 ? "" : undefined} />
-            ))}
+      <div className="toolbox-picture-kinds">
+        {KINDS.map((kind) => (
+          <span key={kind} data-kind={kind} data-now={kind === "skills" || undefined}>
+            <span className="toolbox-sign">
+              <Sign of={KIND[kind].sign} size={14} />
+            </span>
+            {KIND[kind].name}
           </span>
-          <span className="toolbox-picture-lane">
-            {chips.map((chip, i) => (
-              <i key={chip} className="toolbox-chip" data-state={i ? "missing" : "ready"}>
-                {chip}
-              </i>
-            ))}
-          </span>
-        </div>
-      ))}
+        ))}
+      </div>
+      <div className="toolbox-picture-layer" data-kind="skills">
+        <span data-now>
+          <i className="toolbox-key" data-opened="" />
+          water-the-beds
+        </span>
+        <span>
+          <i className="toolbox-key" />
+          sow
+        </span>
+      </div>
+      <div className="toolbox-picture-layer" data-kind="skills">
+        <span data-now>
+          <Sign of="file" size={14} />
+          SKILL.md
+        </span>
+        <span>
+          <Sign of="file" size={14} />
+          BEDS.md
+        </span>
+      </div>
     </div>
   );
 }

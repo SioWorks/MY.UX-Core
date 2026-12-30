@@ -1,6 +1,6 @@
 import type { FoundationFile, MySkill, Skill } from "@myux/kit";
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
-import { figure, isKnown, type Known, type Shelf, shelvesOf, wordsOf } from "./box";
+import { figure, isKnown, type Known, ruleName, type Shelf, shelvesOf, wordsOf } from "./box";
 import { type Field, fieldsOf } from "./fields";
 
 // THE LOAD: what an AI reads before the person's first word, by its weight. Every file of the rules is a
@@ -34,8 +34,7 @@ export function loadOf(box: Known) {
 
 export const nameOf = (skill: Skill) =>
   "folder" in skill ? (skill as MySkill).folder : skill.name;
-export const nameOfRule = (file: FoundationFile) =>
-  (file.path.split("/").pop() ?? file.path).replace(/\.md$/i, "");
+export const nameOfRule = (file: FoundationFile) => ruleName(file.path);
 
 /** The room a piece has, measured anew whenever it changes. */
 function useRoom() {

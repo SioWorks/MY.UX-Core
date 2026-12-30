@@ -1,8 +1,18 @@
 import { Button, Entry, Heading, usePart } from "@myux/kit";
-import { HERE, isOn, MINE, placeOf, plural, type Shown, useToolbox } from "./box";
+import {
+  connectorsOf,
+  isOn,
+  newIn,
+  placeOf,
+  pluginsOf,
+  plural,
+  type Shown,
+  useToolbox,
+} from "./box";
 import { Sign } from "./signs";
 
-// THE TOOLBOX'S MENU, at its place in the bar: the person's own skills, each on or off, and a new one.
+// THE TOOLBOX'S MENU, at its place in the bar: the person's own skills, each on or off, a new one,
+// and the way to the connectors and the plugins.
 
 const MOST = 5;
 
@@ -11,10 +21,36 @@ export function ToolboxMenu() {
   const { box } = useToolbox();
   if (!box) return null;
   const go = (shown: Shown) => open(undefined, placeOf(shown));
-  const brought = box.sets.filter((s) => s.enabled).reduce((n, s) => n + s.skills.length, 0);
+  const connectors = connectorsOf(box).flatMap(({ its }) => its).length;
+  const plugins = pluginsOf(box).length;
+  const news = newIn(box);
   return (
     <>
-      <Heading action={<Button onClick={() => go({ of: "new" })}>+ New skill</Button>}>
+      {box.wanted.length + news.length > 0 && <Heading>Waiting for me</Heading>}
+      {news.map(({ id, name, held }) => (
+        <Entry
+          key={id}
+          sign={<Sign of="again" />}
+          tone="now"
+          end="new"
+          onClick={() => go({ of: "news", box: held?.box ?? "", kind: "skills" })}
+        >
+          {name}
+        </Entry>
+      ))}
+      {box.wanted.slice(0, MOST).map(({ link, name }) => (
+        <Entry
+          key={link}
+          sign={<Sign of="box" />}
+          tone="now"
+          onClick={() => go({ of: "waiting", link })}
+        >
+          {name}
+        </Entry>
+      ))}
+      <Heading
+        action={<Button onClick={() => go({ of: "add", kind: "skills" })}>+ Add a skill</Button>}
+      >
         My skills
       </Heading>
       {box.mine.slice(0, MOST).map((s) => (
@@ -29,22 +65,26 @@ export function ToolboxMenu() {
         </Entry>
       ))}
       {box.mine.length > MOST && (
-        <Entry onClick={() => go({ of: "shelf", id: MINE })}>
+        <Entry onClick={() => go({ of: "kind", kind: "skills" })}>
           and {box.mine.length - MOST} more
         </Entry>
       )}
-      {box.plugs.length > 0 && (
+      {connectors > 0 && (
         <Entry
-          sign={<Sign of="plug" />}
-          end={box.plugs.length}
-          onClick={() => go({ of: "shelf", id: box.plugs[0]?.where ?? HERE })}
+          sign={<Sign of="connector" />}
+          end={connectors}
+          onClick={() => go({ of: "kind", kind: "connectors" })}
         >
-          Plugs
+          Connectors
         </Entry>
       )}
-      {brought > 0 && (
-        <Entry sign={<Sign of="box" />} end={plural(brought, "skill")} onClick={() => open()}>
-          Brought along
+      {plugins > 0 && (
+        <Entry
+          sign={<Sign of="box" />}
+          end={plugins}
+          onClick={() => go({ of: "kind", kind: "plugins" })}
+        >
+          Plugins
         </Entry>
       )}
     </>

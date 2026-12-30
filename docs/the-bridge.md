@@ -93,11 +93,25 @@
 | `github.gitPage()`, `github.ghPage()` | opens the page where git, and gh, are had; the addresses are fixed in the engine |
 | `github.onChange(listener)` | tells the window how the repositories stand, at every step of one on its way |
 | `skills.room()`, `skills.makeRoom()` | whether the home has the folder for the person's skills; makes it (`docs/the-toolbox.md`) |
-| `skills.look(anew?)` | all of it as it stands: the person's own skills and for which AI each is on, those that came with a plugin or the Claude app, the plugs by name, the AIs on this computer; what lies outside the home may be a few seconds old, unless it is wanted `anew` |
+| `skills.look(anew?)` | all of it as it stands: the person's own skills and for which AI each is on, what came with a plugin or the Claude app and the names of its files, the connectors by name, the AIs on this computer; what lies outside the home may be a few seconds old, unless it is wanted `anew` |
 | `skills.mark()` | a mark of what lies outside the home, another one once something of it changed; nothing of what it was made from is told |
+| `skills.read(from, file)` | the text of a file of the person's own skills, or of a plugin, by its number: only one that `skills.look` named, refused as *outside* otherwise; and how many letters of a very long one were left out |
+| `skills.can(connector)` | what a connector of the account can do, as the Claude app noted it |
 | `skills.make(name, line)` | makes a skill in the home; refused with *name*, *exists* |
 | `skills.switch(folder, ai, on)` | puts the shortcut to it where that AI looks, or takes it away; refused with *exists* where something else of that name stands |
 | `skills.plugin(id, on)` | has Claude's own program switch a plugin of this computer |
+| `skills.find(words)` | searches the list of plugins Claude keeps on this computer: the first sixty, how many there are, and of how many |
+| `skills.lookAt(wanted)` | has git fetch one state of a repository into a scratch folder and says what is in it: one of the list, one by its link, one inside what is looked at, or a borrowed one. Nothing comes into the home. Its files are read by `skills.read("looked", …)` |
+| `skills.take(parts)` | takes these parts of it into `borrowed/`, on for Claude; refused with *exists* where another's of that name is; `null`, the same parts that are held, in the newer state that is looked at |
+| `skills.news(anew?)` | asks GitHub whether what is held is still the newest, at most every ten minutes unless it is wanted anew; answers with in how many something is new, and `skills.look` tells what |
+| `skills.both(file)` | a file that is another one in the newer state that is looked at, as it was and as it is; only one that was told of, and no connector |
+| `skills.stay(box)` | stays with what is held: that newer state is not told of again |
+| `skills.waits()` | how many wait on the list and in how many something is new, for a count; GitHub is not asked |
+| `skills.bring(ai, folder)` | a skill that lies loose in an AI's own folder comes into `skills/`; the one that lay there goes into the bin, and a shortcut takes its place |
+| `skills.own(box, part)` | a borrowed skill copied into `skills/` under a name of its own, and the borrowed one switched off |
+| `skills.box(box, ai, on)`, `skills.part(box, part, on)` | switches a borrowed one by its shortcut, or one part of it within its folder |
+| `skills.throwOut(box)` | takes a borrowed one out: its shortcuts, its folder into the bin, its line |
+| `skills.onGitHub(box)` | opens what is looked at, or a borrowed one, on GitHub, at its state; the address is put together in the engine |
 | `skills.account()` | opens the page of the Claude account where the rest is switched; the address is fixed in the engine |
 | `onChange(listener)` | every change in the brains, and to a note at the home's top, from anyone: MY.UX, an AI, git |
 

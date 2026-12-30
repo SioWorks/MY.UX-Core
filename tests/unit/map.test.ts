@@ -34,7 +34,7 @@ const LEANS: Record<string, string[]> = {
   home: ["disk", "notes"],
   itself: ["disk", "programs"],
   github: ["disk", "programs", "home", "notes"],
-  skills: ["disk", "programs", "notes"],
+  skills: ["disk", "programs", "notes", "github"],
   ai: ["disk"],
   bridge: ["disk", "programs", "home", "notes", "itself", "github", "skills", "ai"],
 };

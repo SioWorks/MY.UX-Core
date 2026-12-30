@@ -1,6 +1,6 @@
 # The bar
 
-**One frame across the top of the window** — take A of three, *the pour*: the person's own picture, MY.UX's name, the places, the time, the API, the look, the home. A menu is not a card beside it: the frame itself comes down where the pointer rests, and glides on to the next place.
+**One frame across the top of the window**: the person's own picture, MY.UX's name, the places, the time, the API, the look, the home. A menu is not a card beside it: the frame itself comes down where the pointer rests, and glides on to the next place.
 
 ## What stands in it
 
