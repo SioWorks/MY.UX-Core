@@ -1,10 +1,19 @@
 import { expect, type Locator } from "@playwright/test";
 import { settled } from "./launch";
 
-// A HAND that drags a row of the Desk's tree. Playwright's own `dragTo` leaps, and right after a rename
+// A HAND that writes over a note, and one that drags a row of the Desk's tree. Playwright's own `dragTo` leaps, and right after a rename
 // it sometimes never let go. Likely, not proven: it takes a drag as begun by the first movement the page
 // hears of, and the browser tells of one itself when rows move under a resting pointer. A hand moves on,
 // and lets go where the line shows.
+
+/**
+ * Writes over all that stands in the note, with the keys. Playwright's `fill` chooses the text and puts the
+ * new one in as two steps: a mark that is drawn between them takes the choice away, and both texts stand there.
+ */
+export async function writeOver(note: Locator, words: string): Promise<void> {
+  await note.press("ControlOrMeta+a");
+  await note.page().keyboard.insertText(words);
+}
 
 /** Drags a row and lets it go on another: at its upper edge, its middle or its lower edge. Asked first where the line, or the folder's frame, shows. */
 export async function drag(

@@ -149,39 +149,54 @@ test("a note opened after a change: marked where and what, clean when opened aga
   await app.close();
 });
 
-test("what comes while one writes: the cursor stays in its words, and the view where it was", async () => {
-  const { app, page } = await start();
-  await spine(page, "Garden").click();
-  await row(page, "Plan").click();
-  const line = note(page).locator(".cm-line", { hasText: "Paragraph 30, as it was." });
-  await note(page).hover();
-  await expect(async () => {
-    await page.mouse.wheel(0, 200);
-    await expect(line).toBeInViewport({ timeout: 100 });
-  }).toPass();
-  await line.click();
-  await page.keyboard.press("End");
-  let now = NOTE.replace("# The garden\n", "# The garden\n\nWritten by an AI.\n").replace(
-    "Paragraph 39, as it was.",
-    "Paragraph 39, by an AI.",
-  );
-  writeFileSync(at("Garden", "Plan.md"), now);
-  await expect(bar(page)).toContainText("2 lines added");
-  await expect(line).toBeInViewport();
-  // once more, with the way over the note standing there already: its height stays, and so does the line
-  const stood = (await line.boundingBox())?.y;
-  now = now.replace("Written by an AI.\n", "Written by an AI.\n\nAnd more by it.\n");
-  writeFileSync(at("Garden", "Plan.md"), now);
-  await expect(bar(page)).toContainText("3 lines added");
-  expect((await line.boundingBox())?.y).toBe(stood);
-  await page.keyboard.type(" Mine.");
-  await page.keyboard.press("ControlOrMeta+s");
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
-  expect(readFileSync(at("Garden", "Plan.md"), "utf8")).toBe(
-    now.replace("Paragraph 30, as it was.", "Paragraph 30, as it was. Mine."),
-  );
-  await app.close();
-});
+// in a window as low as on GitHub's Mac the line written in stands at the lower edge, and the bar that comes takes that edge away
+for (const high of [820, 700])
+  test(`what comes while one writes: the cursor stays in its words, and the line where it was on the screen, ${high} high`, async () => {
+    const { app, page } = await start();
+    await sized(app, 1280, high);
+    await spine(page, "Garden").click();
+    await row(page, "Plan").click();
+    const line = note(page).locator(".cm-line", { hasText: "Paragraph 30, as it was." });
+    await note(page).hover();
+    await expect(async () => {
+      await page.mouse.wheel(0, 200);
+      await expect(line).toBeInViewport({ timeout: 100 });
+    }).toPass();
+    await line.click();
+    await page.keyboard.press("End");
+    await settled(page);
+    const height = async () => (await line.boundingBox())?.y ?? Number.NaN;
+    const stood = await height();
+    /** To the pixel: a screen that knows no half ones rounds. */
+    const stays = async () => {
+      await settled(page);
+      expect(Math.abs((await height()) - stood)).toBeLessThanOrEqual(1);
+      await expect(line).toBeInViewport();
+    };
+    let now = NOTE.replace("# The garden\n", "# The garden\n\nWritten by an AI.\n").replace(
+      "Paragraph 39, as it was.",
+      "Paragraph 39, by an AI.",
+    );
+    writeFileSync(at("Garden", "Plan.md"), now);
+    await expect(bar(page)).toContainText("2 lines added");
+    await stays();
+    // once more, with the bar over the note standing there already
+    now = now.replace("Written by an AI.\n", "Written by an AI.\n\nAnd more by it.\n");
+    writeFileSync(at("Garden", "Plan.md"), now);
+    await expect(bar(page)).toContainText("3 lines added");
+    await stays();
+    await page.keyboard.type(" Mine.");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    expect(readFileSync(at("Garden", "Plan.md"), "utf8")).toBe(
+      now.replace("Paragraph 30, as it was.", "Paragraph 30, as it was. Mine."),
+    );
+    // the bar away again
+    await page.getByRole("button", { name: "Hide the marks" }).click();
+    await expect(bar(page)).toHaveCount(0);
+    await stays();
+    await app.close();
+  });
 
 test("what nobody looked at stays to be told: another note opened first, and a link mended in it", async () => {
   let { app, page } = await start();

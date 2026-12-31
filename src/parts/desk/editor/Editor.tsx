@@ -22,7 +22,7 @@ import {
   type WrittenPlace,
   wordsIn,
 } from "@myux/kit";
-import { type CSSProperties, useEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useRef } from "react";
 import { correctedIn, correctionsOf, leave } from "./corrected";
 import { wrap } from "./format";
 import { type LinkContext, linkContext, liveView, noteLanguage } from "./live";
@@ -80,6 +80,13 @@ const looks = HighlightStyle.define([
   { tag: tags.labelName, color: "var(--mx-faint)" },
   { tag: tags.contentSeparator, color: "var(--mx-faint)" },
 ]);
+
+/** How much stands over the editor in its panel. */
+function heightOver(editor: HTMLElement | null): number | null {
+  const panel = editor?.closest(".mx-panel");
+  if (!editor || !panel) return null;
+  return editor.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+}
 
 /** On a text taken in from outside: it is no typing. */
 const fromFile = Annotation.define<boolean>();
@@ -255,6 +262,29 @@ export function Editor({
       v.destroy();
       view.current = null;
     };
+  }, []);
+
+  // A bar over the text comes or goes and moves its frame: the words stay where they are on the screen.
+  // Only one that stands at its top, with nobody in it, is shown from its first line.
+  const over = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const v = view.current;
+    const [was, now] = [over.current, heightOver(host.current)];
+    over.current = now;
+    if (!v || was === null || now === null || Math.abs(now - was) < 1) return;
+    if (v.scrollDOM.scrollTop === 0 && !v.dom.contains(document.activeElement)) return;
+    // where a text from outside is still to be put in its place, that comes first
+    v.coordsAtPos(v.viewport.from);
+    v.scrollDOM.scrollTop += now - was;
+  });
+  // the window made larger or smaller is no bar
+  useEffect(() => {
+    if (!host.current) return;
+    const seen = new ResizeObserver(() => {
+      over.current = heightOver(host.current);
+    });
+    seen.observe(host.current);
+    return () => seen.disconnect();
   }, []);
 
   // the marks, drawn anew when they change; a file opened with some shows the first of them

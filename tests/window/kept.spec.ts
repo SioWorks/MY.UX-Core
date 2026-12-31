@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { writeOver } from "./hand";
 import { dotted, launch, makeHome } from "./launch";
 
 // THE CHECK: what was typed is not lost. A note's unsaved words stand when its row is pressed
@@ -73,7 +74,7 @@ test("unsaved words: the same row pressed, another tab, the window loaded anew, 
 
   await row(/^plan/).click();
   await expect(note).toHaveText("One.");
-  await note.fill("Mine, not saved.");
+  await writeOver(note, "Mine, not saved.");
   await row(/^plan/).click();
   await expect(note).toHaveText("Mine, not saved.");
   await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
@@ -196,7 +197,7 @@ test("a note gone with its folder: made again, or let go; another home of the sa
   await row(/^Trip/).click();
   await row(/^Days/).click();
   await row(/^one/).click();
-  await note.fill("Mine.");
+  await writeOver(note, "Mine.");
 
   // Its folder gone: kept, it is made again where it was.
   rmSync(at("brains/Work/Trip"), { recursive: true });
@@ -207,7 +208,7 @@ test("a note gone with its folder: made again, or let go; another home of the sa
   expect(readFileSync(at("brains/Work/Trip/Days/one.md"), "utf8")).toBe("Mine.");
 
   // Gone again and let go: nothing is held, and the Desk goes on.
-  await note.fill("Mine, once more.");
+  await writeOver(note, "Mine, once more.");
   rmSync(at("brains/Work/Trip"), { recursive: true });
   await expect(alert).toContainText("No longer on disk.");
   await alert.getByRole("button", { name: "Let it go" }).click();
@@ -216,7 +217,7 @@ test("a note gone with its folder: made again, or let go; another home of the sa
   expect(existsSync(at("brains/Work/Trip"))).toBe(false);
 
   // Another home of the same name, opened on this computer: its Desk opens without them.
-  await note.fill("Only in the first home.");
+  await writeOver(note, "Only in the first home.");
   await page.reload();
   await goTo(page, /^Desk/);
   await expect(note).toHaveText("Only in the first home.");

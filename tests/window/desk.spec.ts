@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, type Locator, type Page, test } from "@playwright/test";
-import { drag } from "./hand";
+import { expect, type Page, test } from "@playwright/test";
+import { drag, writeOver } from "./hand";
 import { launch, makeHome, settled, sized } from "./launch";
 
 // THE CHECK: the Desk, pressed like a hand — a brain made, a note made,
@@ -17,12 +17,6 @@ test.beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), "my-ux-desk-"));
 });
 test.afterEach(() => rmSync(root, { recursive: true, force: true }));
-
-/** The note written anew as a hand does it: everything chosen with the keys, then typed over. `fill` chooses behind the editor's back, and a slow machine's editor has not heard of it when the words come. */
-async function writeOver(note: Locator, words: string): Promise<void> {
-  await note.press("ControlOrMeta+a");
-  await note.page().keyboard.insertText(words);
-}
 
 test("the Desk: a brain, a note, saving, and changes from outside", async () => {
   const home = path.join(root, "home");
@@ -434,7 +428,7 @@ test("the toolbar and the folding sides: marks put on and taken off, the size, t
   await page.getByRole("button", { name: "New brain" }).click();
   await make(page, "note", "today");
   const note = page.getByRole("textbox", { name: "The note" });
-  await note.fill("plain");
+  await writeOver(note, "plain");
   const tools = page.getByRole("toolbar", { name: "Formatting" });
   const press = async (name: RegExp | string) => {
     await page.keyboard.press("ControlOrMeta+a");
@@ -820,7 +814,7 @@ test("MY.UX's own files: read, never written; what an update changed marked unti
   await openDesk(page);
   const note = page.getByRole("textbox", { name: "The note" });
   await page.getByRole("button", { name: "today", exact: true }).click();
-  await note.fill("mine, unsaved");
+  await writeOver(note, "mine, unsaved");
 
   // Behind MY.UX's own sign, which says that something changed; the home's own files stand apart.
   const sign = page.getByRole("button", { name: "MY.UX's own files" });
