@@ -39,7 +39,7 @@ export function SearchField({
       <input
         ref={field}
         type="search"
-        aria-label="Search the brains"
+        aria-label="Search all brains"
         placeholder="Search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -70,7 +70,7 @@ export function Found({
           >
             <span className="desk-hit-note">
               {nameOf(hit.path)}
-              <small>{hit.line ? `line ${hit.line}` : "its name"}</small>
+              <small>{hit.line ? `line ${hit.line}` : "in the name"}</small>
             </span>
             {hit.line > 0 && <span className="desk-hit-text">{hit.text}</span>}
           </button>

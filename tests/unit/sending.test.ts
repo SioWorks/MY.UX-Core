@@ -113,7 +113,7 @@ describe("in a repository", { timeout: 40_000 }, () => {
     committing.commit(home, "beans", files, words, seen);
   const outgoing = () => pushing.outgoing(home, "beans");
   const push = async (seen: string | null = null) =>
-    pushing.push(home, "beans", (await outgoing()).upTo, seen);
+    pushing.push(home, "beans", await outgoing(), seen);
   const no = (reason: string) => ({ reason });
   /** What GitHub says no with, from now on. */
   const says = (words: string) => {
@@ -318,7 +318,7 @@ describe("in a repository", { timeout: 40_000 }, () => {
     });
     write("three.md", "Three\n");
     await commit(["three.md"], "The third");
-    expect(await pushing.push(home, "beans", shown.upTo, null)).toBeNull();
+    expect(await pushing.push(home, "beans", shown, null)).toBeNull();
     expect(there("log", "--format=%s", "main").split("\n")).toEqual(["The second", "The first"]);
     const standing = keepStanding();
     expect(await standing.ask(home, "beans")).toMatchObject({ toPush: 1, there: { fresh: 0 } });
@@ -346,6 +346,29 @@ describe("in a repository", { timeout: 40_000 }, () => {
     expect(there("log", "--format=%s", "winter").split("\n")[0]).toBe("Winter");
     expect(there("log", "--format=%s", "main")).toBe("The first");
     expect(there("branch", "--format=%(refname:short)").split("\n")).toEqual(["main", "winter"]);
+  });
+
+  test("a push goes to the branch that was shown, or not at all", async () => {
+    const all = () => there("for-each-ref", "--format=%(refname:short) %(subject)").split("\n");
+    git("checkout", "-q", "-b", "a-try");
+    write("two.md", "Two\n");
+    await commit(["two.md"], "Only a try");
+    const shown = await outgoing();
+    expect(shown).toMatchObject({ branch: "a-try", first: false, count: 1 });
+    // somebody at work here brings it into the first branch meanwhile: as many commits wait, the same ones
+    git("checkout", "-q", "main");
+    git("merge", "-q", "--ff-only", "a-try");
+    expect(await outgoing()).toMatchObject({ branch: "main", count: 1, upTo: shown.upTo });
+    await expect(pushing.push(home, "beans", shown, null)).rejects.toMatchObject(no("changed"));
+    expect(all()).toEqual(["main The first"]);
+    // nor to another repository than the one that was named
+    const { to: _, ...rest } = await outgoing();
+    await expect(
+      pushing.push(home, "beans", { ...rest, to: "garden/peas" }, null),
+    ).rejects.toMatchObject(no("changed"));
+    // shown anew, it goes where it says
+    expect(await push()).toBeNull();
+    expect(all()).toEqual(["main Only a try"]);
   });
 
   test("GitHub went on: it says no, nothing is written over", async () => {
@@ -377,20 +400,56 @@ describe("in a repository", { timeout: 40_000 }, () => {
     expect(there("log", "-1", "--format=%s", "main")).toBe("And without");
   });
 
+  test("a key written while two sides were joined holds it back too", async () => {
+    const byHand = (words: string) => {
+      git("add", "-A");
+      git("commit", "-q", "-m", words);
+    };
+    const key = ["sk", "ant", "made-up-0123456789abcdef"].join("-");
+    write("both.md", "one\ntwo\n");
+    byHand("Both");
+    git("checkout", "-q", "-b", "other");
+    write("both.md", "one\nother\n");
+    byHand("Other");
+    git("checkout", "-q", "main");
+    write("both.md", "one\nmine\n");
+    byHand("Mine");
+    try {
+      git("merge", "-q", "other");
+    } catch {
+      // both changed the line: settled by hand
+    }
+    write("both.md", `one\nmine and other\n${key}\n`);
+    git("add", "-A");
+    git("commit", "-q", "-m", "Joined");
+    const held = await push();
+    expect(held?.finds).toEqual([
+      { path: "both.md", line: 3, what: "a key for Claude", shown: "sk-ant-m…" },
+    ]);
+  });
+
+  test("a folder called like git's own HEAD does not hide what waits", async () => {
+    write("head/a.md", "A\n");
+    write("HEAD.md", "B\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "A folder called head");
+    expect((await pushing.outgoing(home, "beans")).count).toBe(1);
+  });
+
   test("GitHub's own rules, and a git pointed elsewhere, are said", async () => {
     write("two.md", "Two\n");
     await commit(["two.md"]);
     says("error: GH006: Protected branch update failed for refs/heads/main.");
     await expect(push()).rejects.toMatchObject(no("protected"));
-    const { upTo } = await outgoing();
+    const shown = await outgoing();
     git("config", "remote.origin.pushurl", "https://github.com/orchard/beans");
     await expect(outgoing()).rejects.toMatchObject(no("elsewhere"));
-    await expect(pushing.push(home, "beans", upTo, null)).rejects.toMatchObject(no("elsewhere"));
+    await expect(pushing.push(home, "beans", shown, null)).rejects.toMatchObject(no("elsewhere"));
     git("config", "--unset", "remote.origin.pushurl");
-    await expect(pushing.push(home, "beans", "f".repeat(40), null)).rejects.toMatchObject(
-      no("changed"),
-    );
-    await expect(pushing.push(home, "beans", "--force", null)).rejects.toMatchObject(no("changed"));
+    for (const upTo of ["f".repeat(40), "--force"])
+      await expect(pushing.push(home, "beans", { ...shown, upTo }, null)).rejects.toMatchObject(
+        no("changed"),
+      );
   });
 
   test.skipIf(process.platform === "win32")("a shortcut goes in as one", async () => {

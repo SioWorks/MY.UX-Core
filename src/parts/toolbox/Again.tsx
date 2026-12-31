@@ -72,16 +72,12 @@ export function useAgain() {
     setBusy(false);
     if (!now || !box) return;
     const noted = now.noted
-      ? ` The Claude app noted its plugins ${when(now.noted, Date.now(), true)}.`
+      ? ` The Claude app last noted its plugins ${when(now.noted, Date.now(), true)}.`
       : "";
     const newer = now.sets.filter((s) => s.held?.news).map((s) => s.name);
-    const onGitHub =
-      asked && !asked.ok
-        ? GITHUB_REFUSED[asked.reason]
-        : newer.length
-          ? `On GitHub: something new in ${listed(newer)}.`
-          : null;
-    const said = [newsOf(box, now), onGitHub].filter(Boolean).join(" ");
+    const onGitHub = newer.length ? `There's something new on GitHub in ${listed(newer)}.` : null;
+    const no = asked && !asked.ok ? GITHUB_REFUSED[asked.reason] : null;
+    const said = [newsOf(box, now), onGitHub, no].filter(Boolean).join(" ");
     setSaid(said || `Nothing new.${noted}`);
   };
   return { said: busy ? null : said, busy, look };
@@ -95,7 +91,7 @@ export function AgainButton({ busy, onPress }: { busy: boolean; onPress: () => v
       data-busy={busy || undefined}
       disabled={busy}
       aria-label="Refresh"
-      title="Looks again at what lies outside: plugins, connectors, and what is new on GitHub"
+      title="Looks right away for changes outside MY.UX: plugins, connectors and what's new on GitHub"
       onClick={onPress}
     >
       <Sign of="again" size={18} />

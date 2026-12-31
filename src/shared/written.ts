@@ -171,7 +171,7 @@ export function placeOf(lines: readonly string[], place: WrittenPlace): number |
 }
 
 /** The lines without the blank ones at either end, and how many went at the start. */
-function trimmed(lines: string[]): { lines: string[]; cut: number } {
+export function trimmed(lines: string[]): { lines: string[]; cut: number } {
   let from = 0;
   let to = lines.length;
   while (from < to && isBlank(lines[from])) from++;

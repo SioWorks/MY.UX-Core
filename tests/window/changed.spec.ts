@@ -149,6 +149,78 @@ test("a note opened after a change: marked where and what, clean when opened aga
   await app.close();
 });
 
+test("what comes while one writes: the cursor stays in its words, and the view where it was", async () => {
+  const { app, page } = await start();
+  await spine(page, "Garden").click();
+  await row(page, "Plan").click();
+  const line = note(page).locator(".cm-line", { hasText: "Paragraph 30, as it was." });
+  await note(page).hover();
+  await expect(async () => {
+    await page.mouse.wheel(0, 200);
+    await expect(line).toBeInViewport({ timeout: 100 });
+  }).toPass();
+  await line.click();
+  await page.keyboard.press("End");
+  const now = NOTE.replace("# The garden\n", "# The garden\n\nWritten by an AI.\n").replace(
+    "Paragraph 39, as it was.",
+    "Paragraph 39, by an AI.",
+  );
+  writeFileSync(at("Garden", "Plan.md"), now);
+  await expect(bar(page)).toContainText("2 lines added");
+  await expect(line).toBeInViewport();
+  await page.keyboard.type(" Mine.");
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  expect(readFileSync(at("Garden", "Plan.md"), "utf8")).toBe(
+    now.replace("Paragraph 30, as it was.", "Paragraph 30, as it was. Mine."),
+  );
+  await app.close();
+});
+
+test("what nobody looked at stays to be told: another note opened first, and a link mended in it", async () => {
+  let { app, page } = await start();
+  await spine(page, "Garden").click();
+  await row(page, "Water").click();
+  await expect(note(page)).toHaveText("Water");
+  await row(page, "Plan").click();
+  await expect(note(page)).toContainText("Paragraph 1, as it was.");
+  await app.close();
+  writeFileSync(at("Garden", "Plan.md"), `${NOTE}\nFrom outside.\n`);
+  writeFileSync(at("Garden", "Water.md"), "Water\n\nFrom outside.\n");
+
+  // Plan was open last; from the deck the other one is pressed, and Plan still says what changed in it.
+  ({ app, page } = await launch(path.join(root, "user")));
+  await sized(app, 1280, 820);
+  await page
+    .getByRole("article", { name: "Desk" })
+    .getByRole("button", { name: /^Water/ })
+    .click();
+  await expect(bar(page)).toContainText("1 line added");
+  await row(page, "Plan").click();
+  await expect(note(page)).toContainText("The garden");
+  await expect(bar(page)).toContainText("1 line added");
+
+  // Changed outside, and then a link mended in it: accepted from another note, the dot stays until it is opened.
+  writeFileSync(at("Garden", "Herbs.md"), "Basil.\n");
+  for (const name of ["Links", "More"]) {
+    writeFileSync(at("Garden", `${name}.md`), "To the [herbs](Herbs.md).\n");
+    await row(page, name).click();
+    await expect(note(page)).toContainText("To the herbs.");
+  }
+  await page.waitForTimeout(1200);
+  writeFileSync(at("Garden", "Links.md"), "To the [herbs](Herbs.md).\n\nFrom outside.\n");
+  await expect(row(page, "Links")).toHaveAttribute("title", /^Changed outside/);
+  await row(page, "Herbs").press("F2");
+  await page.getByRole("textbox", { name: "New name for Herbs" }).fill("Basil");
+  await page.keyboard.press("Enter");
+  await expect(row(page, "Links")).toHaveAttribute("title", /^MY\.UX changed/);
+  await page.getByRole("button", { name: "Accept all 2 files" }).click();
+  await expect(page.getByRole("region", { name: "Written by MY.UX" })).toHaveCount(0);
+  await expect(row(page, "Links")).toHaveAttribute("title", /^Changed outside/);
+  await expect(row(page, "More")).not.toHaveAttribute("title");
+  await app.close();
+});
+
 test("what comes while the note is open is marked too; a note made outside says so", async () => {
   const { app, page } = await start();
   await spine(page, "Garden").click();
@@ -165,13 +237,13 @@ test("what comes while the note is open is marked too; a note made outside says 
 
   writeFileSync(at("Garden", "Herbs.md"), "# Herbs\n\nBasil.\n");
   await row(page, "Herbs").click();
-  await expect(bar(page)).toHaveText("Made outside");
+  await expect(bar(page)).toHaveText("Created outside");
   await expect(page.locator(".cm-changed")).toHaveCount(0);
 
   // renamed in MY.UX, the link mended in another note is MY.UX's own mark, and no change from outside
   writeFileSync(at("Garden", "Links.md"), "To the [herbs](Herbs.md).\n");
   await row(page, "Links").click();
-  await expect(bar(page)).toHaveText("Made outside");
+  await expect(bar(page)).toHaveText("Created outside");
   await row(page, "Herbs").click();
   await row(page, "Herbs").press("F2");
   await page.getByRole("textbox", { name: "New name for Herbs" }).fill("Basil");

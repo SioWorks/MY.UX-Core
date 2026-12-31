@@ -64,14 +64,14 @@ test("a version: begun, written by an AI when asked, kept as a draft, published"
     /^0\.1\.0Dec 20/,
   ]);
   const number = next(page).getByRole("textbox", { name: "Its number" });
-  const words = next(page).getByRole("textbox", { name: "What is new in it, in your words" });
+  const words = next(page).getByRole("textbox", { name: "What's new in it, in your own words" });
   await expect(number).toHaveValue("0.3.0");
   await expect(next(page).getByRole("listitem")).toHaveText([
     "The fourth bed",
     "The third bed",
     "and 10 more",
   ]);
-  await expect(next(page)).toContainText("Published, everybody can see it and get it.");
+  await expect(next(page)).toContainText("Once it's published, everybody can see it and get it.");
   await expect(next(page)).toContainText("up to The fourth bed");
 
   // Its words asked of an AI: only when pressed, and only the commits' own words are sent.
@@ -105,19 +105,23 @@ test("a version: begun, written by an AI when asked, kept as a draft, published"
     '{"data":{"repository":{"ref":{"target":{"oid":"bbbb","target":null}}}}}',
   );
   await next(page).getByRole("button", { name: "Publish 0.3.0" }).click();
-  await expect(next(page)).toContainText("a version or a tag of that name on GitHub already");
+  await expect(next(page)).toContainText("already a version or a tag with that name on GitHub");
   github.untell("tag/garden/beans");
 
   // Kept as a draft, then published from there.
   const draft = { id: 3, tag: "0.3.0", words: "Two new beds, by hand.", draft: true };
   github.tellThen("releases/", having(draft, second, first));
-  await next(page).getByRole("button", { name: "Keep it as a draft" }).click();
-  await expect(beans(page)).toContainText("0.3.0 lies ready as a draft.");
-  await versions(page).filter({ hasText: "a draft" }).getByRole("button").click();
+  await next(page).getByRole("button", { name: "Save as a draft" }).click();
+  await expect(beans(page)).toContainText("0.3.0 is saved as a draft.");
+  // it is the draft that is written on from then on: saved once more, it does not become a second one
   const form = beans(page).getByRole("form", { name: "The draft 0.3.0" });
-  await expect(form.getByRole("textbox", { name: "What is new in it, in your words" })).toHaveValue(
-    "Two new beds, by hand.",
-  );
+  const save = form.getByRole("button", { name: "Save it" });
+  await save.click();
+  await expect(save).toBeEnabled();
+  await versions(page).filter({ hasText: "a draft" }).getByRole("button").click();
+  await expect(
+    form.getByRole("textbox", { name: "What's new in it, in your own words" }),
+  ).toHaveValue("Two new beds, by hand.");
   github.tellThen("releases/3", {
     ...having({ ...draft, draft: false }, second, first),
     "since/garden/beans": sinceOf([]),
@@ -137,6 +141,7 @@ test("a version: begun, written by an AI when asked, kept as a draft, published"
       body: "Two new beds, by hand.",
       draft: true,
     },
+    expect.objectContaining({ how: "PATCH repos/garden/beans/releases/3", draft: true }),
     expect.objectContaining({ how: "PATCH repos/garden/beans/releases/3", draft: false }),
   ]);
   await settled(page);

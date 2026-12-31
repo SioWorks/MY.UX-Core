@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { marksOf, movedTo, putBack } from "../../src/kit/changes";
 import { piecesBetween } from "../../src/shared/pieces";
+import { worked } from "./worked";
 
 // WHAT A CORRECTION CHANGED: the pieces give back both texts; every change can be pointed at; the
 // marks keep step with what is written on; and Put mine back brings the person's own words back.
@@ -50,9 +51,9 @@ test("a word taken out is pointed at by the one before it, or after it", () => {
 test("a very long text is compared in a moment", () => {
   const words = Array.from({ length: 3000 }, (_, i) => `word${i % 97}`);
   const wrong = words.map((w, i) => (i % 9 ? w : `${w}x`)).join(" ");
-  const from = performance.now();
+  const took = worked();
   const pieces = piecesBetween(wrong, words.join(" "));
-  expect(performance.now() - from).toBeLessThan(3000);
+  expect(took()).toBeLessThan(3000);
   expect(pieces.filter((p) => p.changed)).toHaveLength(334);
   expect(pieces.map((p) => p.is).join("")).toBe(words.join(" "));
 });

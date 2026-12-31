@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { bundle, type Each, lineOf, waitingFirst } from "../../src/parts/github/lines";
+import { inTheirOrder } from "../../src/parts/github/repositories";
+import { whatWaits } from "../../src/parts/github/words";
 import type { AboutGitHub, Standing } from "../../src/shared/github";
 
 // EVERY REPOSITORY AS A LINE: what waits stands at its place, what is known of nobody is not claimed,
@@ -7,6 +9,7 @@ import type { AboutGitHub, Standing } from "../../src/shared/github";
 
 const stands = (more: Partial<Standing> = {}): Standing => ({
   branch: null,
+  last: null,
   toCommit: 0,
   files: [],
   toPush: 0,
@@ -97,7 +100,7 @@ describe("one repository", () => {
       checks: checks("failed"),
     });
     expect(broken.out?.kind).toBe("broken");
-    expect(broken.beyond).toEqual({ words: "did not arrive", tone: "needs" });
+    expect(broken.beyond).toEqual({ words: "didn't arrive", tone: "needs" });
     expect(out({ live: { ...live, next: "running" } }).out?.kind).toBe("coming");
     const original = { name: "orchard/beans", fresh: 14, commits: [], brings: true };
     const fork = out({ original });
@@ -120,6 +123,50 @@ describe("one repository", () => {
     const news = lineOf(each("weather", { ...followed, about: known, isNew: true }));
     expect(news.waits).toMatchObject([{ what: "version", say: "2.5 is out", tone: "good" }]);
   });
+});
+
+test("only what can be opened waits: not the checks of one followed, nor anything of one that is not here", () => {
+  const more = {
+    checks: checks("failed"),
+    requests: 3,
+    original: { name: "orchard/beans", fresh: 14, commits: [], brings: true },
+  };
+  const here = each("beans", { about: about(more) });
+  expect(whatWaits([here]).map((w) => w.what)).toEqual(["checks", "requests", "original"]);
+  const followed = { here: false, followed: true, standing: null };
+  for (const one of [
+    each("weather", { ...followed, about: about({ ...more, isMine: false }) }),
+    each("beans", { here: false, standing: null, about: about(more) }),
+  ]) {
+    expect(whatWaits([one])).toEqual([]);
+    expect(lineOf(one).waits).toEqual([]);
+    expect(bundle([one]).requests).toBe(0);
+  }
+  // of one followed nothing is said of its checks; of one's own it is, wherever its files are
+  const weather = lineOf(each("weather", { ...followed, about: about(more) }));
+  expect([weather.hub.state, weather.beyond]).toEqual(["rest", null]);
+  expect(lineOf(each("beans", { here: false, about: about(more) })).hub.state).toBe("failed");
+  expect(bundle([each("weather", { ...followed, about: about(more) })]).failed).toBe(0);
+});
+
+test("the home itself, one new on its way, those with files, the last added first; those followed under them", () => {
+  const one = (name: string, followed = false) => ({
+    name,
+    link: `https://github.com/garden/${name}`,
+    here: !followed,
+    followed,
+  });
+  const now = {
+    home: { name: "Mine", link: "https://github.com/garden/home" },
+    repositories: [one("beans"), one("weather", true), one("peas")],
+  };
+  const coming = (name: string) =>
+    ({ name, link: one(name).link, step: "asking", percent: 0 }) as const;
+  const names = (...of: Parameters<typeof inTheirOrder>) => inTheirOrder(...of).map((p) => p.title);
+  expect(names(now)).toEqual(["Mine", "peas", "beans", "weather"]);
+  expect(names(now, coming("corn"))).toEqual(["Mine", "corn", "peas", "beans", "weather"]);
+  // one on the list already comes in its place
+  expect(names(now, coming("beans"))).toEqual(["Mine", "peas", "beans", "weather"]);
 });
 
 test("those where something waits first, else as they came", () => {

@@ -52,7 +52,7 @@ export function DeleteBrain({
   const along = [
     ...(holds.notes ? [count(holds.notes, "note", "notes")] : []),
     ...(holds.others
-      ? [count(holds.others, "file MY.UX does not show", "files MY.UX does not show")]
+      ? [count(holds.others, "file MY.UX doesn't show", "files MY.UX doesn't show")]
       : []),
     ...(holds.git ? ["its git history"] : []),
   ];
@@ -62,20 +62,20 @@ export function DeleteBrain({
       <p>
         <b>Delete the brain “{brain}”?</b>
       </p>
-      <p>{along.length ? `It holds ${listed(along)}.` : "It is empty."}</p>
+      <p>{along.length ? `It contains ${listed(along)}.` : "It is empty."}</p>
       {holds.pointing > 0 && (
         <p>
           {count(holds.pointing, "note", "notes")} elsewhere{" "}
-          {holds.pointing === 1 ? "points" : "point"} into it.
+          {holds.pointing === 1 ? "links" : "link"} to it.
         </p>
       )}
       {read.length > 0 && (
         <p>
-          An AI always reads {listed(read.map((f) => nameOf(f.path)))} from it, and would no longer
-          find {read.length === 1 ? "it" : "them"}.
+          An AI always reads {listed(read.map((f) => nameOf(f.path)))} from it and wouldn't find{" "}
+          {read.length === 1 ? "it" : "them"} any more.
         </p>
       )}
-      <p>It goes to the bin, where it can be taken back.</p>
+      <p>It goes into the bin, and you can get it back from there.</p>
       <div className="desk-make">
         <Button main onClick={onDelete}>
           Delete brain

@@ -43,12 +43,15 @@ export function Releases({
   const [no, setNo] = useState<GitHubRefusal | null>(null);
   const [chosen, setChosen] = useState<number | "next" | null>(null);
   const [done, setDone] = useState<{ tag: string; draft: boolean } | null>(null);
-  const read = useCallback(async () => {
-    if (!asked) return;
+  /** How many were laid ready or published here: after each the next one begins empty. */
+  const [made, setMade] = useState(0);
+  const read = useCallback(async (): Promise<ReleasesOf | null> => {
+    if (!asked) return null;
     const r = await newest(() => asked.releases(name));
-    if (!r) return;
+    if (!r) return null;
     if (r.ok) setNow(r.value);
     setNo(r.ok ? null : r.reason);
+    return r.ok ? r.value : null;
   }, [asked, name, newest]);
   // when it is opened, and when the way tells of another last one, or something was pushed
   const last = about?.releases[0]?.name;
@@ -65,11 +68,13 @@ export function Releases({
   const at = now?.all.find((r) => r.id === chosen);
   const isNext = next !== null && !at;
   const shown = at ?? (isNext ? null : (now?.all[0] ?? null));
+  /** One is out, or laid ready: then it is that draft that is written on. Left standing as the next one, it would be laid ready a second time. */
   const out = async (tag: string, draft: boolean) => {
-    setDone({ tag, draft });
-    setChosen(null);
     onNews();
-    await read();
+    const its = (await read())?.all.find((r) => draft && r.draft && r.tag === tag);
+    setDone({ tag, draft });
+    setChosen(its?.id ?? null);
+    setMade((n) => n + 1);
   };
   return (
     <>
@@ -77,7 +82,7 @@ export function Releases({
         <div className="github-done" role="status">
           <span className="github-done-said">
             {done.draft
-              ? `${done.tag} lies ready as a draft. Only those who run ${on} see it.`
+              ? `${done.tag} is saved as a draft. Only the people who run ${on} can see it.`
               : `${done.tag} is published.`}
           </span>
           <Button onClick={() => setDone(null)}>Done</Button>
@@ -108,7 +113,7 @@ export function Releases({
                 <Row
                   key={r.id}
                   title={r.name}
-                  note={`${r.draft ? "a draft, " : r.early ? "a first look, " : ""}${when(r.when)}`}
+                  note={`${r.draft ? "a draft, " : r.early ? "a pre-release, " : ""}${when(r.when)}`}
                   on={r.id === shown?.id}
                   onChoose={() => setChosen(r.id)}
                 />
@@ -120,14 +125,14 @@ export function Releases({
           </section>
           {isNext || (shown?.draft && next) ? (
             <Next
-              key={shown?.id ?? "next"}
+              key={shown?.id ?? `next ${made}`}
               name={name}
               on={on}
               now={now}
               draft={shown}
               isPrivate={about?.isPrivate ?? null}
               waits={standing?.toPush ?? 0}
-              onOut={(tag, draft) => void out(tag, draft)}
+              onOut={out}
             />
           ) : (
             shown && <One key={shown.id} name={name} release={shown} />
@@ -181,7 +186,7 @@ function One({ name, release }: { name: string; release: Release }) {
             {release.draft
               ? "a draft of "
               : release.early
-                ? "a first look, published "
+                ? "a pre-release, published "
                 : "published "}
             {when(release.when)}
             {release.name !== release.tag && `, ${release.tag}`}
@@ -221,7 +226,8 @@ function Next({
   isPrivate: boolean | null;
   /** So many commits are here and not on GitHub: they would not be in it. */
   waits: number;
-  onOut: (tag: string, draft: boolean) => void;
+  /** Told when it is out, or laid ready; answers once the versions were read anew. */
+  onOut: (tag: string, draft: boolean) => Promise<void>;
 }) {
   const { github: asked, ai, home } = usePart();
   const model = useModel("commit");
@@ -241,10 +247,12 @@ function Next({
     setBusy(asDraft ? "draft" : "out");
     setNo(null);
     const r = await asked.publish(name, { id: draft?.id ?? null, tag, words, draft: asDraft });
+    if (r.ok) {
+      begun.delete(key);
+      // pressed again before the versions are read anew, it would go out twice
+      await onOut(tag.trim(), asDraft);
+    } else setNo(GITHUB_REFUSED[r.reason]);
     setBusy(null);
-    if (!r.ok) return setNo(GITHUB_REFUSED[r.reason]);
-    begun.delete(key);
-    onOut(tag.trim(), asDraft);
   };
   const write = async () => {
     if (!ai) return;
@@ -284,7 +292,7 @@ function Next({
             {busy === "out" ? "Publishing" : `Publish ${it}`}
           </Button>
           <Button disabled={busy !== null || !it} onClick={() => void publish(true)}>
-            {busy === "draft" ? "Keeping" : draft ? "Keep it so" : "Keep it as a draft"}
+            {busy === "draft" ? "Saving" : draft ? "Save it" : "Save as a draft"}
           </Button>
           <Button
             disabled={busy !== null || now.commits.length === 0}
@@ -301,9 +309,9 @@ function Next({
       </header>
       <p className="github-then">
         {isPrivate === false
-          ? "Published, everybody can see it and get it."
-          : `Published, everybody who may see ${on} can see it and get it.`}{" "}
-        It is made of what stands on GitHub now
+          ? "Once it's published, everybody can see it and get it."
+          : `Once it's published, everybody who can see ${on} can see it and get it.`}{" "}
+        It's made from what's on GitHub now
         {now.upTo && (
           <>
             , up to <q>{now.upTo.words}</q>
@@ -313,14 +321,15 @@ function Next({
         {waits > 0 && (
           <b>
             {" "}
-            {some(waits, "commit is", "commits are")} here and not pushed, and would not be in it.
+            {some(waits, "commit is", "commits are")} here and not pushed, so{" "}
+            {waits === 1 ? "it" : "they"} won't be in it.
           </b>
         )}
       </p>
       {no && <p role="status">{no}</p>}
       <div className="github-two">
-        <section aria-label="What came since">
-          <h3>What came since</h3>
+        <section aria-label="What came since then">
+          <h3>What came since then</h3>
           <ul className="github-commits github-into" aria-label="Commits since">
             {now.commits.map((c, i) => (
               <li key={i} className="github-commit">
@@ -330,12 +339,12 @@ function Next({
             {more > 0 && <li className="github-rest">and {more.toLocaleString()} more</li>}
           </ul>
         </section>
-        <section aria-label="What is new in it">
-          <h3>What is new in it</h3>
+        <section aria-label="What's new in it">
+          <h3>What's new in it</h3>
           <Writing
             name={`version:${key}`}
-            label="What is new in it, in your words"
-            placeholder="What is new in it, in your words"
+            label="What's new in it, in your own words"
+            placeholder="What's new in it, in your own words"
             value={words}
             readOnly={busy !== null}
             onChange={(next) => say({ words: next })}

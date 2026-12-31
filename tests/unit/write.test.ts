@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { planLog } from "../../src/parts/logs/newlog";
 import { infoOf, parseLog } from "../../src/parts/logs/read";
 import { RULES_TEXT } from "../../src/parts/logs/rules";
-import { openTurn, slots, writePrompt } from "../../src/parts/logs/write";
+import { carried, openTurn, slots, writePrompt } from "../../src/parts/logs/write";
 import { linksIn } from "../../src/shared/links";
 
 // A PROMPT WRITTEN INTO ITS SLOT: the right slot, exactly as written, every other letter of the
@@ -58,6 +58,104 @@ describe("where the next prompt goes", () => {
         ),
       ),
     ).toBe(4);
+  });
+});
+
+describe("a log that lost something", () => {
+  const five = log(
+    [
+      ["a", "b"],
+      ["c", "d"],
+    ],
+    5,
+  );
+  const slot = (n: number) => `## Prompt ${n}:\n\n### Answer ${n}:\n\n`;
+
+  test("a slot without its first heading is given it again, and written into", () => {
+    const lost = five.replace(`## Prompt ${3}:\n\n`, "");
+    expect(openTurn(turns(lost))).toBe(3);
+    expect(writePrompt(lost, 3, "Go on.")).toBe(writePrompt(five, 3, "Go on."));
+    // nothing written yet, or all of it taken out again: nothing is changed
+    expect(writePrompt(lost, 3, "")).toBe(lost);
+  });
+
+  test("a slot gone whole: the next there is", () => {
+    const lost = five.replace(slot(3), "");
+    expect(openTurn(turns(lost))).toBe(4);
+    expect(turns(writePrompt(lost, 4, "Go on.")).map((t) => [t.n, t.prompt])).toEqual([
+      [1, "a"],
+      [2, "c"],
+      [4, "Go on."],
+      [5, ""],
+    ]);
+  });
+
+  test("a program's progress in an answer: every heading stays where it is", () => {
+    const progress = five.replace("\nd\n", "\n10%\r50%\r100%\n");
+    const after = writePrompt(progress, 3, "Go on.") ?? "";
+    expect(after).toBe(progress.replace(slot(3), slot(3).replace(":\n\n#", ":\nGo on.\n\n#")));
+  });
+});
+
+describe("a prompt not saved, and the log written by an AI meanwhile", () => {
+  const saved = log([["a", "b"]], 3);
+  const typed = writePrompt(saved, 2, "Mine,\nunsaved.") ?? "";
+  const now = (said: [string, string][], count = 3) => log(said, count);
+
+  test("laid into the log as it is now: the AI's words and the person's, both", () => {
+    const more = now([["a", "b\n\nand the rest of it"]]).replace(
+      "session: Book.1",
+      "session: Book.1\ntitle: Beans",
+    );
+    const both = carried(saved, typed, more);
+    expect(both).toBe(writePrompt(more, 2, "Mine,\nunsaved."));
+    expect(turns(both)[0]?.answer).toBe("b\n\nand the rest of it");
+    expect(turns(both)[1]?.prompt).toBe("Mine,\nunsaved.");
+    expect(both).toContain("title: Beans");
+  });
+
+  test("also where the log was full, and the AI added its slots", () => {
+    const full = log([["a", "b"]], 1);
+    const mine = writePrompt(full, 2, "Mine.") ?? "";
+    const both = carried(full, mine, now([["a", "b, and more"]], 11));
+    expect(turns(both)).toHaveLength(11);
+    expect(turns(both).slice(0, 2)).toMatchObject([{ answer: "b, and more" }, { prompt: "Mine." }]);
+  });
+
+  test("a prompt still waiting, changed: only while it waits", () => {
+    const asked = now([
+      ["a", "b"],
+      ["c", ""],
+    ]);
+    const other = writePrompt(asked, 2, "c, and d") ?? "";
+    expect(carried(asked, other, asked.replace("\nb\n", "\nb!\n"))).toBe(
+      other.replace("\nb\n", "\nb!\n"),
+    );
+    const answered = now([
+      ["a", "b"],
+      ["c", "answered"],
+    ]);
+    expect(carried(asked, other, answered)).toBeNull();
+  });
+
+  test("the person chooses: its slot was written into, more was changed, or the log is broken", () => {
+    const taken = now([
+      ["a", "b"],
+      ["The AI's.", ""],
+    ]);
+    expect(carried(saved, typed, taken)).toBeNull();
+    expect(carried(saved, typed.replace("\nb\n", "\nmy own b\n"), now([["a", "c"]]))).toBeNull();
+    expect(carried(saved, typed, now([["a", "```\nleft open"]]))).toBeNull();
+  });
+
+  test("a file from Windows stays one", () => {
+    const [w, t, n] = [saved, typed, now([["a", "b2"]])].map((x) => x.replace(/\n/g, "\r\n"));
+    const both = carried(w ?? "", t ?? "", n ?? "") ?? "";
+    expect(both.replace(/\r\n/g, "")).not.toMatch(/[\r\n]/);
+    expect(turns(both).slice(0, 2)).toMatchObject([
+      { answer: "b2" },
+      { prompt: "Mine,\nunsaved." },
+    ]);
   });
 });
 

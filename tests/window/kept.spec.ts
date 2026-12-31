@@ -11,8 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { dotted } from "../../src/parts/logs/read";
-import { launch, makeHome } from "./launch";
+import { dotted, launch, makeHome } from "./launch";
 
 // THE CHECK: what was typed is not lost. A note's unsaved words stand when its row is pressed
 // again, when another tab was opened, when the window was loaded anew — and when the file changed
@@ -201,7 +200,7 @@ test("a note gone with its folder: made again, or let go; another home of the sa
 
   // Its folder gone: kept, it is made again where it was.
   rmSync(at("brains/Work/Trip"), { recursive: true });
-  await expect(alert).toContainText("Gone from disk.");
+  await expect(alert).toContainText("No longer on disk.");
   await alert.getByRole("button", { name: "Keep mine" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await expect(alert).toHaveCount(0);
@@ -210,7 +209,7 @@ test("a note gone with its folder: made again, or let go; another home of the sa
   // Gone again and let go: nothing is held, and the Desk goes on.
   await note.fill("Mine, once more.");
   rmSync(at("brains/Work/Trip"), { recursive: true });
-  await expect(alert).toContainText("Gone from disk.");
+  await expect(alert).toContainText("No longer on disk.");
   await alert.getByRole("button", { name: "Let it go" }).click();
   await row(/^plan/).click();
   await expect(note).toHaveText("The plan.");

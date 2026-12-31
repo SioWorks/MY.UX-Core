@@ -30,16 +30,12 @@ function smooth(points: readonly [number, number][]): string {
     .join(" ");
 }
 
-/** The two halves of the wave, and where on the way through the log it ends, 0 to 100. */
-export function waveOf(
-  words: readonly Words[],
-  filled: number,
-): { up: string; down: string; end: number } {
+/** The two halves of the wave, and where on the way through the log it ends, 0 to 100: after the last turn written, a slot left empty before it lying flat. */
+export function waveOf(words: readonly Words[]): { up: string; down: string; end: number } {
   const slots = Math.max(1, words.length);
-  const end = (Math.min(filled, slots) / slots) * 100;
-  const turns = words
-    .slice(0, filled)
-    .map((w, i) => ({ x: ((i + 0.5) / slots) * 100, ...reach(w) }));
+  const last = words.findLastIndex(([asked, answered]) => asked || answered) + 1;
+  const end = (last / slots) * 100;
+  const turns = words.slice(0, last).map((w, i) => ({ x: ((i + 0.5) / slots) * 100, ...reach(w) }));
   if (!turns.length) return { up: "", down: "", end: 0 };
   const [top, foot] = [LINE - GAP / 2, LINE + GAP / 2];
   const up = turns.map(({ x, up: r }): [number, number] => [x, top - r * (top - 2)]);

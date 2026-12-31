@@ -53,26 +53,116 @@ function still(box: Known, at: At): At {
   return isThere ? at : { shown: { of: "kind", kind: kindOf(shown) }, part: null };
 }
 
+/** The sentence. What is typed is kept in here, so that a key pressed draws this field anew and not the whole page. */
+function Say({
+  box,
+  asking,
+  no,
+  late,
+  news,
+  onAsk,
+  onTyped,
+}: {
+  box: Known;
+  asking: boolean;
+  no: string | null;
+  late: string | null;
+  /** What changed outside, said while nothing is typed. */
+  news: string | null;
+  onAsk: (words: string) => void;
+  onTyped: () => void;
+}) {
+  const model = useModel("skill");
+  const [sentence, setSentence] = useState("");
+  const said = late ?? (sentence ? null : news);
+  return (
+    <form
+      className="toolbox-say"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onAsk(sentence);
+      }}
+    >
+      <Sign of="go" size={21} />
+      <input
+        type="text"
+        spellCheck={false}
+        aria-label="What would you say?"
+        placeholder="What would you say?"
+        value={sentence}
+        onChange={(e) => {
+          setSentence(e.target.value);
+          onTyped();
+        }}
+      />
+      {no ? (
+        <small role="status" className="toolbox-no">
+          {no}
+        </small>
+      ) : said ? (
+        <small role="status" className="toolbox-news">
+          {said}
+        </small>
+      ) : (
+        !sentence &&
+        sentences(box).map((words) => (
+          <button
+            key={words}
+            type="button"
+            className="toolbox-try"
+            disabled={asking}
+            onClick={() => {
+              setSentence(words);
+              onAsk(words);
+            }}
+          >
+            {words}
+          </button>
+        ))
+      )}
+      {sentence && (
+        <Button
+          main
+          type="submit"
+          disabled={asking || !sentence.trim()}
+          title={
+            model
+              ? `${model.aiName}, ${model.name}, gets the sentence and the line of every skill`
+              : undefined
+          }
+        >
+          {asking ? "Asking…" : "Which one opens?"}
+        </Button>
+      )}
+    </form>
+  );
+}
+
 export function ToolboxPage() {
   const { box, again } = useToolbox();
   const news = useAgain();
   const { home, ai } = usePart();
   const model = useModel("skill");
   const [wanted, setWanted] = useState<At>(last?.home === home.key ? last.at : FIRST);
-  const [sentence, setSentence] = useState("");
   /** The sentence tried last opens nothing. */
   const [none, setNone] = useState(false);
   const [asking, setAsking] = useState(false);
   const [no, setNo] = useState<string | null>(null);
+  /** What the sentence opens, said beside it where the person went on to something else before the answer came. */
+  const [late, setLate] = useState<string | null>(null);
+  /** What is looked at now, for an answer to know that. */
+  const here = useRef(wanted);
+  here.current = wanted;
   const go = (at: At) => {
     setWanted(at);
     setNone(false);
     setNo(null);
+    setLate(null);
     last = { home: home.key, at };
   };
   const show = (shown: Shown) => go({ shown, part: null });
   // taken from GitHub, the first of its skills is shown, else the whole of it
-  const finder = useFinder((id) => setTaken(id));
+  const finder = useFinder((id) => setTaken(id), wanted.shown.of === "add");
   const [taken, setTaken] = useState<string | null>(null);
   const isIn = taken !== null && Boolean(box && setOf(box, taken));
   // once it is there, and once only
@@ -98,7 +188,8 @@ export function ToolboxPage() {
   const waits = useWaits();
   useEffect(() => {
     void skills?.news().then((r) => {
-      if (!r.ok || !r.value) return;
+      // one that could not be asked for keeps nobody from what is new in the others
+      if (r.ok && !r.value) return;
       again();
       waits.again();
     });
@@ -124,9 +215,15 @@ export function ToolboxPage() {
     if (!model) return ai.setUp();
     setAsking(true);
     setNo(null);
+    setLate(null);
+    const from = here.current;
     const r = await ai.opens(words);
     setAsking(false);
     if (!r.ok) return setNo(AI_REFUSED[r.why](r.ai ?? model.aiName));
+    if (here.current !== from)
+      return setLate(
+        r.value ? `The AI would open ${r.value.name}.` : "The AI wouldn't open any skill.",
+      );
     show(r.value ? { of: "skill", ...r.value } : { of: "kind", kind: "skills" });
     setNone(r.value === null);
   };
@@ -141,67 +238,18 @@ export function ToolboxPage() {
   return (
     <div className="toolbox-page">
       <div className="toolbox-top">
-        <form
-          className="toolbox-say"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void ask(sentence);
+        <Say
+          box={box}
+          asking={asking}
+          no={no}
+          late={late}
+          news={news.said}
+          onAsk={(words) => void ask(words)}
+          onTyped={() => {
+            setNo(null);
+            setLate(null);
           }}
-        >
-          <Sign of="go" size={21} />
-          <input
-            type="text"
-            spellCheck={false}
-            aria-label="What would you say?"
-            placeholder="What would you say?"
-            value={sentence}
-            onChange={(e) => {
-              setSentence(e.target.value);
-              setNo(null);
-            }}
-          />
-          {no && (
-            <small role="status" className="toolbox-no">
-              {no}
-            </small>
-          )}
-          {!no && !sentence && news.said && (
-            <small role="status" className="toolbox-news">
-              {news.said}
-            </small>
-          )}
-          {!no &&
-            !sentence &&
-            !news.said &&
-            sentences(box).map((words) => (
-              <button
-                key={words}
-                type="button"
-                className="toolbox-try"
-                disabled={asking}
-                onClick={() => {
-                  setSentence(words);
-                  void ask(words);
-                }}
-              >
-                {words}
-              </button>
-            ))}
-          {sentence && (
-            <Button
-              main
-              type="submit"
-              disabled={asking || !sentence.trim()}
-              title={
-                model
-                  ? `${model.aiName}, ${model.name}, is sent the sentence and every line`
-                  : undefined
-              }
-            >
-              {asking ? "Asking…" : "Which one opens?"}
-            </Button>
-          )}
-        </form>
+        />
         <AgainButton busy={news.busy} onPress={() => void news.look()} />
       </div>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the arrows of whichever row has the keys */}

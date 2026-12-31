@@ -14,7 +14,7 @@
 
 **When:** at a change, the small ones: the style, the types, the guards' own tests whose code changed, and the window's checks of the piece that changed — about a minute. A script that a test starts as a program of its own (`scripts/start.mjs`) is not found by `--changed`: its test is named. **The whole check once, before a push,** for all that was made since the last one. A private copy's push is not checked on macOS by GitHub, so this run is the one that covers it. A release starts from a commit that was pushed and passed, and needs no run of its own.
 
-**Where it runs:** on this computer; on GitHub at every push, on Linux (`ubuntu-24.04`, on a pretend screen) and Windows — and on macOS where the repository is public, since GitHub's minutes are free there (`.github/workflows/check.yml`). There it is shared out over eight machines at once: on each system the small checks have one of their own, and the window's are done in parts, two on Linux and four on Windows, which is the slowest by far. A Mac is hard to get at GitHub, so one does it all. A private copy checks macOS on its own Macs.
+**Where it runs:** on this computer; on GitHub at every push, on Linux (`ubuntu-24.04`, on a pretend screen) and Windows — and on macOS where the repository is public, since GitHub's minutes are free there (`.github/workflows/check.yml`). There it is shared out over eight machines at once, nine with the Mac: on each system the small checks have one of their own, and the window's are done in parts, two on Linux and four on Windows, which is the slowest by far. A Mac is hard to get at GitHub, so one does it all. A private copy checks macOS on its own Macs.
 
 **On GitHub a check that fails tries once more** before it counts, the window's (`playwright.config.ts`) and the guards' own tests (`vitest.config.ts`), which are given longer there as well: a slower machine's timing then costs a second try, not a failed run and an email. A real fault fails twice and still fails the run. A check that passes only on its second try is reported — *flaky* among the window's, its trace kept with the run and what stood on the page written into its log; as a warning on the run among the guards' — and is fixed — every run is read, not only the failed ones. On this computer there is no second try.
 
@@ -27,7 +27,7 @@
 **A check never takes the screen of whoever works at the computer.** Two things did:
 
 - **The windows the checks open.** `launch()` (`tests/window/launch.ts`) has Electron load `tests/window/aside.cjs` before the program's own code. When the program shows its window, it is shown without being woken, behind every other, wholly seen through and deaf to the computer's own pointer; on a Mac the copy is not in the Dock either. **The program itself is not changed for it:** it still asks to be shown, and the check still waits until it is. The check presses and types inside the page and takes its pictures there, so it needs none of that. Two of Chromium's switches keep a window behind others drawing and its clocks running. On GitHub nobody looks, and the window comes up as it does for a person, deaf only to the machine's own pointer (`tests/window/deaf.cjs`) — so both ways are checked. **`MYUX_SEEN=1 npm run check:window`** shows the windows here too, to watch one.
-- **The person's own MY.UX,** where it runs with `npm run dev` from the repository's folder: a change to the engine's code starts it again. So work goes on in a copy beside it: `node scripts/beside.mjs <folder>` makes one, a git worktree with everything as it stands, not committed too; `--bring` brings over what changed there since, whole or not at all, not committed. That MY.UX then starts again once for each finished piece — **and comes back as it stood** (`src/main/itself/again.ts`, only while it is worked on): as large, in its place, in front if it was in front, else behind, waking nobody. The builds go into the copy's own `out/` as well.
+- **The person's own MY.UX,** where it runs with `npm run dev` from the repository's folder: a change to the engine's code starts it again. So work goes on in a copy beside it: `node scripts/beside.mjs <folder>` makes one, a git worktree with everything as it stands, not committed too; `--bring` brings over what changed there since, whole or not at all, not committed. That MY.UX then starts again once for each finished piece — **and comes back as it stood** (`src/main/itself/again.ts`, only where it was started with `npm run dev`): as large, in its place, in front if it was in front, else behind, waking nobody. The builds go into the copy's own `out/` as well.
 
 **They come second.** The window's checks run at a lower priority (`playwright.config.ts`), so the computer is the person's first; and they wait long before they call a thing broken, since a right one costs nothing by it: with the Mac at full load by other work, five seconds had not been enough for git to answer.
 
@@ -43,7 +43,8 @@
 - nothing goes wrong in the window while it loads — the page is loaded again once listening, so an error while loading is caught too;
 - **the window has no Node:** `require` and `process` do not exist in it;
 - **the window's process is sandboxed by the system** — read from Electron on macOS and Windows. Electron does not report it on Linux, where the line above is the proof;
-- **the window is given the bridge and nothing more:** `window.myux` holds the requests of the list (`docs/the-bridge.md`), and no other name;
+- **the window is given the bridge and nothing more:** `window.myux` holds the requests of the list (`docs/the-bridge.md`), group by group, and no other name;
+- **no dictionary is fetched at the start** (Linux and Windows): Electron would have one from Google, for a look at the spelling that MY.UX does not take;
 - **"reduce motion" stops the motion:** with it asked for, a panel's arrival is `none`.
 
 `tests/window/kept.spec.ts`: **what was typed is not lost** — a note's unsaved words, a new log's (`docs/the-desk.md`, `docs/the-logs.md`).
@@ -72,7 +73,7 @@
 
 `tests/window/plug.spec.ts` and `desk.spec.ts`: the plug and the Desk — `docs/the-plug.md` and `docs/the-desk.md`. **The window's checks run on a check build** (`npm run build:check`): MY.UX's own parts, and three examples in `tests/parts/` that the build people use never holds.
 
-**Every window check starts from a shown window** (`tests/window/launch.ts`), and the system's own windows — save, open — are answered by the check.
+**Every window check starts from a shown window** (`tests/window/launch.ts`), and the system's own windows — save, open — are answered by the check. **A row of the Desk's tree is dragged by `drag()`** (`tests/window/hand.ts`), step by step and let go where the line shows.
 
 **It can fail:** with the window given Node and the sandbox switched off, the check failed. A check that cannot fail proves nothing.
 

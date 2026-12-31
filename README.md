@@ -6,7 +6,7 @@ A workbench for working with AI. It keeps your notes, the rules your AI reads fi
 
 **Your work stays yours.** It's in plain files on your computer that you can read, back up and take anywhere. MY.UX shows them, edits them and connects them, and it keeps nothing it can't rebuild.
 
-It runs on macOS, Linux and Windows. This is version 0.3.4. [`CHANGES.md`](CHANGES.md) says what's new in each version. On [sio.works/my.ux](https://sio.works/my.ux) you can read about each one with pictures, and there's a longer guide to installing it.
+It runs on macOS, Linux and Windows. This is version 0.3.5. [`CHANGES.md`](CHANGES.md) says what's new in each version. On [sio.works/my.ux](https://sio.works/my.ux) you can read about each one with pictures, and there's a longer guide to installing it.
 
 ## What it does
 
@@ -25,7 +25,7 @@ It runs on macOS, Linux and Windows. This is version 0.3.4. [`CHANGES.md`](CHANG
 
 ## Modules
 
-You add a module when you want it. MY.UX first shows you what it would write into your home. Taking a module out again doesn't touch any of your files.
+You add a module when you want it. MY.UX first shows you what it would write into your home. When you remove a module, everything you made with it stays. For Session logs, MY.UX takes one line back out of AGENTS.md.
 
 - **Session logs.** Your sessions with an AI are written down prompt by prompt, as plain files. *New log* creates the file and gives you the line your AI starts with. You choose what it reads first, and MY.UX counts the words. The log opens turn by turn and grows while your AI writes into it.
 - **GitHub.** Your repositories, from your home to the world. There's more about it below.
@@ -52,11 +52,18 @@ MY.UX has no account and no server, and it collects no statistics.
 - **To GitHub,** when you click *Check for updates*: which version is the newest.
 - **To GitHub,** once you add that module: questions about your repositories, through your own git and gh. MY.UX only pushes a commit, accepts a pull request or publishes a version when you click for it.
 - **To GitHub,** from the toolbox: when you look at a skill or a plugin there, git downloads it. For those you took, MY.UX asks if there's something new when you open the toolbox.
-- **To the AI you chose,** only when you click *Correct*, *Write it for me* or *Which one opens?*. It gets that text, the changes it should describe, or the sentence with the lines of your skills. Your own key goes with it. Your system locks that key on this computer, and it's never in your home.
+- **To the AI you chose,** only when you click. *Correct* sends your text, *Write it for me* sends the changes it should describe, and *Which one opens?* sends your sentence with the lines of your skills. Clicking a sentence the toolbox suggests does the same. When you add a key, MY.UX tests it by sending one very short text. Your own key goes with each of these. Your system locks that key on this computer, and it's never in your home.
 
 ## Start it
 
-There's no download yet. MY.UX runs from its source code. You need [Node.js](https://nodejs.org) 24 or newer, and [git](https://git-scm.com). Get this repository with git or with GitHub's *Code* button, and run this in its folder:
+There's no download yet. MY.UX runs from its source code. You need [Node.js](https://nodejs.org) 24 or newer, and [git](https://git-scm.com). Get this repository with git:
+
+```
+git clone https://github.com/SioWorks/MY.UX-Core.git
+cd MY.UX-Core
+```
+
+Or download it with GitHub's *Code* button. Then run this in its folder:
 
 ```
 npm install
@@ -65,6 +72,8 @@ npm run dev
 ```
 
 The second line downloads Electron, the program MY.UX runs in. Electron only does that when you ask for it. The third line opens MY.UX, today and every time after. Leave the terminal open while MY.UX is open. Ctrl+C in the terminal stops it.
+
+If no window opens on Ubuntu 24.04, or PowerShell won't run `npm` on Windows, the [guide](https://sio.works/my.ux) says what to do.
 
 To update MY.UX, click its name at the top, then *Check for updates*. You can read what a new version brings. When you say so, MY.UX installs it and opens again. This only works for a copy you got with git. If you used the *Code* button, get MY.UX again with git. Your home is a folder of its own and stays as it is.
 

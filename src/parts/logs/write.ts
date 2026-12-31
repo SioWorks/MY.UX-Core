@@ -10,13 +10,14 @@ export const GROWTH = 10;
 
 /** Why a prompt cannot stand in a log as it is. */
 export const HIDES =
-  "a code block is still open, or a line reads as one of the log's own headings. It would hide the turns after it.";
+  "a code block is still open, or a line looks like one of the log's own headings. That would hide the turns after it.";
 
-/** The turn to write in: the last one written while its answer is still to come, else the one after. */
+/** The turn to write in: the last one written while its answer is still to come, else the first slot there is after it. */
 export function openTurn(turns: Turn[]): number {
   const last = lastWritten(turns);
   const t = turns.find((x) => x.n === last);
-  return t?.prompt && !t.answer ? last : last + 1;
+  if (t?.prompt && !t.answer) return last;
+  return turns.find((x) => x.n > last)?.n ?? last + 1;
 }
 
 /** Empty slots, as the rules write them. */
@@ -42,9 +43,13 @@ export function writePrompt(source: string, n: number, words: string): string | 
     while (lines.length && !lines.at(-1)?.trim()) lines.pop();
     lines = [...lines, end, ...slots(n + 1, n + GROWTH).map((l) => l + end)];
   }
+  // a slot whose first heading was lost, as an edit of an AI's may lose it, is given it again
+  const slot = parseLog(lines.join("\n")).turns.find((t) => t.n === n);
+  if (prompt && slot?.answerLine && slot.promptLine === null)
+    lines.splice(slot.answerLine - 1, 0, `## Prompt ${n}:${end}`, end);
   const turns = parseLog(lines.join("\n")).turns;
   const at = turns.find((t) => t.n === n)?.promptLine;
-  if (!at) return null;
+  if (!at) return prompt ? null : source;
   const headings = turns.flatMap((t) => [t.promptLine, t.answerLine]).filter((l) => l !== null);
   const next = Math.min(...headings.filter((l) => l > at), lines.length + 1);
   const body = prompt ? [...prompt.split("\n"), ""] : [""];
@@ -65,4 +70,20 @@ export function writePrompt(source: string, n: number, words: string): string | 
       );
     });
   return whole ? text : null;
+}
+
+/**
+ * What was typed into a log's box and is not saved, laid into the log as an AI has written it since.
+ * Null where the person has to choose: more than the box was changed, or its slot is no longer the
+ * one it was.
+ */
+export function carried(saved: string, typed: string, now: string): string | null {
+  const was = parseLog(saved).turns;
+  const n = openTurn(was);
+  const inSlot = (turns: Turn[]) => turns.find((t) => t.n === n)?.prompt ?? "";
+  const prompt = inSlot(parseLog(typed).turns);
+  if (writePrompt(saved, n, prompt) !== typed) return null;
+  const { turns } = parseLog(now);
+  if (openTurn(turns) !== n || inSlot(turns) !== inSlot(was)) return null;
+  return writePrompt(now, n, prompt);
 }

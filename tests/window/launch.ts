@@ -165,3 +165,9 @@ export const withGh = (app: ElectronApplication, answers: string) =>
 /** For Claude's own program: `folder` holds the plugins it names (`tests/skills/claude.cjs`). */
 export const withClaude = (app: ElectronApplication, folder: string) =>
   withProgram(app, "claude", path.join("skills", "claude.cjs"), { MADE_UP_CLAUDE: folder });
+
+/** A day as a log's name bears it: DD.MM.YYYY. Written out here: the program's own reader brings the whole kit along, which only a build can load. */
+export function dotted(day: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(day.getDate())}.${two(day.getMonth() + 1)}.${day.getFullYear()}`;
+}

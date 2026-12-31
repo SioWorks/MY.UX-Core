@@ -1,8 +1,8 @@
-import { lstat } from "node:fs/promises";
 import path from "node:path";
 import type { FoundationFile } from "../../shared/bridge";
 import { importPath, linksIn } from "../../shared/links";
-import { Refused, within } from "../disk/guard";
+import { wordsIn } from "../../shared/words";
+import { isThere, Refused, within } from "../disk/guard";
 import { readNote, saveNote } from "./notes";
 
 // THE FOUNDATION: what an AI reads before anything, at the top of the home.
@@ -36,17 +36,7 @@ My home in MY.UX, made of plain files.
 `;
 export const CLAUDE = "@AGENTS.md\n";
 
-/** How many words a text holds, counted the same everywhere: what stands between two blanks. */
-export const wordsIn = (text: string) => text.match(/\S+/g)?.length ?? 0;
-
-async function isThere(full: string): Promise<boolean> {
-  try {
-    await lstat(full);
-    return true;
-  } catch {
-    return false;
-  }
-}
+export { wordsIn };
 
 /**
  * The foundation, in the order it is read: each root that is there, and
@@ -99,7 +89,12 @@ export async function readFoundation(home: string): Promise<FoundationFile[]> {
 /** The files of the foundation that are there, inside the home: where `@` imports count. */
 export async function foundationSet(home: string): Promise<Set<string>> {
   const files = await readFoundation(home);
-  return new Set(files.filter((f) => f.inside && f.there).map((f) => f.path));
+  // named as the import has it; on disk a letter such as ä may be written the other way
+  return new Set(
+    files
+      .filter((f) => f.inside && f.there)
+      .flatMap((f) => [f.path, f.path.normalize("NFC"), f.path.normalize("NFD")]),
+  );
 }
 
 /** Makes a foundation where there is none: AGENTS.md with the home's own rules, CLAUDE.md bringing them in. A CLAUDE.local.md of the person's own stands beside it as it is. */

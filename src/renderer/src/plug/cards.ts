@@ -26,8 +26,8 @@ function cardOf(pkg: unknown): PartCard | string {
   if (c.plug !== PLUG) return `it fits plug ${String(c.plug)}; this MY.UX offers plug ${PLUG}`;
   const needs = Array.isArray(c.needs) ? c.needs : [];
   const runs = Array.isArray(c.runs) ? c.runs : [];
-  if (!needs.every((n) => NEEDS.has(n))) return "it needs something this MY.UX does not offer";
-  if (!runs.every((r) => RUNS.has(r))) return "it runs somewhere unknown";
+  if (!needs.every((n) => NEEDS.has(n))) return "it needs something this MY.UX doesn't offer";
+  if (!runs.every((r) => RUNS.has(r))) return "it's made to run somewhere this MY.UX doesn't know";
   const what = typeof description === "string" ? description : "";
   return { id: c.id, name: c.name, version, what, plug: PLUG, needs, runs } as PartCard;
 }

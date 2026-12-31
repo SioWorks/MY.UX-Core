@@ -169,8 +169,10 @@ export function TextMenu() {
   const model = useModel("correct");
   const [asked, setAsked] = useState<Asked | null>(null);
   const [copied, setCopied] = useState(false);
-  /** What was chosen when the pointer came down: in a field, and on the page. */
-  const before = useRef<{ field: Element; chosen: [number, number] } | Range | null>(null);
+  /** What was chosen when the pointer came down: in a field, and on the page. Undefined once a key was pressed since: then it is what is chosen now that counts. */
+  const before = useRef<{ field: Element; chosen: [number, number] } | Range | null | undefined>(
+    undefined,
+  );
 
   useEffect(() => {
     const ownerAt = (target: Element): [TextOwner, Element] | null => {
@@ -179,19 +181,23 @@ export function TextMenu() {
       const field = target.closest("textarea, input");
       return isTextField(field) ? [fieldOwner(field), field] : null;
     };
-    const press = (e: PointerEvent) => {
-      const at = e.target instanceof Element ? ownerAt(e.target) : null;
+    const chosenAt = (target: EventTarget | null) => {
+      const at = target instanceof Element ? ownerAt(target) : null;
+      if (at) return { field: at[1], chosen: at[0].chosen() };
       const choice = window.getSelection();
-      before.current = at
-        ? { field: at[1], chosen: at[0].chosen() }
-        : choice?.rangeCount && !choice.isCollapsed
-          ? choice.getRangeAt(0).cloneRange()
-          : null;
+      return choice?.rangeCount && !choice.isCollapsed ? choice.getRangeAt(0).cloneRange() : null;
+    };
+    const press = (e: PointerEvent) => {
+      before.current = chosenAt(e.target);
+    };
+    // the keys choose words too, and have a key for this menu
+    const typed = () => {
+      before.current = undefined;
     };
     const ask = (e: MouseEvent) => {
       if (e.defaultPrevented || !(e.target instanceof Element)) return;
       const at = ownerAt(e.target);
-      const had = before.current;
+      const had = before.current === undefined ? chosenAt(e.target) : before.current;
       const next = at
         ? askedIn(
             at[0],
@@ -207,9 +213,11 @@ export function TextMenu() {
       setAsked(next);
     };
     window.addEventListener("pointerdown", press, true);
+    window.addEventListener("keydown", typed, true);
     window.addEventListener("contextmenu", ask);
     return () => {
       window.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("keydown", typed, true);
       window.removeEventListener("contextmenu", ask);
     };
   }, []);

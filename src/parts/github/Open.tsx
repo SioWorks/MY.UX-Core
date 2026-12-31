@@ -98,7 +98,7 @@ export function Open({
   return (
     <div className="github-open">
       <Segments
-        label="What of it is shown"
+        label="What is shown"
         options={[
           { value: "about", name: "About" },
           { value: "history", name: "History" },
@@ -115,7 +115,7 @@ export function Open({
             ? [
                 {
                   value: "requests" as const,
-                  name: "Requests",
+                  name: "Pull requests",
                   note: requests
                     ? { words: requests.toLocaleString(), tone: "now" as const }
                     : undefined,
@@ -178,8 +178,8 @@ export function Open({
               ))}
             </ul>
           </section>
-          <section aria-label="An AI starting here reads">
-            <h3>An AI starting here reads</h3>
+          <section aria-label="What an AI reads when it starts here">
+            <h3>What an AI reads when it starts here</h3>
             <ul className="github-reads">
               {inside.home.length > 0 && (
                 <li title={inside.home.join("\n")}>
@@ -192,15 +192,15 @@ export function Open({
                 <li key={file.path} data-by={file.there ? file.by : "gone"}>
                   <i>{file.by === "not-claude" || !file.there ? "–" : ++read}</i>
                   <b title={file.path}>{file.path}</b>
-                  <small>{file.there ? READ_BY[file.by] : "not there"}</small>
+                  <small>{file.there ? READ_BY[file.by] : "missing"}</small>
                 </li>
               ))}
             </ul>
             {inside.reads.some((f) => f.path === "AGENTS.md" && f.by === "not-claude") && (
               <p>
-                Claude Code passes over an AGENTS.md where a CLAUDE.md stands beside it or in a
-                folder above, as in your home. A CLAUDE.md here with the line{" "}
-                <code>@AGENTS.md</code> brings it in.
+                Claude Code skips an AGENTS.md if there's a CLAUDE.md next to it or in a folder
+                above, like in your home. To bring it in, add a CLAUDE.md here with the line{" "}
+                <code>@AGENTS.md</code>.
               </p>
             )}
           </section>
@@ -230,10 +230,10 @@ export function Open({
           <Button onClick={() => void asked.showPage(name, "original")}>Open the original</Button>
         )}
         {about?.original?.fresh && about.original.brings ? (
-          <Button onClick={onOriginal}>Bring in what is new there</Button>
+          <Button onClick={onOriginal}>Bring in what's new there</Button>
         ) : null}
         {about?.original?.fresh ? (
-          <Button onClick={() => void asked.showPage(name, "news")}>See what is new there</Button>
+          <Button onClick={() => void asked.showPage(name, "news")}>See what's new there</Button>
         ) : null}
         {onOut && <TakeOut name={name} on={on} standing={standing} onOut={onOut} />}
         {refused && <p role="status">{GITHUB_REFUSED[refused]}</p>}

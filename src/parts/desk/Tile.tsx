@@ -105,7 +105,7 @@ export function DeskTile({ size, of }: { size: TileSize; of?: string }) {
         <Title>Your notes live in brains, a folder for each subject.</Title>
         <div>
           <Button main onClick={() => open()}>
-            Make the first one
+            Make your first one
           </Button>
         </div>
       </div>
@@ -227,7 +227,9 @@ function Told({
   const more = !chosen && outside.length > ROWS[size] ? outside.length - ROWS[size] + 1 : 0;
   const rows = showLost ? (
     <>
-      <h3 className="now">{plural(lost.length, "link")} to nowhere</h3>
+      <h3 className="now">
+        {plural(lost.length, "link")} that {lost.length === 1 ? "leads" : "lead"} nowhere
+      </h3>
       {lost.slice(0, ROWS[size]).map(({ path, line, to }, i) => (
         <button
           // two alike may stand in one line
@@ -327,9 +329,9 @@ function Told({
               {of === undefined && keys(glance.brains.length)}
               {lastOpen && (
                 <button type="button" className="desk-tile-last" onClick={() => open()}>
-                  <span className="desk-tile-said">Last open</span>
+                  <span className="desk-tile-said">Last opened</span>
                   <b>{named(lastOpen)}</b>
-                  <u>Go on</u>
+                  <u>Continue</u>
                 </button>
               )}
               <div className="desk-tile-foot">
@@ -359,7 +361,8 @@ function Told({
                       setShowLost(!showLost);
                     }}
                   >
-                    {plural(lost.length, "link")} to nowhere
+                    {plural(lost.length, "link")} that {lost.length === 1 ? "leads" : "lead"}{" "}
+                    nowhere
                   </button>
                 )}
               </div>

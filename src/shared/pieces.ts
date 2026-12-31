@@ -8,11 +8,13 @@ export const tokensIn = (text: string): string[] => text.match(TOKEN) ?? [];
 /** One token that stands, or one place that changed: what was there, what is there now. */
 export type Piece = { was: string; is: string; changed: boolean };
 
+/** How much may still be compared word by word: the tokens of both texts, multiplied. Shared by the lines of a file, the first of them have it. */
+export type Room = { left: number };
 /** Two texts this long, their tokens multiplied, are still compared word by word: every text Correct sends, short of one of single marks. */
 const MOST = 64_000_000;
 
-/** Both texts as pieces, in order: all that `was` joined is the first text, all that `is` the second. */
-export function piecesBetween(first: string, second: string): Piece[] {
+/** Both texts as pieces, in order: all that `was` joined is the first text, all that `is` the second. Where there is no room to compare them, what lies between their common ends is one piece. */
+export function piecesBetween(first: string, second: string, room: Room = { left: MOST }): Piece[] {
   const a = tokensIn(first);
   const b = tokensIn(second);
   let start = 0;
@@ -38,8 +40,10 @@ export function piecesBetween(first: string, second: string): Piece[] {
   };
 
   a.slice(0, start).forEach(same);
-  if (x.length * y.length > MOST) change(x.join(""), y.join(""));
+  const takes = x.length * y.length;
+  if (takes > room.left) change(x.join(""), y.join(""));
   else {
+    room.left -= takes;
     // the longest run of tokens both share, from every place on
     const width = y.length + 1;
     const long = new Uint16Array((x.length + 1) * width);

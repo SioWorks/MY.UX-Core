@@ -76,7 +76,7 @@ test("every repository a line: what waits stands where it waits, and leads there
   // One repository, and nothing waits but a request.
   await goTo(page, /^Deck/);
   await expect(lines(page)).toHaveCount(1);
-  await expect(piece(page)).toContainText("1 request to look at");
+  await expect(piece(page)).toContainText("1 pull request to look at");
   await settled(page);
   await page.screenshot(picture("one"));
 
@@ -86,7 +86,7 @@ test("every repository a line: what waits stands where it waits, and leads there
     await expect(card(page, name)).toContainText("Nothing to commit");
   }
   await page.getByRole("button", { name: "+ Add from GitHub" }).click();
-  await page.getByRole("button", { name: "Put weather on the page", exact: true }).click();
+  await page.getByRole("button", { name: "Add weather without files", exact: true }).click();
   await expect(card(page, "weather")).toContainText("2.4");
   await page.keyboard.press("Escape");
   github.tell("far/weather", weather("2.5"));
@@ -110,7 +110,7 @@ test("every repository a line: what waits stands where it waits, and leads there
   await goTo(page, /^Deck/);
   await back(page);
   await expect(lines(page)).toHaveText([
-    /^labels.*did not arrive.*labels\.example/,
+    /^labels.*didn't arrive.*labels\.example/,
     /^notes3/,
     /^beans2 to push1beans\.example/,
   ]);
@@ -141,8 +141,8 @@ test("every repository a line: what waits stands where it waits, and leads there
   await lines(page).filter({ hasText: "notes" }).hover();
   await expect(foot).toContainText("notes3 files to commit: Beans.md, Peas.md and 1 more");
   const spot = (name: string) => piece(page).getByRole("button", { name, exact: true });
-  await spot("1 request to look at, beans").hover();
-  await expect(foot).toContainText("1 request to look at");
+  await spot("1 pull request to look at, beans").hover();
+  await expect(foot).toContainText("1 pull request to look at");
   await spot("2 commits to push, beans").focus();
   await expect(foot).toContainText("2 commits to push");
   // one where nothing waits leaves the words as they are
@@ -170,20 +170,36 @@ test("every repository a line: what waits stands where it waits, and leads there
   const alone = piece(page, "github/beans");
   await expect(alone).toContainText("2 to push");
   await expect(alone).toContainText("beans.example");
-  await alone.getByRole("button", { name: "Requests to look at" }).click();
+  await alone.getByRole("button", { name: "Pull requests to look at" }).click();
   await expect(
     card(page, "beans")
-      .getByRole("group", { name: "What of it is shown" })
-      .getByRole("button", { name: /^Requests/ }),
+      .getByRole("group", { name: "What is shown" })
+      .getByRole("button", { name: /^Pull requests/ }),
   ).toHaveAttribute("aria-pressed", "true");
   await goTo(page, /^Deck/);
   await page.getByRole("button", { name: "Arrange" }).click();
   await piece(page).getByRole("button", { name: "Small" }).click();
   await tray.getByRole("button", { name: "Done" }).click();
   await settled(page);
-  for (const words of ["3 to commit", "2 to push", "2 live", "checks failed in 1", "1 request"])
+  for (const words of [
+    "3 to commit",
+    "2 to push",
+    "2 live",
+    "checks failed in 1",
+    "1 pull request",
+  ])
     await expect(piece(page)).toContainText(words);
   await page.screenshot(picture("small"));
+  // a check that failed, a pull request and checks running, all three at once: none runs past the others' edge
+  const wide = await piece(page)
+    .locator(".github-deck-state")
+    .evaluate((row) => {
+      const { right } = row.getBoundingClientRect();
+      return [...row.children]
+        .filter((e) => e.getBoundingClientRect().right > right + 1)
+        .map((e) => e.textContent);
+    });
+  expect(wide).toEqual([]);
   await piece(page).getByRole("button", { name: "3 to commit" }).click();
   await expect(card(page, "notes").getByRole("form", { name: "Commit" })).toBeVisible();
 

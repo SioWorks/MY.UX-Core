@@ -5,10 +5,35 @@ import { createElement, type ReactNode } from "react";
 // code, tables, bold, italic, links' words: a turn of a log, a project's README. Read with the
 // parser the Desk's editor reads with (@lezer/markdown), with GitHub's tables, so a text reads the
 // same everywhere. Nothing is taken as HTML: what a text holds is only ever shown as text, never
-// run. It stands in a place of the class `mx-md`, which gives it its look.
+// run. It stands in a place of the class `mx-md`, which gives it its look. A text may come from
+// anybody, made to keep the window busy or to break it: two limits hold it.
 
-const read = parser.configure(GFM);
-type Node = ReturnType<typeof read.parse>["topNode"];
+/** The longest paragraph that is looked through for bold, links and code; a longer one stands as it is written. The parser may take a second for 20,000 letters without an end. */
+const LONGEST = 10_000;
+/** How deep one thing may lie in another; what lies deeper stands as it is written. */
+const DEEPEST = 100;
+/** A line that opens more quotes and lists in one another than that. */
+const TOO_DEEP = new RegExp(
+  `^(?:[ \\t]*(?:>|(?:[-*+]|\\d{1,9}[.)])[ \\t])){${DEEPEST + 1},}.*$`,
+  "gm",
+);
+
+const reader = parser.configure([
+  GFM,
+  {
+    parseInline: [
+      {
+        name: "Long",
+        before: "Escape",
+        parse: (cx) => (cx.end - cx.offset > LONGEST ? cx.end : -1),
+      },
+    ],
+  },
+]);
+/** The text, read. A line that goes too deep is held for plain letters, as many as it has: every other stands where it stood. */
+const read = (text: string) =>
+  reader.parse(text.replace(TOO_DEEP, (line) => "x".repeat(line.length)));
+type Node = ReturnType<typeof read>["topNode"];
 
 /** Marks the reader sees and the page leaves out: the `**`, the `#`, the `-`, a link's address. */
 const MARKS = new Set([
@@ -66,19 +91,20 @@ function children(node: Node): Node[] {
 }
 
 /** The node's words: its source between its children, its children drawn, its marks left out. */
-function inline(node: Node, src: string): ReactNode[] {
+function inline(node: Node, src: string, deep: number): ReactNode[] {
   const out: ReactNode[] = [];
   let at = node.from;
   for (const child of children(node)) {
     if (child.from > at) out.push(src.slice(at, child.from));
-    if (!MARKS.has(child.name)) out.push(draw(child, src, out.length));
+    if (!MARKS.has(child.name)) out.push(draw(child, src, out.length, deep + 1));
     at = child.to;
   }
   if (node.to > at) out.push(src.slice(at, node.to));
   return out;
 }
 
-function draw(node: Node, src: string, key: number): ReactNode {
+function draw(node: Node, src: string, key: number, deep = 0): ReactNode {
+  if (deep > DEEPEST) return src.slice(node.from, node.to);
   const name = node.name;
   const block = BLOCKS[name];
   if (block) {
@@ -93,7 +119,7 @@ function draw(node: Node, src: string, key: number): ReactNode {
       props,
       children(node)
         .filter((c) => !MARKS.has(c.name))
-        .map((c, i) => draw(c, src, i)),
+        .map((c, i) => draw(c, src, i, deep + 1)),
     );
   }
   switch (name) {
@@ -137,7 +163,7 @@ function draw(node: Node, src: string, key: number): ReactNode {
                     createElement(
                       row.name === "TableHeader" ? "th" : "td",
                       { key: j },
-                      inline(cell, src),
+                      inline(cell, src, deep),
                     ),
                   ),
               ),
@@ -161,7 +187,7 @@ function draw(node: Node, src: string, key: number): ReactNode {
       const url = node.getChild("URL");
       if (url) props.title = src.slice(url.from, url.to);
     }
-    return createElement(tag, props, inline(node, src));
+    return createElement(tag, props, inline(node, src, deep));
   }
   return src.slice(node.from, node.to);
 }
@@ -171,13 +197,13 @@ const dedent = (text: string): string => text.replace(/^( {4}|\t)/gm, "");
 
 /** A markdown text, drawn. HTML in it is shown as it is written. */
 export function markdown(text: string): ReactNode {
-  return draw(read.parse(text).topNode, text, 0);
+  return draw(read(text).topNode, text, 0);
 }
 
 /** A markdown text without its HTML and its pictures: a README made for GitHub's own page, its words alone. */
 export function markdownWords(text: string): string {
   const cut: [number, number][] = [];
-  read.parse(text).iterate({
+  read(text).iterate({
     enter: (node) => {
       if (!DRESS.has(node.name)) return true;
       cut.push([node.from, node.to]);

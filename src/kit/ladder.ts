@@ -125,15 +125,18 @@ export function awayFromMeanings(hue: number): number {
   return h;
 }
 
-/** One mode of a palette built on the ladder, from a hue and how vivid its colour is. */
-function build(hue: number, chroma: number, mode: Mode): Tokens {
+/** How vivid its colour is. */
+const CHROMA = 0.19;
+
+/** One mode of a palette built on the ladder, from a hue. */
+function build(hue: number, mode: Mode): Tokens {
   const neutral = mode === "dark" ? 0.012 : 0.006;
   const out: Record<string, string> = {};
   for (const [key, l] of Object.entries(STEPS[mode])) {
     const tint = ["ink", "text", "dim", "faint", "pillInk"].includes(key) ? neutral * 0.8 : neutral;
     out[key] = oklch(l, key === "pill" && mode === "light" ? neutral * 2 : tint, hue);
   }
-  const c = mode === "dark" ? chroma * 0.92 : chroma;
+  const c = mode === "dark" ? CHROMA * 0.92 : CHROMA;
   let fill = mode === "dark" ? 0.6 : 0.57;
   while (contrast("#ffffff", oklch(fill, c, hue)) < 4.6) fill -= 0.005;
   out.accent = oklch(fill, c, hue);
@@ -154,10 +157,18 @@ function build(hue: number, chroma: number, mode: Mode): Tokens {
   return out as Tokens;
 }
 
+type Built = { light: Tokens; dark: Tokens };
+/** Those built already, by hue: Auto's is asked for at every drawing of the bar. */
+const built = new Map<number, Built>();
+
 /** A whole palette, light and dark, from one hue — Auto's, from a picture. */
-export function paletteFrom(hue: number, chroma = 0.19): { light: Tokens; dark: Tokens } {
+export function paletteFrom(hue: number): Built {
   const h = awayFromMeanings(hue);
-  return { light: build(h, chroma, "light"), dark: build(h, chroma, "dark") };
+  const there = built.get(h);
+  if (there) return there;
+  const palette = { light: build(h, "light"), dark: build(h, "dark") };
+  built.set(h, palette);
+  return palette;
 }
 
 /** A name's own hue, the same on every computer: FNV-1a over its letters, round the colour wheel. */

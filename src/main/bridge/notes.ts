@@ -1,16 +1,15 @@
-import { CHANNEL, type Differs } from "../../shared/bridge";
+import { CHANNEL } from "../../shared/bridge";
 import { dropGiven, moveGiven } from "../home/home";
 import { foundationSet, makeFoundation, readFoundation } from "../notes/foundation";
 import type { LastSeen } from "../notes/lastseen";
-import { measurer } from "../notes/measure";
-import { brainHolds, makeFolder, moveEntry, trashBrain, trashEntry } from "../notes/moves";
+import { measure, pointedFrom } from "../notes/measure";
+import { brainHolds, makeFolder, trashBrain, trashEntry } from "../notes/moves";
 import {
   allNotes,
   BRAINS,
   listBrains,
   listNotes,
   makeBrain,
-  pointedFrom,
   readNote,
   searchNotes,
 } from "../notes/notes";
@@ -22,8 +21,6 @@ import { answer, aside, isText, toBin, withHome } from "./answers";
 
 /** How many notes are held against how they were last seen, at one question. */
 const MOST = 40;
-
-const nameOf = (at: string) => (at.split("/").pop() ?? at).replace(/\.md$/i, "");
 
 export function answerNotes(written: ReturnType<typeof keepWritten>, seen: LastSeen): void {
   answer(CHANNEL.brainsList, () => withHome((home) => listBrains(home)));
@@ -58,19 +55,10 @@ export function answerNotes(written: ReturnType<typeof keepWritten>, seen: LastS
     if (!isText(relative)) return { ok: false, reason: "outside" };
     return withHome((home) => seen.look(home, relative));
   });
-  const measure = measurer();
   answer(CHANNEL.notesMeasure, () => withHome(measure));
   answer(CHANNEL.notesDiffers, (paths) => {
     const asked = Array.isArray(paths) ? paths.filter(isText).slice(0, MOST) : [];
-    return withHome(async (home) => {
-      const out: Differs[] = [];
-      // one that went meanwhile, or cannot be read, is left out; the others are told
-      for (const at of asked) {
-        const told = await seen.differs(home, at).catch(() => null);
-        if (told) out.push(told);
-      }
-      return out;
-    });
+    return withHome((home) => seen.differs(home, asked));
   });
   answer(CHANNEL.notesSearch, (query) => {
     if (!isText(query)) return { ok: true, value: [] };
@@ -95,18 +83,10 @@ export function answerNotes(written: ReturnType<typeof keepWritten>, seen: LastS
   });
   answer(CHANNEL.notesMove, (from, to) => {
     if (!isText(from) || !isText(to)) return { ok: false, reason: "outside" };
-    return withHome(async (home) => {
-      const [old, now] = [nameOf(from), nameOf(to)];
-      const why = old === now ? `${old} moved` : `${old} is now ${now}`;
-      const mended: Parameters<typeof written.wrote>[] = [];
-      const done = await moveEntry(home, from, to, async (file, before, after) => {
-        mended.push([home, file, before, after, why]);
-      });
-      await written.moved(home, from, done.path);
-      for (const one of mended) await written.wrote(...one);
-      await moveGiven(home, from, done.path).catch(aside);
-      return done;
-    });
+    // the colours and the order given to it go along
+    return withHome((home) =>
+      written.move(home, from, to, (now) => moveGiven(home, from, now).catch(aside)),
+    );
   });
   answer(CHANNEL.notesTrash, (relative) => {
     if (!isText(relative)) return { ok: false, reason: "outside" };

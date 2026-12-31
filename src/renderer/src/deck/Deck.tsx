@@ -92,7 +92,7 @@ export function Deck({
                 <div className="shell-size">
                   {size && sizes.length > 1 && (
                     <Segments
-                      label={`The size of ${name}`}
+                      label={`Size of ${name}`}
                       options={SIZES.filter(({ id }) => sizes.includes(id)).map((s) => ({
                         value: s.id,
                         name: s.name,
@@ -104,8 +104,8 @@ export function Deck({
                   <button
                     type="button"
                     className="shell-off"
-                    aria-label={`Take ${name} off`}
-                    title={`Take ${name} off`}
+                    aria-label={`Remove ${name} from the deck`}
+                    title={`Remove ${name} from the deck`}
                     onClick={() => changing(() => takeOff(key))}
                   >
                     {CROSS}

@@ -54,8 +54,8 @@ export function SignIn({
     <Panel aria-label="Sign in to GitHub" className="github-add github-sign-in">
       {why === "no-gh" ? (
         <p>
-          The sign-in is kept by GitHub's own program, gh, and it is not on this computer. It is
-          free, and MY.UX sees no password.
+          GitHub's own program, gh, keeps your sign-in, and it isn't on this computer. It's free,
+          and MY.UX never sees your password.
         </p>
       ) : code ? (
         <>
@@ -63,14 +63,14 @@ export function SignIn({
             {code}
           </output>
           <p>
-            GitHub asks for this code. It is on your clipboard once the page opens: paste it there,
-            and allow GitHub CLI. MY.UX goes on by itself.
+            GitHub asks for this code. When the page opens, it's already on your clipboard. Paste it
+            there and allow GitHub CLI. MY.UX continues by itself.
           </p>
         </>
       ) : (
         <p>
-          GitHub shows a page in your browser and asks for a one-time code. The sign-in is kept by
-          GitHub's own program, gh. MY.UX sees no password.
+          GitHub opens a page in your browser and asks for a one-time code. GitHub's own program,
+          gh, keeps your sign-in. MY.UX never sees your password.
         </p>
       )}
       <div className="github-do">
@@ -124,7 +124,8 @@ export function Account({
     return (
       <span className="github-who">
         Signed in as {who}
-        {plain && ". This computer has no safe, so gh keeps the sign-in in a plain file"}
+        {plain &&
+          ". This computer has no safe place for it, so gh keeps your sign-in in a plain file"}
         <Button className="github-quiet" onClick={() => setAsking(true)}>
           Sign out
         </Button>
@@ -132,12 +133,13 @@ export function Account({
     );
   return (
     <span className="github-who" role="alertdialog" aria-label="Sign out">
-      {no ? GITHUB_REFUSED[no] : "Git and a terminal on this computer are signed out too."}
+      {no ? GITHUB_REFUSED[no] : "This also signs out git and the terminal on this computer."}
       <Button className="github-quiet" main onClick={() => void out()}>
         Sign out
       </Button>
       <Button className="github-quiet" onClick={() => setAsking(false)}>
-        Stay
+        {" "}
+        Stay signed in{" "}
       </Button>
     </span>
   );

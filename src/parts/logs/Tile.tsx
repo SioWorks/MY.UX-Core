@@ -71,7 +71,7 @@ export function LogsTile({ size, of }: { size: TileSize; of?: string }) {
   if (logs.length === 0) {
     return (
       <div className="logs-tile-first">
-        <Title>{library.rules ? "No logs yet." : "Its brain is not there any more."}</Title>
+        <Title>{library.rules ? "No logs yet." : "Its brain isn't there any more."}</Title>
         {!library.rules && modules && (
           <div>
             <Button onClick={modules}>Open Modules</Button>
@@ -321,7 +321,11 @@ function Large({
                 : showNote.open(log.path)
             }
           >
-            {open && open !== lastSaid ? `Open at ${open.n}` : log.finished ? "Open" : "Go on"}
+            {open && open !== lastSaid
+              ? `Open at turn ${open.n}`
+              : log.finished
+                ? "Open"
+                : "Continue"}
           </Button>
         )}
       </div>

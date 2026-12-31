@@ -7,24 +7,24 @@ import { MARK } from "../bar/TopBar";
 // an update the menu opens by itself and says what became of it.
 
 const NOT_ASKED: Record<NotAsked, string> = {
-  offline: "GitHub did not answer. Try again later.",
-  "no-git": "This needs git, and there is none on this computer.",
+  offline: "GitHub didn't answer. Try again later.",
+  "no-git": "This needs git, and git isn't on this computer.",
 };
 const HINDERED: Record<Hindered, string> = {
-  workshop: "This is the workshop. What is released does not come into it.",
+  workshop: "This is the workshop. Releases don't go in here.",
   "no-copy":
-    "This copy was downloaded without git, so it cannot bring itself up to date. Get MY.UX anew with git. Your home stays as it is.",
-  changed: "Files of this MY.UX were changed by hand. It writes nothing over them.",
-  apart: "This copy went its own way. Bring the new version in with git.",
-  "by-hand": "Start MY.UX with npm run dev, and it can bring itself up to date.",
+    "This copy was downloaded without git, so it can't update itself. Get MY.UX again with git. Your home stays as it is.",
+  changed: "Some of MY.UX's own files were changed by hand, and it doesn't overwrite those.",
+  apart: "This copy has commits of its own. Bring in the new version with git.",
+  "by-hand": "Start MY.UX with npm run dev, then it can update itself.",
 };
 type Failed = Extract<Told, { failed: string }>;
 const FAILED: Record<Failed["failed"], string> = {
-  changed: "Files of this MY.UX were changed by hand, and it wrote nothing over them.",
-  apart: "This copy went its own way.",
-  tools: "Its tools could not be renewed.",
-  broken: "It could not be built.",
-  start: "It did not start.",
+  changed: "Some of MY.UX's own files were changed by hand, so it didn't overwrite them.",
+  apart: "This copy has commits of its own.",
+  tools: "Its tools couldn't be updated.",
+  broken: "It couldn't be built.",
+  start: "It didn't start.",
 };
 
 /** What is known: asked for now, the newest version, or why not. */
@@ -62,7 +62,7 @@ export function NameMenu({
       ? NOT_ASKED[asked]
       : newest?.hindered && (fresh || newest.hindered === "workshop")
         ? HINDERED[newest.hindered]
-        : failed && `${failed.wanted} was not put in place. ${FAILED[failed.failed]}`;
+        : failed && `${failed.wanted} wasn't installed. ${FAILED[failed.failed]}`;
   return (
     <>
       <div className="shell-version" aria-live="polite">
@@ -77,7 +77,7 @@ export function NameMenu({
             Update now
           </Button>
         ) : fresh?.hindered === "no-copy" ? (
-          <Button onClick={onPage}>Its page on GitHub</Button>
+          <Button onClick={onPage}>MY.UX on GitHub</Button>
         ) : (
           !fresh && (
             <Button main={!newest && !updated} disabled={asked === "looking"} onClick={onLook}>
@@ -94,7 +94,7 @@ export function NameMenu({
       <Brings brought={fresh ? fresh.brings : updated ? here.brought : []} />
       {fresh && !fresh.hindered && (
         <p className="shell-version-note">
-          MY.UX closes, brings itself up to date and opens again. Your home is not touched.
+          MY.UX closes, installs the update and opens again. Your home isn't touched.
         </p>
       )}
     </>

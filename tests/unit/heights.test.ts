@@ -21,15 +21,15 @@ describe("a turn", () => {
 
 describe("a log", () => {
   test("no turn: no wave", () => {
-    expect(waveOf([], 0)).toEqual({ up: "", down: "", end: 0 });
-    expect(waveOf([[0, 0]], 0)).toEqual({ up: "", down: "", end: 0 });
+    expect(waveOf([])).toEqual({ up: "", down: "", end: 0 });
+    expect(waveOf([[0, 0]])).toEqual({ up: "", down: "", end: 0 });
   });
 
   test("answers above the line, questions under it, within the drawing, as far as it is written", () => {
     const words = Array.from({ length: 40 }, (_, i): [number, number] =>
       i < 10 ? [i * 300, 5000 - i * 500] : [0, 0],
     );
-    const { up, down, end } = waveOf(words, 10);
+    const { up, down, end } = waveOf(words);
     expect(end).toBe(25);
     for (const [x, y] of numbers(up)) {
       expect(x).toBeGreaterThanOrEqual(0);
@@ -41,6 +41,19 @@ describe("a log", () => {
       expect(y).toBeGreaterThan(LINE);
       expect(y).toBeLessThanOrEqual(100);
     }
-    expect(waveOf([[1, 1]], 1).end).toBe(100);
+    expect(waveOf([[1, 1]]).end).toBe(100);
+  });
+
+  test("a slot left empty lies flat, and the turns after it are drawn", () => {
+    const { up, end } = waveOf([
+      [10, 100],
+      [0, 0],
+      [20, 1200],
+      [0, 0],
+    ]);
+    expect(end).toBe(75);
+    const at = (x: number) => numbers(up).find(([there]) => there === x)?.[1] ?? Number.NaN;
+    expect(at(62.5)).toBeLessThan(at(12.5));
+    expect(at(37.5)).toBeGreaterThan(at(12.5));
   });
 });

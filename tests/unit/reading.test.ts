@@ -1,8 +1,11 @@
+import type { PartNotes } from "@myux/kit";
 import { describe, expect, test } from "vitest";
+import type { Library } from "../../src/parts/logs/library";
 import { openingLine, planLog } from "../../src/parts/logs/newlog";
 import { parseLog } from "../../src/parts/logs/read";
 import {
   changed,
+  fileAt,
   newestSummary,
   notesNamed,
   READ_FIRST,
@@ -11,8 +14,10 @@ import {
   summaryName,
   withNote,
   withoutNote,
+  wordsTogether,
 } from "../../src/parts/logs/reading";
 import { RULES_TEXT } from "../../src/parts/logs/rules";
+import { gather } from "../../src/parts/logs/useReading";
 
 // WHAT A SESSION READS FIRST: a series' list — made, added to, a note taken out of it, the rest
 // as the person wrote it — and a log's own line, both read back as what they name; and the AI
@@ -132,6 +137,22 @@ describe("a series' list", () => {
     expect(withoutNote(text, SERIES, "../../Novel/Lost.md", NOTES)).toBe("1. [[The characters]]\n");
   });
 
+  test("a file of the home that is no note of a brain is found by its path", () => {
+    const text = "1. [How it is built](../../../github/beans/docs/how%20it%20is.md#start)\n";
+    const [it] = notesNamed(text, LIST, NOTES);
+    expect(it?.path).toBeNull();
+    expect(fileAt(LIST, it?.key ?? "")).toBe("github/beans/docs/how it is.md");
+    expect(fileAt(LIST, "../../../../elsewhere.md")).toBeNull();
+    for (const no of ["The characters", "../map.png"]) expect(fileAt(LIST, no)).toBeNull();
+  });
+
+  test("the words together: a file named twice counts once, one that is missing not at all", () => {
+    const read = (path: string | null, words: number | null) => ({ key: path ?? "x", path, words });
+    expect(wordsTogether([read(STYLE, 5), read(PEOPLE, 7), read(STYLE, 5), read(null, null)])).toBe(
+      12,
+    );
+  });
+
   test("changed beside a new log: shown at once, written once, never twice", () => {
     const text = withNote(null, SERIES, STYLE);
     const change = { add: [PEOPLE], out: [STYLE] };
@@ -173,6 +194,57 @@ describe("a session's own notes, and its last summary", () => {
     expect(newestSummary(SERIES, ["Notes.md"])).toBeNull();
     expect(summaryName(`${SERIES}/Summaries/${names[1]}`)).toBe("B.10 · Ten");
     expect(summaryName(`${SERIES}/Summaries/Notes.md`)).toBe("Notes");
+  });
+});
+
+describe("all of it, gathered", () => {
+  const RULES = "brains/Sessions/PROMPT LOGS.md";
+  const BUILT = "github/beans/docs/built.md";
+  const files: Record<string, string> = {
+    "AGENTS.md": "My rules.",
+    [RULES]: "# Our own rules",
+    [STYLE]: "Short sentences.",
+    [PEOPLE]: "Ada and Finn.",
+    [BUILT]: "Of wood and glue.",
+    [LIST]: `1. [[How I write]]\n2. [Built](../../../${BUILT})\n3. [[PROMPT LOGS]]\n4. [Lost](Lost.md)\n`,
+  };
+  const home = (there: Record<string, string>) =>
+    ({
+      all: async () => ({ ok: true, value: Object.keys(there).filter((p) => p !== BUILT) }),
+      foundation: async () => ({
+        ok: true,
+        value: ["AGENTS.md", RULES].map((path) => ({ path, inside: true, there: true, words: 3 })),
+      }),
+      read: async (path: string) =>
+        path in there
+          ? { ok: true, value: { path, text: there[path], version: "" } }
+          : { ok: false, reason: "missing" },
+    }) as unknown as PartNotes;
+  const library = { summaries: new Map() } as unknown as Library;
+  const rows = (reads: { name: string; words: number | null }[]) =>
+    reads.map((r) => [r.name, r.words]);
+
+  test("the list itself first; a repository's file read, one that is gone missing; each file once in the sum", async () => {
+    const all = await gather(home(files), library, SERIES, { add: [], out: [] }, []);
+    expect(all && rows(all.list ? [all.list] : [])).toEqual([["READ FIRST", 11]]);
+    expect(all && rows(all.series)).toEqual([
+      ["How I write", 2],
+      ["Built", 4],
+      ["PROMPT LOGS", 3],
+      ["Lost", null],
+    ]);
+    expect(all?.words).toBe(3 + 3 + 11 + 2 + 4);
+  });
+
+  test("no list yet: none, until a note is put into it", async () => {
+    const { [LIST]: _, ...rest } = files;
+    const none = await gather(home(rest), library, SERIES, { add: [], out: [] }, [PEOPLE]);
+    expect(none?.list).toBeNull();
+    expect(none?.words).toBe(3 + 3 + 3);
+    const one = await gather(home(rest), library, SERIES, { add: [STYLE], out: [] }, []);
+    expect(one?.list).toMatchObject({ path: null, name: "READ FIRST" });
+    expect(one?.list?.words).toBeGreaterThan(10);
+    expect(one && rows(one.series)).toEqual([["How I write", 2]]);
   });
 });
 

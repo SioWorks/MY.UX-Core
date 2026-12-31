@@ -1,5 +1,11 @@
 import path from "node:path";
-import { type GitHubRefusal, type Held, onGitHub, type ToPush } from "../../shared/github";
+import {
+  type GitHubRefusal,
+  type Held,
+  onGitHub,
+  type Shown,
+  type ToPush,
+} from "../../shared/github";
 import { gitHere } from "../programs/git";
 import { NotFetched, whyNot } from "./fetching";
 import { type Meant, repositoryAt } from "./repository";
@@ -7,7 +13,7 @@ import { lookForKeys, PATCH } from "./secrets";
 import { commitsFrom, LOG } from "./standing";
 import { branchOf, hasHook, must } from "./waiting";
 
-// A PUSH: the commits the person was shown, to the branch of the same name on GitHub, and nothing
+// A PUSH: the commits the person was shown, to the place and the branch they were shown, and nothing
 // made meanwhile. What goes out is looked through for keys first, every commit of it, whoever made
 // it: one taken out again later is still in there. It is never forced: where GitHub went on, it
 // says no, and so does MY.UX.
@@ -68,7 +74,7 @@ export function keepPushing(findGit = gitHere) {
       repository.answer("rev-parse", "-q", "--verify", `refs/remotes/origin/${branch}`),
       repository.count("HEAD", ...NOT_THERE),
       repository.count("HEAD", "--branches", ...NOT_THERE),
-      repository.answer(...LOG, `--max-count=${MOST}`, "HEAD", ...NOT_THERE),
+      repository.answer(...LOG, `--max-count=${MOST}`, "HEAD", ...NOT_THERE, "--"),
       hasHook(repository, "pre-push"),
     ]);
     const first = shown?.trim().replace(/^origin\//, "");
@@ -86,21 +92,28 @@ export function keepPushing(findGit = gitHere) {
   }
 
   async function heldBack(repository: Meant, upTo: string): Promise<Held | null> {
-    const ids = await must(repository, ["rev-list", upTo, ...NOT_THERE]);
+    const ids = await must(repository, ["rev-list", upTo, ...NOT_THERE, "--"]);
     if (!ids) throw new NotFetched("nothing");
     const look = lookForKeys();
-    await must(repository, [...PATCH, "--unified=0", "--stdin"], { input: ids, take: look.take });
+    // -c: of a commit that joins two sides, what neither of them had
+    await must(repository, [...PATCH, "-c", "--unified=0", "--stdin"], {
+      input: ids,
+      take: look.take,
+    });
     return look.end();
   }
 
   async function send(
     repository: Meant,
-    upTo: string,
+    { to, branch, upTo }: Shown,
     seen: string | null,
     signal: AbortSignal,
   ): Promise<Held | null> {
     const ref = await branchOf(repository);
-    await placeOf(repository);
+    const place = await placeOf(repository);
+    // somebody at work here may have gone to another branch since, and the same commits with them: to
+    // the first one they would go out into the world, and that was not shown
+    if (place !== to || ref !== `refs/heads/${branch}`) throw new NotFetched("changed");
     // what was shown must still be what the branch holds; what was made since stays here
     const holds = await repository.answer("merge-base", "--is-ancestor", upTo, "HEAD");
     if (holds === null) throw new NotFetched("changed");
@@ -125,18 +138,18 @@ export function keepPushing(findGit = gitHere) {
     /** What a push would take along, and where to. */
     outgoing: async (home: string, name: string) => outgoing(await meant(home, name)),
 
-    /** Pushes what stands up to this commit. Answers with what holds it back, if something looks like a key; `seen` is the mark of what the person has seen of that and lets through. */
+    /** Pushes what was shown, where it was shown to go. Answers with what holds it back, if something looks like a key; `seen` is the mark of what the person has seen of that and lets through. */
     async push(
       home: string,
       name: string,
-      upTo: string,
+      shown: Shown,
       seen: string | null,
     ): Promise<Held | null> {
-      if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(upTo)) throw new NotFetched("changed");
+      if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(shown.upTo)) throw new NotFetched("changed");
       const repository = await meant(home, name);
       if (going.has(repository.folder)) throw new NotFetched("at-work");
       const stop = new AbortController();
-      const ended = send(repository, upTo, seen, stop.signal);
+      const ended = send(repository, shown, seen, stop.signal);
       going.set(repository.folder, { stop, ended });
       try {
         return await ended;

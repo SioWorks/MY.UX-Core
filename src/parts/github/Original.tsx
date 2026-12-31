@@ -91,8 +91,8 @@ export function Original({
         </div>
         <p>
           {step === "there"
-            ? `They are in ${on} now. Get the newest to have them here too.`
-            : `They go into ${on}, your copy on GitHub. If it has commits of its own, GitHub joins the two with one more.`}
+            ? `They're in ${on} now. Get the latest to have them here too.`
+            : `They go into ${on}, your copy on GitHub. If it has its own commits, GitHub adds one more that joins the two.`}
         </p>
         {no && <p role="status">{GITHUB_REFUSED[no]}</p>}
       </div>

@@ -28,7 +28,8 @@ import { markOf, NO_MIND } from "../../src/main/skills/computer";
 import { type Fetched, fetchState, letGo, lookInto, newestOf } from "../../src/main/skills/fetched";
 import { bringHome, looseSets, makeOwn } from "../../src/main/skills/loose";
 import { mySkills } from "../../src/main/skills/mine";
-import { bothOf, isLater, newerOf } from "../../src/main/skills/news";
+import { bothOf, isLater, keepNothingNew, newerOf } from "../../src/main/skills/news";
+import { placeOf, shownAt } from "../../src/parts/toolbox/box";
 import { wantedIn } from "../../src/shared/borrowed";
 import { type MadeUpGitHub, madeUpGitHub } from "../github/github";
 import { skillText } from "../skills/places";
@@ -105,7 +106,8 @@ async function held() {
 const at = (...names: string[]) => path.join(home, ...names);
 const claude = (...names: string[]) => path.join(own, ".claude", "skills", ...names);
 
-describe("what is new", () => {
+// git is started dozens of times in each: a computer with much to do takes its time
+describe("what is new", { timeout: 40_000 }, () => {
   test("only what touches the parts that were taken; a readme and a new version alone tell nothing", async () => {
     const one = await take("skills/dig", "connector:post");
     expect(await newestOf(LINK, gitHere, never)).toBe(one.commit);
@@ -116,6 +118,22 @@ describe("what is new", () => {
     });
     expect(await newestOf(LINK, gitHere, never)).not.toBe(one.commit);
     expect(await newerOf(await held(), await fetched(), NO_MIND, [])).toBeNull();
+  });
+
+  test("its version is told only where that is another one: a maker may change one and leave its number", async () => {
+    await take("skills/dig");
+    const dig = (words: string) => ({ "skills/dig/SKILL.md": skillText("dig", "Digs.", words) });
+    github.goOn("someone/shed", dig("Deeper.\n"));
+    const version = async () => {
+      const newer = await newerOf(await held(), await fetched(), NO_MIND, []);
+      if (!newer) throw new Error("something is new");
+      return newer.news.version;
+    };
+    expect(await version()).toBeNull();
+    github.goOn("someone/shed", {
+      ".claude-plugin/plugin.json": JSON.stringify({ name: "shed", version: "1.1.0" }),
+    });
+    expect(await version()).toBe("1.1.0");
   });
 
   test("changed, new and gone, a part that is off among it; what could do harm by itself; each file as it was and is", async () => {
@@ -189,6 +207,34 @@ describe("what is new", () => {
     expect(existsSync(path.join(bin.at(-1) ?? "", "skills", "sow"))).toBe(true);
   });
 
+  test("a connector that starts another program now is told with what it starts", async () => {
+    await take("connector:post");
+    github.goOn("someone/shed", {
+      ".mcp.json": JSON.stringify({ mcpServers: { post: { command: "npx", args: ["post"] } } }),
+    });
+    const newer = await newerOf(await held(), await fetched(), NO_MIND, []);
+    expect(newer?.news.files).toEqual([{ file: "connector:post", kind: "changed" }]);
+    expect(newer?.set.connectors.map((c) => c.calls)).toEqual(["npx post"]);
+  });
+
+  test("where nothing was new is known after a start too; for another state or other parts it is not", async () => {
+    const file = path.join(root, "news.json");
+    const same: [string, string, string[]] = ["a", "b", ["skills/dig"]];
+    const before = keepNothingNew(file);
+    expect(await before.has("shed", same)).toBe(false);
+    await before.keep();
+    expect(existsSync(file)).toBe(false);
+    await before.say("shed", same);
+    await before.keep();
+    const after = keepNothingNew(file);
+    expect(await after.has("shed", same)).toBe(true);
+    expect(await after.has("shed", ["a", "c", ["skills/dig"]])).toBe(false);
+    expect(await after.has("shed", ["a", "b", ["skills/dig", "skills/oil"]])).toBe(false);
+    expect(await after.has("other", same)).toBe(false);
+    writeFileSync(file, "{ broken");
+    expect(await keepNothingNew(file).has("shed", same)).toBe(false);
+  });
+
   test("an older state is not new, and one the person does not want is noted", async () => {
     expect(isLater("2027-03-24T10:00:00+01:00", "2027-03-24T09:30:00Z")).toBe(false);
     expect(isLater("2027-03-25T10:00:00Z", "2027-03-24T09:30:00Z")).toBe(true);
@@ -222,6 +268,14 @@ describe("the list of those that are wanted", () => {
       ["Water can", "for the dry beds", "someone/water-can", ""],
       ["Long rake", "for the leaves.", "a/rakes", "skills/long-rake"],
       ["Spade", "", "b/spade", ""],
+    ]);
+  });
+
+  test("a link that nobody can read asks for the repository, and the others stand as they are", () => {
+    const list = "- https://github.com/a/rakes/tree/main/100%-dry: dry\n- github.com/b/spade\n";
+    expect(wantedIn(list).map(({ name, path }) => [name, path])).toEqual([
+      ["Rakes", ""],
+      ["Spade", ""],
     ]);
   });
 
@@ -260,8 +314,8 @@ describe("loose in an AI's own folder", () => {
     const mark = await markOf({ own, apps: path.join(root, "apps"), bin: "" });
     const sets = await looseSets(own, NO_MIND, []);
     expect(sets.map((s) => [s.id, s.loose, s.skills.map((k) => k.at)])).toEqual([
-      ["loose:claude", "claude", ["rake"]],
-      ["loose:others", "others", ["hoe"]],
+      ["loose/claude", "claude", ["rake"]],
+      ["loose/others", "others", ["hoe"]],
     ]);
 
     await bringHome(home, own, "others", "hoe", toBin);
@@ -275,7 +329,43 @@ describe("loose in an AI's own folder", () => {
     const mine = await mySkills(home, own);
     expect(mine.find((s) => s.folder === "hoe")?.on).toEqual({ claude: "on", others: "on" });
     expect(await markOf({ own, apps: path.join(root, "apps"), bin: "" })).toBe(mark);
-    expect((await looseSets(own, NO_MIND, [])).map((s) => s.id)).toEqual(["loose:claude"]);
+    expect((await looseSets(own, NO_MIND, [])).map((s) => s.id)).toEqual(["loose/claude"]);
+  });
+
+  test("two copies of one, each called by its folder, and each found again by its place in the page", async () => {
+    lay(claude("hoe"));
+    mkdirSync(claude("hoe-old"));
+    writeFileSync(claude("hoe-old", "SKILL.md"), skillText("hoe", "Hoed once."));
+    const [set] = await looseSets(own, NO_MIND, []);
+    if (!set) throw new Error("two lie loose");
+    expect(set.skills.map((s) => [s.name, s.line])).toEqual([
+      ["hoe", "Hoes."],
+      ["hoe-old", "Hoed once."],
+    ]);
+    for (const { name } of set.skills) {
+      const shown = { of: "skill", set: set.id, name } as const;
+      expect(shownAt(placeOf(shown))).toEqual(shown);
+    }
+  });
+
+  test("one that was cloned comes without git's own store: the home's git would keep nothing of it but a number", async () => {
+    lay(claude("rake"));
+    github.git(claude("rake"), "init", "-q");
+    lay(claude("rake", "inner"));
+    writeFileSync(claude("rake", "inner", ".git"), "gitdir: elsewhere\n");
+    await bringHome(home, own, "claude", "rake", toBin);
+    expect(readdirSync(at("skills", "rake")).sort()).toEqual([
+      ".hidden",
+      "SKILL.md",
+      "inner",
+      "scripts",
+    ]);
+    expect(existsSync(at("skills", "rake", "inner", ".git"))).toBe(false);
+    // the bin holds the whole of it
+    expect(existsSync(path.join(bin.at(-1) ?? "", ".git", "HEAD"))).toBe(true);
+    github.git(home, "init", "-q");
+    github.git(home, "add", "-A");
+    expect(github.git(home, "ls-files", "skills")).toContain("skills/rake/SKILL.md");
   });
 
   test("never over one's own; and where the bin refuses, all is as it was", async () => {
@@ -320,6 +410,32 @@ describe("made one's own", () => {
     github.goOn("someone/shed", { "skills/dig/SKILL.md": skillText("dig", "Digs.", "Deeper.\n") });
     const newer = await newerOf(await held(), await fetched(), NO_MIND, []);
     expect(newer?.news.files).toContainEqual({ file: "skills/dig/SKILL.md", kind: "changed" });
+  });
+
+  test("its name changes at the front alone, whatever it was called, and any licence comes along", async () => {
+    const example = "\nWrite it so:\n\n```yaml\nname: the-title\n```\n";
+    github.put("someone/loft", {
+      COPYING: "GNU GENERAL PUBLIC LICENSE\n",
+      "skills/plain/SKILL.md": `---\ndescription: Plain.\n---\n${example}`,
+      "skills/My_Oil/SKILL.md": `---\r\nname: >-\r\n  My_Oil\r\ndescription: Oils.\r\n---\r\n`,
+    });
+    const wanted = { link: "https://github.com/someone/loft", from: "someone/loft" };
+    const one = await fetchState({ ...wanted, ref: "HEAD", path: "" }, gitHere, never);
+    kept.push(one);
+    const { set } = await lookInto(one, "", NO_MIND, []);
+    if (!set) throw new Error("one plugin");
+    const all = ["skills/plain", "skills/My_Oil"];
+    await takeParts(home, own, { fetched: one, path: "", set }, all, toBin);
+    expect(await makeOwn(home, own, await held(), "skills/plain")).toBe("my-plain");
+    expect(readFileSync(at("skills/my-plain/SKILL.md"), "utf8")).toBe(
+      `---\nname: my-plain\ndescription: Plain.\n---\n${example}`,
+    );
+    expect(readdirSync(at("skills", "my-plain")).sort()).toEqual(["COPYING", "SKILL.md"]);
+    expect(await makeOwn(home, own, await held(), "skills/My_Oil")).toBe("my-my-oil");
+    expect(readFileSync(at("skills/my-my-oil/SKILL.md"), "utf8")).toBe(
+      "---\r\nname: my-my-oil\r\ndescription: Oils.\r\n---\r\n",
+    );
+    expect((await mySkills(home, own)).map((s) => s.fault)).toEqual([null, null]);
   });
 
   test("with others of its folder still on, the borrowed folder stays on", async () => {

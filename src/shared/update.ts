@@ -38,6 +38,8 @@ export type Here = {
   version: string;
   workshop: boolean;
   told: Told | null;
+  /** Asked for the first time since the start: what became of an update is told by itself then, and once. */
+  first: boolean;
   /** After an update: what it brought. */
   brought: Brought[];
 };

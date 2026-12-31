@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { isKeyFile, keyIn, lookForKeys } from "../../src/main/github/secrets";
+import { worked } from "./worked";
 
 // The look for keys before a commit and a push. No key here is one: each is put together from
 // pieces, or the guard at this repository's own commits would refuse the file.
@@ -54,7 +55,48 @@ test("what only talks of keys is none", () => {
     expect(keyIn(line), line).toBeNull();
 });
 
-test("a file that is there to hold keys, by its name", () => {
+test("a word that only ends like the beginning of a key is none", () => {
+  for (const line of [
+    "[Plans](docs/task-management-and-scheduling.md)",
+    "https://example.com/ask-good-questions-on-the-forum",
+    "mask-gradient-to-bottom-right-corner",
+  ])
+    expect(keyIn(line), line).toBeNull();
+  expect(keyIn(`key=${["sk", "proj", "a1".repeat(12)].join("-")}`)?.what).toBe("a key for ChatGPT");
+});
+
+test("a file meant for keys that git takes for no text is known by its name", () => {
+  const look = lookForKeys();
+  look.take(
+    [
+      "diff --git a/my cert.p12 b/my cert.p12",
+      "new file mode 100644",
+      "index 0000000..1111111",
+      "Binary files /dev/null and b/my cert.p12 differ",
+      "diff --git a/film.mov b/film.mov",
+      "new file mode 100644",
+      "Binary files /dev/null and b/film.mov differ",
+      "",
+    ].join("\n"),
+  );
+  expect(look.end()?.finds).toEqual([
+    { path: "my cert.p12", line: null, what: "a file meant for keys", shown: "" },
+  ]);
+});
+
+test("a line of many megabytes is put together once", () => {
+  const look = lookForKeys();
+  look.take("diff --git a/a.js b/a.js\n+++ b/a.js\n@@ -0,0 +1 @@\n+");
+  const piece = "x = 1; ".repeat(9000);
+  const took = worked();
+  for (let i = 0; i < 300; i++) look.take(piece);
+  look.take("\n");
+  expect(look.end()).toBeNull();
+  // about 19 MB: put together anew for every piece it took seconds
+  expect(took()).toBeLessThan(3000);
+});
+
+test("a file meant for keys, by its name", () => {
   for (const file of [".env", "site/.env.local", ".env.production", "keys/id_rsa", "a.p12"])
     expect(isKeyFile(file), file).toBe(true);
   for (const file of [".env.example", "env.md", ".environment", "id_rsa.pub", "Talk.key", "a.pem"])
@@ -106,7 +148,7 @@ test("in git's patches only what is new counts; where it stands is said, in piec
   expect(all?.finds.map((f) => [f.path, f.line, f.what])).toEqual([
     ["one two.md", 4, "a key for Claude"],
     ['"q".md', 1, "a key for Claude"],
-    [".env", null, "a file that is there to hold keys"],
+    [".env", null, "a file meant for keys"],
   ]);
   expect(all?.count).toBe(3);
   // the whole key is told to no one

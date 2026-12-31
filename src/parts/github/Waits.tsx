@@ -13,7 +13,7 @@ export function Waits({
 }) {
   if (!all.length) return null;
   return (
-    <ul className="github-waits" aria-label="What waits">
+    <ul className="github-waits" aria-label="What's waiting">
       {all.map(({ what, big, line, tone, where }) => {
         const [first] = where;
         return (

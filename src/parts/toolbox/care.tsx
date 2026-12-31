@@ -6,11 +6,13 @@ import {
   SKILL_FILE,
   SKILLS,
   type SkillSet,
+  skillNameOf,
   useCopied,
   usePart,
 } from "@myux/kit";
 import { type ReactNode, useMemo, useState } from "react";
 import { type Known, mineOf, useToolbox } from "./box";
+import { TOO_BIG } from "./find";
 import { useReading } from "./read";
 import { Sign } from "./signs";
 
@@ -34,6 +36,7 @@ export function Says({ box, note }: { box: Known; note: string | null }) {
   const read = useReading(box, null, note ? { of: "note", path: note } : null);
   const text = read && "text" in read ? read.text : "";
   const found = useMemo(() => foundIn(text), [text]);
+  const drawn = useMemo(() => found && markdown(found.text), [found]);
   if (!found) return null;
   return (
     <section className="toolbox-says" aria-label="What my AI found">
@@ -42,7 +45,7 @@ export function Says({ box, note }: { box: Known; note: string | null }) {
         <b>What my AI found</b>
         <small className="toolbox-says-when">{found.when}</small>
       </header>
-      <div className="mx-md">{markdown(found.text)}</div>
+      <div className="mx-md">{drawn}</div>
     </section>
   );
 }
@@ -51,10 +54,10 @@ export function Says({ box, note }: { box: Known; note: string | null }) {
 export function AskAi({ box, line }: { box: Known; line: string }) {
   const [copied, copy] = useCopied();
   if (!mineOf(box, CARE_SKILL)) return null;
-  const whole = `${line} How you go about it stands in ${SKILLS}/${CARE_SKILL}/${SKILL_FILE} in my home.`;
+  const whole = `${line} You'll find how to do it in ${SKILLS}/${CARE_SKILL}/${SKILL_FILE} in my home.`;
   return (
     <Button onClick={() => copy(whole)} title={`Copies: ${whole}`}>
-      {copied === null ? "Ask my AI" : copied ? "Copied, now paste it" : "It was not copied"}
+      {copied === null ? "Ask my AI" : copied ? "Copied, now paste it" : "Couldn't copy it"}
     </Button>
   );
 }
@@ -102,7 +105,7 @@ function Doing({
   );
 }
 
-/** Copies a borrowed skill into the person's own, and switches the borrowed one off. */
+/** Copies a borrowed skill into the person's own, asked first, and switches the borrowed one off. */
 export function MakeMine({
   set,
   part,
@@ -113,22 +116,33 @@ export function MakeMine({
   onMade: (folder: string) => void;
 }) {
   const { skills } = usePart();
+  const [asking, setAsking] = useState(false);
   const { box } = set.held ?? {};
-  const name = `my-${part.split("/").pop()}`;
+  const its = part.split("/").pop();
+  const name = skillNameOf(`my-${its}`);
   if (!box || !skills) return null;
+  if (!asking) return <Button onClick={() => setAsking(true)}>Make it mine</Button>;
   return (
-    <Doing
-      name="Make it mine"
-      what={async () => {
-        const r = await skills.own(box, part);
-        if (r.ok) onMade(r.value);
-        return r.ok
-          ? null
-          : r.reason === "exists"
-            ? `${name} is there already.`
-            : REFUSED[r.reason];
-      }}
-    />
+    <div className="toolbox-sure" role="alertdialog" aria-label={`Make ${its} mine`}>
+      <span>
+        MY.UX copies it to skills/{name}, and you can change it there. The one from {set.name} stays
+        in borrowed/{box}, and MY.UX switches it off.
+      </span>
+      <Doing
+        name="Copy it"
+        main
+        what={async () => {
+          const r = await skills.own(box, part);
+          if (r.ok) onMade(r.value);
+          return r.ok
+            ? null
+            : r.reason === "exists"
+              ? `${name} is already there.`
+              : REFUSED[r.reason];
+        }}
+        no={<Button onClick={() => setAsking(false)}>Leave it as it is</Button>}
+      />
+    </div>
   );
 }
 
@@ -156,7 +170,7 @@ export function BringHome({
   return (
     <div className="toolbox-sure" role="alertdialog" aria-label={`Bring ${folder} home`}>
       <span>
-        It moves to skills/{folder}. The one that lies there now goes into the bin, and a shortcut
+        It moves to skills/{folder}. The one that's there now goes into the bin, and a shortcut
         takes its place.
       </span>
       <Doing
@@ -167,7 +181,11 @@ export function BringHome({
           if (!r.ok)
             return r.reason === "exists"
               ? `You have a skill called ${folder} already.`
-              : REFUSED[r.reason];
+              : r.reason === "name"
+                ? "The name can only have small letters, numbers and hyphens. Rename the folder and the name at the top of its SKILL.md, then try again."
+                : r.reason === "too-large"
+                  ? TOO_BIG
+                  : REFUSED[r.reason];
           again();
           onMade(folder);
           return null;

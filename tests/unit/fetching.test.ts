@@ -15,7 +15,14 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { clearAside, keepRepositories, stepOf, whyNot } from "../../src/main/github/fetching";
+import {
+  clearAside,
+  keepRepositories,
+  startsNothing,
+  stepOf,
+  whyNot,
+} from "../../src/main/github/fetching";
+import { gitHere } from "../../src/main/programs/git";
 import { onGitHub, type Repositories, sameRepository } from "../../src/shared/github";
 import { type MadeUpGitHub, madeUpGitHub } from "../github/github";
 
@@ -126,7 +133,7 @@ describe("git's words", () => {
   });
 });
 
-describe("a repository fetched", () => {
+describe("a repository fetched", { timeout: 40_000 }, () => {
   let github: MadeUpGitHub;
   let root: string;
   let home: string;
@@ -192,6 +199,25 @@ describe("a repository fetched", () => {
     expect(told[0]?.coming).toMatchObject({ name: "beans", step: "asking" });
     expect(told.at(-1)).toEqual(now);
   });
+
+  test("is told to set out before git begins, however quickly it is here", async () => {
+    // to say how they stand git is asked where the home comes from: held up, until the list has the
+    // repository, or for a second, where nothing goes on without it
+    let asked = 0;
+    const listed = () => existsSync(file()) && list().repositories.length > 0;
+    const slow = keepRepositories(
+      (now) => told.push(now),
+      async () => {
+        if (++asked > 1)
+          for (const end = Date.now() + 1000; Date.now() < end && !listed(); )
+            await new Promise((done) => setTimeout(done, 10));
+        return gitHere();
+      },
+    );
+    await slow.fetch(home, BEANS);
+    expect(told[0]?.coming).toMatchObject({ name: "beans" });
+    expect(told.at(-1)?.coming).toBeNull();
+  }, 20_000);
 
   test("runs no hook it brings along", async () => {
     // a person may tell git to take every repository's own hooks; MY.UX does not
@@ -329,9 +355,12 @@ describe("a repository fetched", () => {
     await repositories.fetch(home, BEANS);
     expect(inGitHub()).toEqual(["garden-beans"]);
     expect(list().repositories).toHaveLength(2);
-    expect((await repositories.forget(home, "beans")).repositories).toEqual([
+    const now = await repositories.forget(home, "beans");
+    expect(now.repositories).toEqual([
       { name: "garden-beans", link: BEANS, here: true, followed: false },
     ]);
+    // the deck and the count at the tab hear of it, whoever took it off
+    expect(told.at(-1)).toEqual(now);
   });
 
   test("only followed is on the list without a file; fetched, it is one like the others", async () => {
@@ -405,6 +434,51 @@ describe("a repository fetched", () => {
     expect(inGitHub()).toEqual(["beans"]);
     expect(words("beans", "mine.txt")).toBe("not saved\n");
   });
+
+  test("already in github/ with programs of its own in git's settings, is refused and not listed", async () => {
+    await repositories.fetch(home, BEANS);
+    writeFileSync(file(), '{ "format": 1, "repositories": [] }');
+    const config = path.join(home, "github", "beans", ".git", "config");
+    const plain = readFileSync(config, "utf8");
+    const mark = path.join(root, "ran").replaceAll("\\", "/");
+    const run = `"echo ran > '${mark}'"`;
+    const folder = path.dirname(path.dirname(config));
+    const refused = (what: string) =>
+      expect(startsNothing("git", folder), what).rejects.toMatchObject({ reason: "own-programs" });
+    await startsNothing("git", folder);
+    for (const own of [
+      `[filter "own"]\n\tclean = ${run}\n`,
+      `[filter "own.lfs"]\n\tprocess = ${run}\n`,
+      // a name everybody knows, with a program of its own under it
+      `[filter "lfs"]\n\tsmudge = ${run}\n`,
+      `[core]\n\tsshCommand = ${run}\n`,
+      `[core]\n\tworktree = ../../../elsewhere\n`,
+      `[credential]\n\thelper = ${run}\n`,
+      `[credential "https://github.com"]\n\thelper = ${run}\n`,
+      `[gpg "ssh"]\n\tprogram = ${run}\n`,
+      `[include]\n\tpath = more\n`,
+      `[includeIf "gitdir:~/"]\n\tpath = more\n`,
+      `[remote "origin"]\n\tuploadpack = ${run}\n`,
+      `[protocol "ext"]\n\tallow = always\n`,
+    ]) {
+      writeFileSync(config, plain + own);
+      await refused(own);
+    }
+    for (const work of [repositories.fetch, repositories.follow])
+      await expect(work(home, BEANS)).rejects.toMatchObject({ reason: "own-programs" });
+    expect(list().repositories).toEqual([]);
+    writeFileSync(config, plain);
+    writeFileSync(`${config}.worktree`, `[filter "own"]\n\tclean = ${run}\n`);
+    await refused("in the second file of settings");
+    rmSync(`${config}.worktree`);
+    expect(existsSync(mark)).toBe(false);
+    // hooks are switched off for every call, and the large files' own program is this computer's
+    appendFileSync(
+      config,
+      '[core]\n\thooksPath = .husky/_\n[filter "lfs"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n\tprocess = git-lfs filter-process\n\trequired = true\n',
+    );
+    expect((await repositories.fetch(home, BEANS)).repositories).toHaveLength(1);
+  }, 20_000);
 
   test("never goes over a folder that is something else", async () => {
     // the home in git itself: its own address is not the folder's

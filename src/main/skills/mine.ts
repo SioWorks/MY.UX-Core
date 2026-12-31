@@ -35,24 +35,27 @@ const at = (full: string) =>
     throw error;
   });
 
-/** The place an AI looks in for this skill; `own` is the person's own folder on this computer. */
-const placeOf = (own: string, ai: SkillAi, folder: string) => {
+/** The place an AI looks in, or what is called so in it; `own` is the person's own folder on this computer. */
+export const placeOf = (own: string, ai: SkillAi, name = "") => {
   const place = SKILL_AIS.find((a) => a.id === ai)?.place ?? "";
-  return path.join(own, ...place.split("/"), folder);
+  return path.join(own, ...place.split("/"), name);
 };
 
-/** Whether this shortcut leads to the skill's folder in this home. One that leads nowhere any more — the home stood elsewhere once — serves nobody, and is none. */
-async function switched(home: string, own: string, ai: SkillAi, folder: string): Promise<Switched> {
-  const there = await at(placeOf(own, ai, folder)).catch(() => null);
+/** Whether this shortcut leads to that folder of the home. One that leads nowhere any more — the home stood elsewhere once — serves nobody, and is none. */
+export async function leads(link: string, to: string): Promise<Switched> {
+  const there = await at(link).catch(() => null);
   if (!there) return "off";
   if (!there.isSymbolicLink()) return "taken";
-  const [leads, skill] = await Promise.all(
-    [placeOf(own, ai, folder), path.join(home, SKILLS, folder)].map((p) =>
-      realpath(p).catch(() => null),
-    ),
-  );
-  if (leads === null) return "off";
-  return leads === skill ? "on" : "taken";
+  const [now, wanted] = await Promise.all([link, to].map((p) => realpath(p).catch(() => null)));
+  if (now === null) return "off";
+  return now === wanted ? "on" : "taken";
+}
+/** Puts a shortcut to a folder of the home where nothing stands but, at most, one that leads nowhere. */
+export async function linkTo(link: string, to: string): Promise<void> {
+  await mkdir(path.dirname(link), { recursive: true });
+  if (await at(link)) await unlink(link);
+  // a junction, on Windows: it needs no rights of their own, as a shortcut to a folder would
+  await symlink(await realpath(to), link, process.platform === "win32" ? "junction" : "dir");
 }
 
 /** The folders of the home's `skills/`, A to Z. */
@@ -70,7 +73,10 @@ export async function mySkills(home: string, own: string, around?: Around): Prom
     const read = await readSkill(path.join(home, SKILLS, folder), around);
     const on = Object.fromEntries(
       await Promise.all(
-        SKILL_AIS.map(async ({ id }) => [id, await switched(home, own, id, folder)] as const),
+        SKILL_AIS.map(
+          async ({ id }) =>
+            [id, await leads(placeOf(own, id, folder), path.join(home, SKILLS, folder))] as const,
+        ),
       ),
     ) as MySkill["on"];
     found.push({
@@ -112,16 +118,11 @@ export async function switchSkill(
   if (!isSafeName(folder)) throw new Refused("name");
   const skill = await within(home, `${SKILLS}/${folder}`);
   if (!(await stat(skill).catch(() => null))?.isDirectory()) throw new Refused("missing");
-  const now = await switched(home, own, ai, folder);
+  const link = placeOf(own, ai, folder);
+  const now = await leads(link, skill);
   if (now === "taken") throw new Refused("exists");
   if ((now === "on") === on) return;
-  const link = placeOf(own, ai, folder);
-  if (!on) return unlink(link);
-  await mkdir(path.dirname(link), { recursive: true });
-  // nothing stands there now but, at most, a shortcut that leads nowhere
-  if (await at(link)) await unlink(link);
-  // a junction, on Windows: it needs no rights of their own, as a shortcut to a folder would
-  await symlink(await realpath(skill), link, process.platform === "win32" ? "junction" : "dir");
+  await (on ? linkTo(link, skill) : unlink(link));
 }
 
 export const skillsRoom = async (home: string): Promise<SkillsRoom> => ({

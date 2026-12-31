@@ -1,27 +1,22 @@
 import { lstat } from "node:fs/promises";
 import path from "node:path";
-import type { Measured } from "../../shared/bridge";
+import type { Measured, Pointer } from "../../shared/bridge";
 import { type Link, linksIn, normalise, resolve } from "../../shared/links";
-import { within } from "../disk/guard";
+import { isThere, within } from "../disk/guard";
 import { wordsIn } from "./foundation";
-import { allNotes, readNote } from "./notes";
+import { allNotes, oneLook, readNote } from "./notes";
 
-// THE NOTES, MEASURED: how many words each holds, and which of its links lead nowhere. Every note of
-// the home is read for it once; after that only one that changed on disk. Nothing of it is written
-// down: it is worked out again when MY.UX starts.
+// THE NOTES, MEASURED: how many words each holds, which of its links lead nowhere, and who points at
+// a note. Every note of the home is read for it once; after that only one that changed on disk.
+// Nothing of it is written down: it is worked out again when MY.UX starts.
 
-/** What was read of a note, while it stands on disk as it stood then. */
+/** What was read of a note, while it stands on disk as it stood then; its `@` imports are among the links, wherever it stands. */
 type Read = { stood: string; words: number | null; links: Link[] };
 
 /** How many notes are read at a time. */
 const AT_ONCE = 8;
 
 const folderOf = (at: string) => at.slice(0, Math.max(0, at.lastIndexOf("/")));
-const isThere = (full: string) =>
-  lstat(full).then(
-    () => true,
-    () => false,
-  );
 /** A name with the ending of another kind of file — a picture's: what MY.UX does not list, it does not call lost. */
 const ANOTHER_KIND = /\.(?!md$)[a-z][a-z0-9]{1,4}$/i;
 
@@ -42,27 +37,26 @@ async function isLost(home: string, from: string, link: Link, notes: readonly st
   return full === null || !(await isThere(full));
 }
 
-/** Measures the notes of a home, and remembers what it read of the one asked for last. */
-export function measurer() {
-  let of = "";
-  let known = new Map<string, Read>();
+/** What is remembered, of the home asked for last. */
+let of = "";
+let known = new Map<string, Read>();
 
-  async function read(home: string, at: string): Promise<Read> {
-    const { mtimeMs, size } = await lstat(path.join(home, ...at.split("/")));
-    const stood = `${mtimeMs}/${size}`;
-    const had = known.get(at);
-    if (had?.stood === stood) return had;
-    const note = await readNote(home, at).catch(() => null);
-    return {
-      stood,
-      words: note && wordsIn(note.text),
-      links: note ? linksIn(note.text) : [],
-    };
-  }
+async function read(home: string, at: string): Promise<Read> {
+  const { mtimeMs, size } = await lstat(path.join(home, ...at.split("/")));
+  const stood = `${mtimeMs}/${size}`;
+  const had = of === home ? known.get(at) : undefined;
+  if (had?.stood === stood) return had;
+  const note = await readNote(home, at).catch(() => null);
+  return {
+    stood,
+    words: note && wordsIn(note.text),
+    links: note ? linksIn(note.text, true) : [],
+  };
+}
 
-  return async function measure(home: string): Promise<Measured[]> {
-    if (of !== home) known = new Map();
-    of = home;
+/** Every note of the home, and what was read of each. */
+export const readAll = (home: string): Promise<{ notes: string[]; read: Map<string, Read> }> =>
+  oneLook(`${home}\nread`, async () => {
     const notes = await allNotes(home);
     const now = new Map<string, Read>();
     const waiting = [...notes];
@@ -74,16 +68,41 @@ export function measurer() {
       }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, next));
-    if (of === home) known = now;
-    const out: Measured[] = [];
-    for (const at of notes) {
-      const found = now.get(at);
-      if (!found) continue;
-      const lost: Measured["lost"] = [];
-      for (const link of found.links)
-        if (await isLost(home, at, link, notes)) lost.push({ line: link.line, to: link.target });
-      out.push({ path: at, words: found.words, lost });
+    [of, known] = [home, now];
+    return { notes, read: now };
+  });
+
+/** Measures the notes of a home. */
+export async function measure(home: string): Promise<Measured[]> {
+  const { notes, read } = await readAll(home);
+  const out: Measured[] = [];
+  for (const at of notes) {
+    const found = read.get(at);
+    if (!found) continue;
+    const lost: Measured["lost"] = [];
+    for (const link of found.links)
+      if (link.kind !== "import" && (await isLost(home, at, link, notes)))
+        lost.push({ line: link.line, to: link.target });
+    out.push({ path: at, words: found.words, lost });
+  }
+  return out;
+}
+
+/** Every note that links to this one: a path or a name that leads to it — or, from a file of the foundation in `imports`, an `@` import. */
+export async function pointedFrom(
+  home: string,
+  relative: string,
+  imports: ReadonlySet<string> = new Set(),
+): Promise<Pointer[]> {
+  await within(home, relative);
+  const { notes, read } = await readAll(home);
+  const found: Pointer[] = [];
+  for (const path of notes) {
+    if (path === relative) continue;
+    for (const link of read.get(path)?.links ?? []) {
+      if (link.kind === "import" && !imports.has(path)) continue;
+      if (resolve(path, link, notes) === relative) found.push({ path, line: link.line });
     }
-    return out;
-  };
+  }
+  return found;
 }

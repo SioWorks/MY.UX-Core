@@ -2,7 +2,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { codeIn } from "../../shared/links";
 import { type Beside, SKILL_FILE, type Skill } from "../../shared/skills";
-import { isSafeName, NOTE_LIMIT, textOf } from "../disk/guard";
+import { isSafeName, NOTE_LIMIT, Refused, textOf } from "../disk/guard";
 import { wordsIn } from "../notes/foundation";
 
 // ONE SKILL, READ: its name and its line from the front of `SKILL.md`, what its text names and calls,
@@ -69,21 +69,35 @@ export function programsIn(text: string): string[] {
   return [...new Set(called)].slice(0, MOST_NAMES);
 }
 
-const HELPER = /\.(?:sh|bash|zsh|ps1|bat|cmd|[cm]?js|ts|py|rb|pl|php)$/i;
-/** Far more than any skill has; the largest met so far had 151. */
-const MOST_FILES = 500;
-const DEEP = 5;
+/** A file that is a program, by its name. */
+export const PROGRAM = /\.(?:sh|bash|zsh|ps1|bat|cmd|[cm]?js|ts|py|rb|pl|php)$/i;
+/** Far more than any skill has to show; the largest met so far had 151. */
+const SHOWN = { files: 500, deep: 5 };
+/** The most of a folder that is taken into the home, or held against another. */
+export const MOST_FILES = 2000;
+const WHOLE = { files: MOST_FILES, deep: 20 };
 
-/** Every file under a folder, from there, a few folders deep; hidden ones and names no system could hold are left out. */
-export async function filesUnder(folder: string): Promise<string[]> {
+/**
+ * Every file under a folder, from there; hidden ones and names no system could hold are left out. To be
+ * shown, the first few hundred will do. `whole`: no other is left out without a word, and a folder with too
+ * many is refused. `only`: those of this name, however many others lie around them.
+ */
+export async function filesUnder(
+  folder: string,
+  { whole = false, only }: { whole?: boolean; only?: string } = {},
+): Promise<string[]> {
+  const most = whole || only ? WHOLE : SHOWN;
   const found: string[] = [];
   async function walk(dir: string, relative: string, depth: number): Promise<void> {
     const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
     for (const e of entries) {
-      if (found.length >= MOST_FILES || !isSafeName(e.name)) continue;
+      const isFull = e.isDirectory() ? depth >= most.deep : found.length >= most.files;
+      if (!isSafeName(e.name) || !(e.isDirectory() || e.isFile())) continue;
+      if (isFull && whole) throw new Refused("too-large");
+      if (isFull || (only && e.isFile() && e.name !== only)) continue;
       const here = relative ? `${relative}/${e.name}` : e.name;
-      if (e.isDirectory() && depth < DEEP) await walk(path.join(dir, e.name), here, depth + 1);
-      else if (e.isFile()) found.push(here);
+      if (e.isDirectory()) await walk(path.join(dir, e.name), here, depth + 1);
+      else found.push(here);
     }
   }
   await walk(folder, "", 0);
@@ -93,7 +107,7 @@ export async function filesUnder(folder: string): Promise<string[]> {
 const besideOf = async (folder: string): Promise<Beside[]> =>
   (await filesUnder(folder))
     .filter((file) => file !== SKILL_FILE)
-    .map((file) => ({ path: file, helper: HELPER.test(file) }))
+    .map((file) => ({ path: file, helper: PROGRAM.test(file) }))
     .sort((a, b) => Number(a.helper) - Number(b.helper));
 
 /** What is known beside a skill's own folder: which connectors its text says it can use, how often it was opened, and where the folder of skills it lies in stands. */
@@ -106,6 +120,10 @@ export type Around = {
 const NOTHING: Around = { wants: () => [], opened: () => null };
 /** A folder of skills has this skill in this folder. */
 export const atOf = (folder: string, under?: string) => (under ? `${under}/${folder}` : folder);
+
+/** How many words of a text's line an AI reads at the start: none, where its front keeps it for the person to call by its name. */
+export const lineWordsOf = (front: string, line: string) =>
+  frontValue(front, "disable-model-invocation")?.toLowerCase() === "true" ? 0 : wordsIn(line);
 
 /** The skill in this folder, or null when there is none that can be read. */
 export async function readSkill(folder: string, around = NOTHING): Promise<Skill | null> {
@@ -121,7 +139,7 @@ export async function readSkill(folder: string, around = NOTHING): Promise<Skill
       name,
       at: atOf(path.basename(folder), around.under),
       line,
-      lineWords: wordsIn(line),
+      lineWords: lineWordsOf(front, line),
       words: wordsIn(body),
       names: namesIn(body, beside),
       programs: programsIn(body),

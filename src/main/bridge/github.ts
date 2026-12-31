@@ -1,7 +1,6 @@
 import { clipboard, shell } from "electron";
 import { CHANNEL } from "../../shared/bridge";
 import type { Sent, TakenBack } from "../../shared/github";
-import { Refused } from "../disk/guard";
 import { keepChecking } from "../github/checking";
 import { keepCommitting } from "../github/committing";
 import { keepCreating } from "../github/creating";
@@ -107,20 +106,24 @@ export function answerGitHub() {
     looking.inCommit(home, name, isText(id) ? id : ""),
   );
   aboutOne(CHANNEL.githubOutgoing, pushing.outgoing);
-  aboutOne(CHANNEL.githubPush, async (home, name, upTo, seen): Promise<Sent> => {
+  aboutOne(CHANNEL.githubPush, async (home, name, shown, seen): Promise<Sent> => {
+    const { to, branch, upTo } = (shown ?? {}) as Record<string, unknown>;
     const held = await pushing.push(
       home,
       name,
-      isText(upTo) ? upTo : "",
+      {
+        to: isText(to) ? to : "",
+        branch: isText(branch) ? branch : "",
+        upTo: isText(upTo) ? upTo : "",
+      },
       isText(seen) ? seen : null,
     );
     return held ? { held } : { held, standing: await standing.ask(home, name) };
   });
   aboutOne(CHANNEL.githubShowFolder, async (home, name) => {
-    const refused = await shell.openPath(await standing.folder(home, name));
-    if (!refused) return null;
-    console.error(refused);
-    throw new Refused("computer");
+    // shown where it lies, never opened: a Mac starts a folder whose name ends in .app
+    shell.showItemInFolder(await standing.folder(home, name));
+    return null;
   });
   aboutOne(CHANNEL.githubAbout, (home, name, again) => github.about(home, name, again === true));
   aboutOne(CHANNEL.githubShowPage, async (home, name, of) => {
@@ -147,8 +150,8 @@ export function answerGitHub() {
   aboutOne(CHANNEL.githubProposedLines, (home, name, number, file) =>
     taking.lines(home, name, Number(number), isText(file) ? file : ""),
   );
-  aboutOne(CHANNEL.githubTakeIn, async (home, name, number) => {
-    await taking.takeIn(home, name, Number(number));
+  aboutOne(CHANNEL.githubTakeIn, async (home, name, number, upTo) => {
+    await taking.takeIn(home, name, Number(number), isText(upTo) ? upTo : "");
     return standing.ask(home, name);
   });
   aboutOne(CHANNEL.githubTurnDown, async (home, name, number, back) => {

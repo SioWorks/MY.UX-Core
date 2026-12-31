@@ -2,15 +2,29 @@
 
 MY.UX shows these lines when you check for updates, and once after an update.
 
+## 0.3.5
+
+- Before you take a connector from GitHub, you see which program it starts on your computer.
+- Make it mine asks you first.
+- A look or a deck you chose on another computer shows up once git has brought it.
+- Faster with many notes, long logs and long lists of links.
+- Fixed: moving or renaming a note can't overwrite one that was just made there.
+- Fixed: when your AI writes in a log while you type your next prompt, you keep both.
+- Fixed: Correct no longer brings back an older copy of a log.
+- Fixed: MY.UX pushes only to the branch you saw, and accepts a pull request only as you read it.
+- Fixed: bringing back a deleted file or getting the newest commits no longer overwrites other files.
+- Fixed: very long lines and one kind of picture tag could freeze the window.
+- Fixed on a Mac: links and search find names with letters like ä.
+
 ## 0.3.4
 
-- The toolbox is new: rules, skills, connectors and plugins, each kind on its own.
-- Open any of them and read what's in it, down to the programs a plugin runs by itself.
+- The toolbox shows rules, skills, connectors and plugins separately.
+- Open any of them and read what's inside, including the programs a plugin runs by itself.
 - Add a skill or a plugin from GitHub. Paste its link, or find it by a word.
 - You read it before it's in your home, and take only the parts you want.
-- If there's something new in one you took, you can read it before you take it.
-- Turn a skill you took into one of your own, and still hear what's new in the original.
-- Bring a skill that's only in Claude's folder into your home.
+- MY.UX tells you when something you took has changed. You can read the changes first.
+- Copy a skill you took to your own skills, so you can change it.
+- Move a skill that's only in Claude's folder into your home.
 
 ## 0.3.3
 

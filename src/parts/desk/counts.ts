@@ -1,6 +1,7 @@
 import {
   type Differs,
   type Measured,
+  type PartContext,
   type PartNotes,
   shareLook,
   usePart,
@@ -35,7 +36,7 @@ function few({ outside }: Glance): string[] {
 
 const shared = new WeakMap<PartNotes, ReturnType<typeof shareLook<Counts>>>();
 
-function countsOf(notes: PartNotes, home: string) {
+function countsOf(notes: PartNotes, home: PartContext["home"]) {
   const there = shared.get(notes);
   if (there) return there;
   const glance = glanceOf(notes, home);
@@ -57,5 +58,5 @@ function countsOf(notes: PartNotes, home: string) {
 
 export function useCounts(): Counts | null {
   const { notes, home } = usePart();
-  return useShared(notes ? countsOf(notes, home.name) : null);
+  return useShared(notes ? countsOf(notes, home) : null);
 }

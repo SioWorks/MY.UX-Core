@@ -46,7 +46,12 @@ function listed(entry: unknown): Listed | null {
 }
 
 /** The list as it was read last: read again only once it was written. */
-let known: { file: string; at: number; all: Listed[] } | null = null;
+let known: { file: string; at: number; all: Promise<Listed[]> } | null = null;
+
+async function readAll(file: string): Promise<Listed[]> {
+  const all = at(JSON.parse(await readFile(file, "utf8")), "listings");
+  return (Array.isArray(all) ? all : []).map(listed).filter((l): l is Listed => l !== null);
+}
 
 export async function listOfClaude({ own }: Pick<Places, "own">): Promise<Listed[]> {
   const folder = path.join(own, ".claude", "plugins");
@@ -55,19 +60,14 @@ export async function listOfClaude({ own }: Pick<Places, "own">): Promise<Listed
   const file = path.join(folder, names.sort().at(-1) ?? "none");
   const found = await stat(file).catch(() => null);
   if (!found?.isFile() || found.size > MOST_BYTES) return [];
-  if (known?.file !== file || known.at !== found.mtimeMs) {
-    try {
-      const all = at(JSON.parse(await readFile(file, "utf8")), "listings");
-      known = {
-        file,
-        at: found.mtimeMs,
-        all: (Array.isArray(all) ? all : []).map(listed).filter((l): l is Listed => l !== null),
-      };
-    } catch {
-      return [];
-    }
-  }
-  return known.all;
+  // several may ask at once: it is large, and read for all of them together
+  if (known?.file !== file || known.at !== found.mtimeMs)
+    known = { file, at: found.mtimeMs, all: readAll(file) };
+  const mine = known;
+  return mine.all.catch(() => {
+    if (known === mine) known = null;
+    return [];
+  });
 }
 
 /** How near a plugin is to the words: it bears them as its name, they are in its name, in what it says of itself; null when a word is nowhere. */

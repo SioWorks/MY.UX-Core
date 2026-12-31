@@ -26,6 +26,8 @@ type Behaviour = {
   tools?: string;
   stays?: boolean;
   quick?: boolean;
+  /** Another program takes hold of the repository while it is built. */
+  locks?: boolean;
 };
 
 let root: string;
@@ -46,7 +48,8 @@ const inCopy = (...names: string[]) => path.join(copy, ...names);
 const VITE = `
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
-const { builds = true, up = true, stays = false, quick = false } = JSON.parse(readFileSync("behaviour.json", "utf8"));
+const { builds = true, up = true, stays = false, quick = false, locks = false } = JSON.parse(readFileSync("behaviour.json", "utf8"));
+if (process.argv[2] === "build" && locks) writeFileSync(".git/index.lock", "");
 if (process.argv[2] === "build") process.exit(builds ? 0 : 1);
 const tools = existsSync("node_modules/which")
   ? readFileSync("node_modules/which", "utf8")
@@ -172,7 +175,7 @@ describe("the starter", { timeout: 60_000 }, () => {
     const { code, starts, said } = await start([75, 0]);
     expect(code).toBe(0);
     expect(starts).toEqual([one, { ...one, version: "0.3.1", told: { from: "0.3.0" } }]);
-    expect(said).toContain("MY.UX 0.3.1 is put in place.");
+    expect(said).toContain("MY.UX 0.3.1 is being installed.");
     expect(head()).toBe(second);
     isClean();
   });
@@ -183,7 +186,7 @@ describe("the starter", { timeout: 60_000 }, () => {
     isClean();
     const { starts, said } = await start([0]);
     expect(starts).toEqual([{ ...one, version: "0.3.1", tools: "two" }]);
-    expect(said).not.toContain("was not put in place");
+    expect(said).not.toContain("wasn't installed");
     expect(head()).toBe(second);
   });
 
@@ -276,7 +279,22 @@ describe("the starter", { timeout: 60_000 }, () => {
       { ...one, version: "0.3.1", tools: "two", told: { from: "0.3.0" } },
       { ...one, told: { failed: "start", wanted: "0.3.1" } },
     ]);
-    expect(said).toContain("MY.UX 0.3.1 did not start. 0.3.0 opens again.");
+    expect(said).toContain("MY.UX 0.3.1 didn't start. 0.3.0 opens again.");
+    expect(head()).toBe(first);
+    isClean();
+  });
+
+  test("what does not go back at once is not forgotten: the next start finds the way back all the same", async () => {
+    const { first } = twoVersions({ builds: false, locks: true });
+    // another git at work in the folder just then
+    const cut = await start([75, 0]);
+    expect(cut.code).toBe(1);
+    expect(cut.starts).toEqual([one]);
+    expect(git(copy, "for-each-ref", "refs/myux/before")).not.toBe("");
+    rmSync(inCopy(".git", "index.lock"));
+    const { starts, code } = await start([0]);
+    expect(code).toBe(0);
+    expect(starts).toEqual([{ ...one, told: { failed: "start", wanted: "0.3.1" } }]);
     expect(head()).toBe(first);
     isClean();
   });

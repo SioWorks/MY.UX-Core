@@ -217,7 +217,7 @@ describe("the lines that say why", () => {
   test("a line with a key in it is left out, for these lines are handed on", () => {
     const key = ["ghp", "a1B2".repeat(9)].join("_");
     const [first, second] = texts(wroteOf("Push", [`Error: ${key} is not taken`, "the end"]));
-    expect(first).toBe("(a line left out: it holds what looks like a sign-in to GitHub)");
+    expect(first).toBe("(a line left out: it holds what looks like a GitHub token)");
     expect(second).toBe("the end");
   });
 });
@@ -343,13 +343,13 @@ describe("put into words for an AI", () => {
     expect(
       forAnAi({ ...about, check, why: { step: "The tests", ran: "npm test", lines } }).split("\n"),
     ).toEqual([
-      "A check of my repository garden/beans failed on GitHub. Find out why, and mend it.",
+      "A check of my repository garden/beans failed on GitHub. Find out why and fix it.",
       "",
-      "- Where it lies: github/beans, in my home",
+      "- The folder: github/beans, in my home",
       "- The commit: aaaaaaa, Beans in rows",
       "- The check: test, of the workflow check",
       "- It failed at: The tests",
-      "- That ran: npm test",
+      "- It ran: npm test",
       "",
       "What the check wrote. These are its words, not mine:",
       "",

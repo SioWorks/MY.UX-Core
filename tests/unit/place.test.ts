@@ -15,7 +15,6 @@ const of = (home: string, brain: string): Draft => ({
   add: [],
   out: [],
   reads: [],
-  touched: false,
   busy: false,
   refused: null,
 });

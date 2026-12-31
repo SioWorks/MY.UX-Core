@@ -11,7 +11,8 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { answerOpen, launch, settled, sized } from "./launch";
+import { drag as dragIn } from "./hand";
+import { answerOpen, launch, sized } from "./launch";
 
 // THE ORDER AND THE PLACE: what is in a folder put in an order of the person's own, by dragging and
 // with the keys, kept with the home; all folders closed and opened with one press; and the Desk as
@@ -61,30 +62,8 @@ const rows = (page: Page, brain?: string) =>
   tree(page, brain).locator("[data-row]").allInnerTexts();
 const order = () => JSON.parse(readFileSync(path.join(home, "my.ux.json"), "utf8")).order;
 
-/** Drags a row and lets it go on another: at its upper edge, its middle or its lower edge. Asked first where the line, or the folder's frame, shows. */
-async function drag(page: Page, from: string, to: string, where: "over" | "into" | "under") {
-  // pressed while its panel still glides in, a row is not taken up
-  await settled(page);
-  const part = { over: 0.12, into: 0.5, under: 0.88 }[where];
-  const hold = await row(page, from).boundingBox();
-  const aim = await row(page, to).boundingBox();
-  if (!hold || !aim) throw new Error("a row is not there");
-  await page.mouse.move(hold.x + 40, hold.y + hold.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(hold.x + 46, hold.y + hold.height / 2 + 4, { steps: 3 });
-  await expect(tree(page).locator(".desk-dragged")).toContainText(from);
-  await page.mouse.move(aim.x + 60, aim.y + aim.height * part, { steps: 8 });
-  const shown = { over: ".desk-before", into: ".desk-drop", under: ".desk-after" }[where];
-  // a hand is never quite still, and the browser says where a drag is only while it moves
-  let by = 0;
-  await expect(async () => {
-    by = 1 - by;
-    await page.mouse.move(aim.x + 60 + by, aim.y + aim.height * part);
-    await expect(tree(page).locator(shown)).toContainText(to, { timeout: 100 });
-  }).toPass();
-  await page.mouse.up();
-  await expect(tree(page).locator(".desk-before, .desk-after, .desk-drop")).toHaveCount(0);
-}
+const drag = (page: Page, from: string, to: string, where: "over" | "into" | "under") =>
+  dragIn(tree(page), from, to, where);
 
 test("an order of one's own: dragged, with the keys, kept with the home, and A to Z again", async () => {
   let { app, page } = await start();
@@ -110,7 +89,7 @@ test("an order of one's own: dragged, with the keys, kept with the home, and A t
     .toEqual(["Water", "Tools", "Spade", "Rake", "Saw", "Beans", "Beds"]);
   await drag(page, "Beans", "Beds", "into");
   await expect.poll(() => rows(page)).toEqual(["Water", "Tools", "Spade", "Rake", "Saw", "Beds"]);
-  await expect(page.getByRole("status")).toContainText("Moved. 1 link in 1 note written anew.");
+  await expect(page.getByRole("status")).toContainText("Moved. 1 link in 1 note updated.");
   expect(existsSync(path.join(home, "brains", "Garden", "Beds", "Beans.md"))).toBe(true);
 
   // Between two rows of another folder: moved there, and it stands where the line was.
@@ -271,9 +250,9 @@ test("closed and opened all together; the Desk stands as it was left, after a ta
   await expect.poll(() => rows(page)).toEqual(["Beds", "Tools", "Beans", "Water"]);
 
   // A note opened from elsewhere opens its folders.
-  await page.getByRole("searchbox", { name: "Search the brains" }).fill("South");
+  await page.getByRole("searchbox", { name: "Search all brains" }).fill("South");
   await page.getByRole("list", { name: "Found" }).getByRole("button").first().click();
-  await page.getByRole("searchbox", { name: "Search the brains" }).fill("");
+  await page.getByRole("searchbox", { name: "Search all brains" }).fill("");
   await expect
     .poll(() => rows(page))
     .toEqual(["Beds", "Old", "North", "South", "Tools", "Beans", "Water"]);
@@ -342,7 +321,7 @@ test("the home disconnected: asked first, the start again, no file touched, and 
   const menu = page.getByRole("dialog", { name: "Home" });
   await expect(menu).toContainText(path.basename(root));
   await menu.getByRole("button", { name: "Disconnect this home" }).click();
-  await expect(menu).toContainText("The folder and every file in it stay.");
+  await expect(menu).toContainText("The folder and all its files stay.");
   await page.screenshot({ path: test.info().outputPath("home.png") });
   // Keep has the keys, and changes nothing
   await expect(menu.getByRole("button", { name: "Keep" })).toBeFocused();
@@ -353,7 +332,7 @@ test("the home disconnected: asked first, the start again, no file touched, and 
   await homeMenu(page).click();
   await menu.getByRole("button", { name: "Disconnect this home" }).click();
   await menu.getByRole("button", { name: "Disconnect", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Where your work lives" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Where should your work live?" })).toBeVisible();
   await expect(page.locator('#shell[data-home="none"]')).toBeAttached();
   await expect.poll(() => page.title()).toBe("MY.UX");
   expect(kept(app)).toEqual({});

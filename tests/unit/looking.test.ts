@@ -232,6 +232,43 @@ describe("in a repository", { timeout: 40_000 }, () => {
     expect(readFileSync(at("old.md"), "utf8")).toBe("Kept\n");
   });
 
+  test("a file that is gone comes back only where nothing stands in its place: what does is nobody's to delete", async () => {
+    // the file became a folder with something new in it
+    write("plan", "One\n");
+    write("notes/a.md", "A\n");
+    commit("Two more");
+    rmSync(at("plan"));
+    write("plan/new.md", "Never committed\n");
+    await expect(undo("plan")).rejects.toMatchObject({ reason: "in-the-way" });
+    expect(readFileSync(at("plan", "new.md"), "utf8")).toBe("Never committed\n");
+    // the folder became a file
+    rmSync(at("notes"), { recursive: true });
+    write("notes", "Never committed either\n");
+    await expect(undo("notes/a.md")).rejects.toMatchObject({ reason: "in-the-way" });
+    expect(readFileSync(at("notes"), "utf8")).toBe("Never committed either\n");
+    // out of the way, both come back
+    rmSync(at("plan"), { recursive: true });
+    rmSync(at("notes"));
+    await undo("plan");
+    await undo("notes/a.md");
+    expect(git("status", "--porcelain")).toBe("");
+  });
+
+  test("a large file is not laid out to be looked at: said by its size, and the others are counted", async () => {
+    write("film.mov", Buffer.alloc(3 * 1024 * 1024, 1));
+    write("README.md", "# Beans\n\nWhat grows, and when.\n");
+    expect(await lines("film.mov")).toEqual({
+      what: "too-large",
+      was: null,
+      now: 3 * 1024 * 1024,
+    });
+    const { files } = await committing.changes(home, "beans");
+    expect(files.map((f) => [f.path, f.lines])).toEqual([
+      ["README.md", { new: 1, gone: 1 }],
+      ["film.mov", undefined],
+    ]);
+  });
+
   test("the last commit taken back while it waits: its files wait again, its words are handed back", async () => {
     write("README.md", "# Beans\n\nWhat grows, and when.\n");
     write("new.md", "New\n");

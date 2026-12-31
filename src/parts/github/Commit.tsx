@@ -53,6 +53,8 @@ export function Commit({
   const [busy, setBusy] = useState<"committing" | "writing" | null>(null);
   const [held, setHeld] = useState<Held | null>(null);
   const [no, setNo] = useState<string | null>(null);
+  /** Why it could not be looked at. */
+  const [unseen, setUnseen] = useState<GitHubRefusal | null>(null);
   /** The file looked into; the first one, until another is chosen. */
   const [looked, setLooked] = useState<string | null>(null);
   const here = useRef(true);
@@ -68,7 +70,8 @@ export function Commit({
     let gone = false;
     void asked?.changes(name).then((r) => {
       if (gone) return;
-      if (!r.ok) return setNo(GITHUB_REFUSED[r.reason]);
+      setUnseen(r.ok ? null : r.reason);
+      if (!r.ok) return;
       setWaits(r.value);
       setOn((was) => was ?? new Set(r.value.files.flatMap((f) => (f.itsOwn ? [] : [f.path]))));
     });
@@ -132,6 +135,7 @@ export function Commit({
     else setNo(AI_REFUSED[r.why](r.ai ?? model.aiName));
   };
 
+  const said = no ?? (unseen && GITHUB_REFUSED[unseen]);
   return (
     <form
       className="github-tray whole"
@@ -163,7 +167,7 @@ export function Commit({
             )}
           </h3>
           <Files
-            label="Files that wait"
+            label="Files waiting"
             files={waits?.files ?? []}
             chosen={at?.path ?? null}
             onChoose={setLooked}
@@ -191,7 +195,7 @@ export function Commit({
         {held ? (
           <HeldBack
             held={held}
-            said="What is on GitHub once is out for good, taken out again or not."
+            said="Once something is on GitHub, it's out for good, even if you remove it later."
             out={{
               words: "Leave these files out",
               go: () =>
@@ -200,7 +204,7 @@ export function Commit({
                   false,
                 ),
             }}
-            through={{ words: "It is no key, commit it", go: () => void commit(held.mark) }}
+            through={{ words: "It's not a key, commit it", go: () => void commit(held.mark) }}
           />
         ) : (
           <div className="github-do">
@@ -223,9 +227,9 @@ export function Commit({
             <Button onClick={onClose}>Not now</Button>
           </div>
         )}
-        {no && (
+        {said && (
           <p role="status">
-            {no}
+            {said}
             {no === GITHUB_REFUSED.who && (
               <Button className="github-quiet" onClick={() => void nameMe()}>
                 Use my name from GitHub
@@ -235,7 +239,7 @@ export function Commit({
         )}
         {waits?.checks && (
           <p className="github-aside">
-            This repository has checks of its own at a commit. MY.UX does not run them.
+            This repository has its own checks for commits. MY.UX doesn't run them.
           </p>
         )}
       </section>

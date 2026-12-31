@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { drag } from "./hand";
 import { launch, makeHome, settled, sized } from "./launch";
 
 // THE CHECK: the Desk, pressed like a hand — a brain made, a note made,
@@ -41,7 +42,7 @@ test("the Desk: a brain, a note, saving, and changes from outside", async () => 
 
   // A name no system can hold is refused, and said.
   await make(page, "note", "a:b");
-  await expect(page.getByRole("status")).toContainText("will not work on every system");
+  await expect(page.getByRole("status")).toContainText("doesn't work on every system");
 
   const name = page.getByRole("textbox", { name: "Name of a new note or folder" });
   await name.fill("today");
@@ -154,7 +155,7 @@ test("links: the picker writes a path; followed, listed both ways; live and sour
   // Its links, both ways.
   const from = page.getByRole("region", { name: "From here" });
   await expect(from.getByRole("button")).toHaveText([/colours/, /today/]);
-  const pointed = page.getByRole("region", { name: "Pointed to by" });
+  const pointed = page.getByRole("region", { name: "Linked from" });
   await expect(pointed.getByRole("button")).toHaveText([/colours.*line 2/]);
   await settled(page);
   await page.screenshot({ path: test.info().outputPath(`desk-live-${process.platform}.png`) });
@@ -180,7 +181,7 @@ test("links: the picker writes a path; followed, listed both ways; live and sour
     /colours/,
     /today/,
     /colours/,
-    /not there.*nowhere/,
+    /missing.*nowhere/,
   ]);
   await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -200,7 +201,7 @@ test("links: the picker writes a path; followed, listed both ways; live and sour
 
   // Search, from anywhere: ⌘K or Ctrl+K; a finding opens its note at its line.
   await page.keyboard.press("ControlOrMeta+k");
-  await expect(page.getByRole("searchbox", { name: "Search the brains" })).toBeFocused();
+  await expect(page.getByRole("searchbox", { name: "Search all brains" })).toBeFocused();
   await page.keyboard.type("decided");
   const found = page.getByRole("list", { name: "Found" });
   await expect(found.getByRole("button")).toHaveText([/colours.*line 3.*The ground is decided/]);
@@ -208,7 +209,7 @@ test("links: the picker writes a path; followed, listed both ways; live and sour
   await expect(tree).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
   await page.keyboard.type("today");
-  await expect(found.getByRole("button").first()).toContainText("its name");
+  await expect(found.getByRole("button").first()).toContainText("in the name");
   await found.getByRole("button").first().click();
   await expect(page.locator(".desk-note .mx-title")).toHaveText("today");
   await app.close();
@@ -242,7 +243,7 @@ test("the tree: folders, renaming and moving with links mended, the bin, the dot
   await page.getByRole("textbox", { name: "New name for today" }).fill("day");
   await page.keyboard.press("Enter");
   await expect(row("day")).toBeVisible();
-  await expect(said).toHaveText("Renamed. 1 link in 1 note written anew.");
+  await expect(said).toHaveText("Renamed. 1 link in 1 note updated.");
   expect(read("plan.md")).toBe("See [colours](Ideas/colours.md) and [[day]].\n");
 
   // F2 renames too: the path, and the link's words that were the name, follow.
@@ -254,21 +255,22 @@ test("the tree: folders, renaming and moving with links mended, the bin, the dot
   expect(read("plan.md")).toBe("See [palette](Ideas/palette.md) and [[day]].\n");
 
   // Dragged onto a note at the brain's top: moved there; links both ways written from where they stand.
-  await row("palette").dragTo(row("plan"));
-  await expect(said).toHaveText("Moved. 2 links in 2 notes written anew.");
+  await drag(tree, "palette", "plan", "over");
+  await expect(said).toHaveText("Moved. 2 links in 2 notes updated.");
   expect(read("plan.md")).toBe("See [palette](palette.md) and [[day]].\n");
   expect(read("palette.md")).toBe("Back to [plan](plan.md).\n");
 
   // the tree stands in its new order first: rows that move while a note is in the hand are no
   // longer where it aimed
   await expect
-    .poll(async () => {
-      const at = async (name: string) => (await row(name).boundingBox())?.y ?? 0;
-      return (await at("palette")) > (await at("day"));
-    })
-    .toBe(true);
+    .poll(() =>
+      tree
+        .locator("[data-row]")
+        .evaluateAll((all) => all.map((r) => (r as HTMLElement).dataset.row?.split("/").at(-1))),
+    )
+    .toEqual(["Ideas", "day.md", "palette.md", "plan.md"]);
   // Dragged onto a folder: into it. A link by name still leads, so nothing is written.
-  await row("day").dragTo(row("Ideas"));
+  await drag(tree, "day", "Ideas", "into");
   await expect(said).toHaveText("Moved.");
   expect(existsSync(path.join(work, "Ideas", "day.md"))).toBe(true);
   expect(read("plan.md")).toBe("See [palette](palette.md) and [[day]].\n");
@@ -319,7 +321,8 @@ test("the tree: folders, renaming and moving with links mended, the bin, the dot
   await row("palette").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to bin" }).click();
   const ask = page.getByRole("alertdialog", { name: "Move to the bin" });
-  await expect(ask).toContainText("Move “palette” to the bin? 1 note points to it.");
+  await expect(ask).toContainText("Move “palette” to the bin? 1 note links to it.");
+  await expect(ask.getByRole("button", { name: "Keep" })).toBeFocused();
   await ask.getByRole("button", { name: "Move to bin" }).click();
   await expect(said).toHaveText("Moved to the bin.");
   await expect(row("palette")).toBeHidden();
@@ -354,7 +357,7 @@ test("the foundation: made with a home, read in order, its imports followed and 
   await expect(found).toContainText("Always read");
   await expect(found.getByRole("list").getByRole("button")).toHaveText([
     /^1CLAUDE\.md1$/,
-    /^2AGENTS\.md\d+brought in by CLAUDE\.md$/,
+    /^2AGENTS\.md\d+pulled in by CLAUDE\.md$/,
   ]);
   await expect(found.getByRole("button", { name: /^Always read/ })).toContainText(
     /2 files · \d+ words/,
@@ -370,7 +373,7 @@ test("the foundation: made with a home, read in order, its imports followed and 
   await expect(found.getByRole("list").getByRole("button")).toHaveText([
     /^1CLAUDE\.md/,
     /^2AGENTS\.md/,
-    /^3how we work\.md5brought in by AGENTS\.md$/,
+    /^3how we work\.md5pulled in by AGENTS\.md$/,
   ]);
 
   // Opened from the foundation: its import is a link — listed, followed, and pointing back.
@@ -385,7 +388,7 @@ test("the foundation: made with a home, read in order, its imports followed and 
   });
   await page.locator(".desk-editor .cm-md-link.import").click({ modifiers: ["ControlOrMeta"] });
   await expect(page.locator(".desk-note .mx-title")).toHaveText("how we work");
-  await expect(page.getByRole("region", { name: "Pointed to by" }).getByRole("button")).toHaveText([
+  await expect(page.getByRole("region", { name: "Linked from" }).getByRole("button")).toHaveText([
     /AGENTS.*line 3/,
   ]);
 
@@ -395,7 +398,7 @@ test("the foundation: made with a home, read in order, its imports followed and 
   await page.getByRole("menuitem", { name: "Rename" }).click();
   await page.getByRole("textbox", { name: "New name for how we work" }).fill("the rules");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toHaveText("Renamed. 1 link in 1 note written anew.");
+  await expect(page.getByRole("status")).toHaveText("Renamed. 1 link in 1 note updated.");
   expect(read("AGENTS.md")).toBe("# Rules\n\nAlways: @brains/Rules/the\\ rules.md\n");
   await expect(found.getByRole("list").getByRole("button")).toHaveText([
     /^1CLAUDE/,
@@ -405,7 +408,7 @@ test("the foundation: made with a home, read in order, its imports followed and 
 
   // What leads nowhere, or out of the home, is named.
   writeFileSync(path.join(home, "CLAUDE.md"), "@AGENTS.md\n@gone.md\n@~/.claude/mine.md\n");
-  await expect(found).toContainText("gone.mdnot there");
+  await expect(found).toContainText("gone.mdmissing");
   await expect(found).toContainText("~/.claude/mine.mdoutside the home");
 
   // A home without one is offered one.
@@ -486,7 +489,7 @@ test("the toolbar and the folding sides: marks put on and taken off, the size, t
   await page.keyboard.press("ControlOrMeta+BracketLeft");
   await expect(page.getByRole("button", { name: "Show the brain" })).toBeVisible();
   await expect(spine(page, "Work")).toBeVisible();
-  await expect(page.getByRole("searchbox", { name: "Search the brains" })).toBeHidden();
+  await expect(page.getByRole("searchbox", { name: "Search all brains" })).toBeHidden();
   await page.getByRole("button", { name: "Fold the links" }).click();
   await expect(page.getByRole("navigation", { name: "The links, folded" })).toBeVisible();
   await expect.poll(wide).toBeGreaterThan(before + 400);
@@ -503,7 +506,7 @@ test("the toolbar and the folding sides: marks put on and taken off, the size, t
 
   // ⌘K opens the brain's side again, straight into the search.
   await page.keyboard.press("ControlOrMeta+k");
-  await expect(page.getByRole("searchbox", { name: "Search the brains" })).toBeFocused();
+  await expect(page.getByRole("searchbox", { name: "Search all brains" })).toBeFocused();
   await page.locator(".desk-side").getByText("today", { exact: true }).click();
   await expect(page.locator(".desk-editor .cm-editor")).toHaveCSS("font-size", "17px");
   await expect(page.locator(".desk-editor")).toHaveCSS("background-color", rgb(iris.light.card));
@@ -519,8 +522,15 @@ test("the spine: brains made and opened, their colours and counts; always read f
   await makeHome(app, page, home);
   await openDesk(page);
 
-  // With no brain yet, the side asks for one's name; then the + beside the spine makes the next.
-  await page.getByRole("textbox", { name: "New brain's name" }).fill("Work");
+  // With no brain yet, the side asks for one's name, and the + leads to that same field; then the +
+  // beside the spine makes the next.
+  const first = page.getByRole("textbox", { name: "New brain's name" });
+  await expect(first).toBeVisible();
+  await first.blur();
+  await page.getByRole("button", { name: "Make a brain" }).click();
+  await expect(first).toHaveCount(1);
+  await expect(first).toBeFocused();
+  await first.fill("Work");
   await page.getByRole("button", { name: "New brain" }).click();
   await make(page, "note", "today");
   await expect(page.getByRole("textbox", { name: "The note" })).toBeVisible();
@@ -565,14 +575,14 @@ test("the spine: brains made and opened, their colours and counts; always read f
 
   // Folded, the spine is all that stays; a brain pressed on it opens the side again.
   await page.getByRole("button", { name: "Fold the brain" }).click();
-  await expect(page.getByRole("searchbox", { name: "Search the brains" })).toBeHidden();
+  await expect(page.getByRole("searchbox", { name: "Search all brains" })).toBeHidden();
   await expect(spine(page, "Ideas")).toBeVisible();
   await settled(page);
   await page.screenshot({
     path: test.info().outputPath(`desk-spine-folded-${process.platform}.png`),
   });
   await spine(page, "Ideas").click();
-  await expect(page.getByRole("searchbox", { name: "Search the brains" })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search all brains" })).toBeVisible();
   await expect(spine(page, "Ideas")).toHaveAttribute("aria-pressed", "true");
   await app.close();
 });
@@ -610,10 +620,10 @@ test("a brain deleted: asked first, with what goes along; put in the bin, whole"
   await page.getByRole("menuitem", { name: "Delete brain…" }).click();
   const ask = page.getByRole("alertdialog", { name: "Delete Work" });
   await expect(ask).toContainText(
-    "It holds 1 note, 1 file MY.UX does not show and its git history.",
+    "It contains 1 note, 1 file MY.UX doesn't show and its git history.",
   );
-  await expect(ask).toContainText("1 note elsewhere points into it.");
-  await expect(ask).toContainText("It goes to the bin, where it can be taken back.");
+  await expect(ask).toContainText("1 note elsewhere links to it.");
+  await expect(ask).toContainText("It goes into the bin, and you can get it back from there.");
   await expect(ask.getByRole("button", { name: "Keep" })).toBeFocused();
   await settled(page);
   await page.screenshot({ path: test.info().outputPath(`desk-delete-${process.platform}.png`) });
@@ -637,7 +647,7 @@ test("a brain deleted: asked first, with what goes along; put in the bin, whole"
   await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await start("Work");
-  await expect(said).toHaveText("The computer did not take it into the bin.");
+  await expect(said).toHaveText("Your computer didn't move it into the bin.");
   expect(existsSync(path.join(brains, "Work", "plan.md"))).toBe(true);
   await app.evaluate(() => Object.assign(globalThis, { inUse: false }) && undefined);
   await start("Work");
@@ -654,20 +664,20 @@ test("a brain deleted: asked first, with what goes along; put in the bin, whole"
   await page.getByRole("menuitem", { name: "Delete brain…" }).click();
   const rules = page.getByRole("alertdialog", { name: "Delete Rules" });
   await expect(rules).toContainText(
-    "An AI always reads ours from it, and would no longer find it.",
+    "An AI always reads ours from it and wouldn't find it any more.",
   );
   await rules.getByRole("button", { name: "Delete brain" }).click();
-  await expect(page.getByRole("region", { name: "Foundation" })).toContainText("ours.mdnot there");
+  await expect(page.getByRole("region", { name: "Foundation" })).toContainText("ours.mdmissing");
   await expect(page.getByRole("textbox", { name: "New brain's name" })).toBeVisible();
 
   // Its ×: the line goes out of the file that asks for it, whole; undone, it is back as it was.
   const agents = path.join(home, "AGENTS.md");
   const found = page.getByRole("region", { name: "Foundation" });
-  const forget = found.getByRole("button", { name: "Take ours.md out of AGENTS.md" });
+  const forget = found.getByRole("button", { name: "Remove ours.md from AGENTS.md" });
   await settled(page);
   await page.screenshot({ path: test.info().outputPath(`desk-forget-${process.platform}.png`) });
   await forget.click();
-  await expect(said).toContainText("AGENTS.md no longer asks for ours.md.");
+  await expect(said).toContainText("AGENTS.md no longer pulls in ours.md.");
   await expect(forget).toHaveCount(0);
   expect(readFileSync(agents, "utf8")).toBe("# Rules\n");
   await said.getByRole("button", { name: "Undo" }).click();
@@ -765,12 +775,12 @@ test("what MY.UX writes by itself: marked in the lists and in the file, until it
 
   // Something taken out: struck through where it stood; what an AI always reads is marked in its frame.
   const found = page.getByRole("region", { name: "Foundation" });
-  await found.getByRole("button", { name: "Take gone.md out of AGENTS.md" }).click();
+  await found.getByRole("button", { name: "Remove gone.md from AGENTS.md" }).click();
   const rules = found.getByRole("button", { name: "AGENTS.md", exact: true });
   await expect(rules.locator(".desk-wrote")).toHaveText("−1");
   await rules.click();
   const now = page.getByRole("region", { name: "Written by MY.UX" });
-  await expect(now).toContainText("MY.UX took out 1 line");
+  await expect(now).toContainText("MY.UX removed 1 line");
   await expect(page.locator(".cm-wrote-out del")).toHaveText("Always: @brains/House/gone.md");
   expect(readFileSync(agents, "utf8")).toBe("# Rules\n\nBe kind.\n");
 
@@ -875,6 +885,112 @@ test("MY.UX's own files: read, never written; what an update changed marked unti
   await expect(own).toHaveCount(0);
   await expect(note).toHaveText("mine, unsaved");
   expect(readFileSync(path.join(home, "brains", "Work", "today.md"), "utf8")).toBe("Today.\n");
+  await app.close();
+});
+
+test("a picture's tag over several lines: the Desk stands, and what is typed is kept", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await makeHome(app, page, home);
+  const file = path.join(home, "brains", "Work", "readme.md");
+  mkdirSync(path.dirname(file), { recursive: true });
+  const tag = '<img\n  src="a.png"\n  alt="The Desk"\n/>';
+  writeFileSync(file, `# Name\n\n${tag}\n\nEnd.\n`);
+  await openDesk(page);
+  await page.getByRole("button", { name: "readme", exact: true }).click();
+  const note = page.getByRole("textbox", { name: "The note" });
+  await expect(note.locator(".cm-md-picture")).toHaveText("The Desk");
+  await expect(note).not.toContainText("a.png");
+  // put in and written on in Live
+  await note.press("ControlOrMeta+End");
+  await page.keyboard.insertText(`${tag}\n`);
+  await page.keyboard.type("Mine.");
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  expect(readFileSync(file, "utf8")).toBe(`# Name\n\n${tag}\n\nEnd.\n${tag}\nMine.`);
+  await expect(page.getByText("stopped")).toHaveCount(0);
+  await app.close();
+});
+
+test("the side folded, what is refused is said under the note", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await makeHome(app, page, home);
+  const work = path.join(home, "brains", "Work");
+  mkdirSync(work, { recursive: true });
+  writeFileSync(path.join(work, "plan.md"), "See [[today]].\n");
+  writeFileSync(path.join(work, "today.md"), "Today.\n");
+  await openDesk(page);
+  await page.getByRole("button", { name: "plan", exact: true }).click();
+  const note = page.getByRole("textbox", { name: "The note" });
+  await note.press("ControlOrMeta+End");
+  await page.keyboard.type("Mine.");
+  await page.getByRole("button", { name: "Fold the brain" }).click();
+  const said = page.getByRole("status");
+  await page.getByRole("region", { name: "From here" }).getByRole("button").click();
+  await expect(said).toHaveText("Save first.");
+  await expect(said).toBeInViewport();
+
+  // the computer refuses the save
+  await app.evaluate(() => {
+    const disk = process.getBuiltinModule("node:fs/promises");
+    disk.rename = async () => {
+      throw Object.assign(new Error("full"), { code: "ENOSPC" });
+    };
+    process.getBuiltinModule("node:module").syncBuiltinESMExports();
+  });
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(said).toContainText("Your computer refused.");
+  await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
+  expect(readFileSync(path.join(work, "plan.md"), "utf8")).toBe("See [[today]].\n");
+  await settled(page);
+  await page.screenshot({ path: test.info().outputPath(`desk-said-${process.platform}.png`) });
+  // unfolded, it stands in the side, once
+  await page.getByRole("button", { name: "Show the brain" }).click();
+  await expect(said).toHaveCount(1);
+  await app.close();
+});
+
+test("a long tree and many links: the question in sight, the keys on their row, a hundred links at once", async () => {
+  const home = path.join(root, "home");
+  const { app, page } = await launch(path.join(root, "user"));
+  await makeHome(app, page, home);
+  const work = path.join(home, "brains", "Work");
+  mkdirSync(work, { recursive: true });
+  const names = Array.from({ length: 130 }, (_, i) => `note ${i + 1}`);
+  for (const name of names) writeFileSync(path.join(work, `${name}.md`), "Text.\n");
+  writeFileSync(path.join(work, "all.md"), names.map((name) => `- [[${name}]]\n`).join(""));
+  await openDesk(page);
+  const row = (name: string) =>
+    page.getByRole("list", { name: "The brain Work" }).getByRole("button", { name, exact: true });
+
+  // Asked under the last row, the question is brought into sight; kept, the row has the keys again.
+  await row("note 3").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to bin" }).click();
+  const keep = page
+    .getByRole("alertdialog", { name: "Move to the bin" })
+    .getByRole("button", { name: "Keep" });
+  await expect(keep).toBeFocused();
+  await expect(keep).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(row("note 3")).toBeFocused();
+  await expect(row("note 3")).toBeInViewport();
+
+  // A new name by the keys: the row has them where it stands now; let go with Esc, where it stood.
+  await page.keyboard.press("F2");
+  await page.getByRole("textbox", { name: "New name for note 3" }).fill("the third");
+  await page.keyboard.press("Enter");
+  await expect(row("the third")).toBeFocused();
+  await page.keyboard.press("F2");
+  await page.keyboard.press("Escape");
+  await expect(row("the third")).toBeFocused();
+
+  // A hundred links are drawn, the others with a press.
+  await row("all").click();
+  const from = page.getByRole("region", { name: "From here" });
+  await expect(from.getByRole("button")).toHaveCount(101);
+  await from.getByRole("button", { name: "and 30 more" }).click();
+  await expect(from.getByRole("button")).toHaveCount(130);
   await app.close();
 });
 

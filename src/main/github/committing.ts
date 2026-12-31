@@ -1,4 +1,4 @@
-import { rm, stat } from "node:fs/promises";
+import { lstat, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Held, ToCommit } from "../../shared/github";
 import { gitHere } from "../programs/git";
@@ -23,6 +23,19 @@ import {
 // what was looked at is what goes in, whoever writes on in the folder meanwhile. Refused at any
 // point, the repository is as it was. No hook of the repository runs; its own checks at a commit are
 // told of, and left out.
+
+/** Whether nothing stands where a file that is gone comes back: not something else of its name — on some disks in other capitals too — and no file where a folder on its way has to be. */
+async function isFree(folder: string, file: string): Promise<boolean> {
+  const names = file.split("/");
+  for (let i = 1; i <= names.length; i++) {
+    const there = await lstat(path.join(folder, ...names.slice(0, i))).catch(
+      (error: NodeJS.ErrnoException) => (error.code === "ENOENT" ? null : error),
+    );
+    if (!there) return true;
+    if (there instanceof Error || i === names.length || !there.isDirectory()) return false;
+  }
+  return true;
+}
 
 /** More files than a person looks through: as a rule a folder git should leave out. */
 const MOST_FILES = 1000;
@@ -162,7 +175,9 @@ export function keepCommitting(
       alone(await meant(home, name), async (repository) => {
         const [it] = await chosenOf(repository, [file]);
         if (!it) return;
-        if (it.kind !== "gone")
+        if (it.kind === "gone") {
+          if (!(await isFree(repository.folder, file))) throw new NotFetched("in-the-way");
+        } else
           await trash(path.join(repository.folder, ...file.split("/"))).catch((error) => {
             console.error(error);
             throw new NotFetched("bin");

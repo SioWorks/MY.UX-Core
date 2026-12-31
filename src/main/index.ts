@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { app, BrowserWindow, nativeTheme } from "electron";
+import { app, BrowserWindow, nativeTheme, session } from "electron";
 import iris from "../../palettes/iris.json";
 import { openBridge } from "./bridge";
 import { comesBack } from "./itself/again";
@@ -57,6 +57,10 @@ function start(): void {
   });
 
   void app.whenReady().then(() => {
+    // On Linux, and on a Windows that cannot spell the computer's language itself, Chromium fetches a
+    // dictionary from Google at its first start. No field here has its spelling looked at, and nothing
+    // leaves this computer unasked. Said at every start: with none chosen, Electron chooses one again.
+    session.defaultSession.setSpellCheckerLanguages([]);
     openBridge();
     createWindow();
     // in the Dock two copies carry the same sign

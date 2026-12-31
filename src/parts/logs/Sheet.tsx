@@ -1,8 +1,8 @@
-import { type ChangeKind, markdown, type ToldChange } from "@myux/kit";
+import { type ChangeKind, markdown, type ToldChange, wordsIn } from "@myux/kit";
 import { memo, type ReactNode } from "react";
 import { Copy } from "./Copy";
 import { changedIn, type InTurn, SAID } from "./changed";
-import { figure, type Turn, wordsIn } from "./read";
+import { figure, type Turn } from "./read";
 
 // THE SHEET: the log as one page, turn under turn — each numbered in the margin, its prompt in a
 // frame, as in the box it was written in, its answer open under a line that carries its name and

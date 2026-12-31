@@ -11,7 +11,6 @@ import {
 } from "@myux/kit";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
-  broughtBy,
   connectorsOf,
   type Found,
   figure,
@@ -23,6 +22,7 @@ import {
   kindOf,
   pluginsOf,
   type Reach,
+  reachOf,
   ruleName,
   type Shown,
   type State,
@@ -81,7 +81,7 @@ export function Kinds({
   const came = plugins.reduce((n, p) => n + p.skills.length, 0);
   const said: Record<Kind, [number, string]> = {
     rules: [box.rules.length, rules ? `${figure(rules)} words, read at every start` : ""],
-    skills: [skills.length, lines ? `${figure(lines)} words, a line for each` : ""],
+    skills: [skills.length, lines ? `${figure(lines)} words, one line each` : ""],
     connectors: [
       connectors.length,
       connectors.length ? `${ready} set up${missing ? `, ${missing} not` : ""}` : "",
@@ -167,7 +167,7 @@ const Bands = ({
 );
 /** That one stays as it was taken. */
 const PIN = (
-  <span className="toolbox-pin" title="Held as it was taken">
+  <span className="toolbox-pin" title="Kept the way you took it">
     <Sign of="pin" size={14} />
   </span>
 );
@@ -184,7 +184,7 @@ const NewsRow = ({
   set.held?.news ? (
     <Row
       sign={<Sign of="again" size={16} />}
-      name="What is new"
+      name="What's new"
       end={set.held.news.version ?? undefined}
       tone="runs"
       now={shown.of === "news" && shown.box === set.held.box}
@@ -428,7 +428,7 @@ function Files({
 /** The note on one, over what it says itself. */
 const MyNote = ({ note, ...props }: InsideProps & { note: string | null | undefined }) =>
   note ? (
-    <Group name="Mine, over it">
+    <Group name="My note on it">
       <Row
         sign={<Sign of="paper" size={16} />}
         name="My note"
@@ -465,11 +465,17 @@ function InNews({ set, news, ...props }: InsideProps & { set: SkillSet; news: Ne
           );
         })}
         {news.gone.map((name) => (
-          <Row key={name} sign={<Sign of="box" size={16} />} name={name} end="gone" tone="runs" />
+          <Row
+            key={name}
+            sign={<Sign of="box" size={16} />}
+            name={name}
+            end="deleted"
+            tone="runs"
+          />
         ))}
       </Group>
       {same.length > 0 && (
-        <Group name="The same">
+        <Group name="Unchanged">
           {same.map((p) => (
             <Row key={p.at} sign={<Key opened={null} off={false} />} name={p.name} />
           ))}
@@ -483,15 +489,12 @@ function InSkill({ box, found, ...props }: InsideProps & { box: Known; found: Fo
   const { skill, set } = found;
   const named = useNotesNamed(skill.names);
   const at = (file: string): Part => ({ of: "file", file: `${skill.at}/${file}` });
-  const known = connectorsOf(box).flatMap(({ its }) => its);
   const began = found.own?.began && box.sets.find((s) => s.held?.box === found.own?.began);
-  const wanted = skill.wants.map((names) =>
-    names.flatMap((n) => (set ? broughtBy(set) : known).find((c) => c.name === n) ?? []),
-  );
+  const wanted = reachOf(box, set, skill);
   return (
     <>
       <MyNote note={set?.held?.note} {...props} />
-      <Group name="Read when it opens">
+      <Group name="Read when it's opened">
         <Row
           sign={<Sign of="file" size={16} />}
           name={SKILL_FILE}
@@ -500,12 +503,12 @@ function InSkill({ box, found, ...props }: InsideProps & { box: Known; found: Fo
         />
       </Group>
       {skill.beside.length > 0 && (
-        <Group name="Beside it" many={skill.beside.length}>
+        <Group name="Files next to it" many={skill.beside.length}>
           <Files {...props} files={skill.beside} at={skill.at} />
         </Group>
       )}
       {skill.names.length > 0 && (
-        <Group name="Named in its text">
+        <Group name="Mentioned in its text">
           {skill.names.map((name) => {
             const path = named.get(name);
             return (
@@ -521,7 +524,7 @@ function InSkill({ box, found, ...props }: InsideProps & { box: Known; found: Fo
         </Group>
       )}
       {began && (
-        <Group name="Began as">
+        <Group name="Started as">
           <Row
             sign={<Sign of="box" size={16} />}
             name={began.name}
@@ -536,7 +539,7 @@ function InSkill({ box, found, ...props }: InsideProps & { box: Known; found: Fo
           />
         </Group>
       )}
-      {wanted.some((group) => group.length > 0) && (
+      {wanted.length > 0 && (
         <Group name="Could use">
           {wanted.map((group) =>
             group.map((c, i) => (
@@ -567,8 +570,8 @@ function InConnector({ name, ...props }: InsideProps & { name: string }) {
   const abilities = useAbilities(name);
   const groups = [
     ["Changes something", false],
-    ["Only looks", true],
-    ["Does not say", null],
+    ["Only reads", true],
+    ["Doesn't say", null],
   ] as const;
   return groups.map(([called, looks]) => {
     const its = abilities.filter((a) => a.looks === looks);
@@ -818,7 +821,9 @@ export function onArrow(e: KeyboardEvent<HTMLElement>) {
   let next: HTMLElement | undefined;
   if (e.key === "ArrowUp" || e.key === "ArrowDown") {
     const all = rows(layer);
-    next = all[all.indexOf(at) + step];
+    // from a switch it goes on from the row the switch stands in
+    const now = all.findIndex((r) => r === at || r.closest(".toolbox-row")?.contains(at));
+    next = all[now + step];
   } else {
     const layers = [...e.currentTarget.querySelectorAll<HTMLElement>(".toolbox-layer")];
     const beside = layers[layers.indexOf(layer) + step];

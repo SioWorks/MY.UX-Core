@@ -1,5 +1,6 @@
 import type { NoteEntry } from "@myux/kit";
 import { useCallback, useState } from "react";
+import { keptUnder } from "./place";
 
 // WHAT WAS LOOKED AT: when each note was last opened here. A note changed
 // after that — or after the Desk first opened on this computer — carries the
@@ -8,7 +9,8 @@ import { useCallback, useState } from "react";
 
 export type Seen = { since: number; notes: Record<string, number> };
 
-export const seenKey = (home: string) => `myux.desk.seen:${home}`;
+export const seenKey = (home: { name: string; key: string }): string =>
+  keptUnder(`myux.desk.seen:${home.name}`, `myux.desk.seen:${home.key}`);
 
 /** A change within this long of a look is the look's own. */
 const LOOK_SLACK = 1000;
@@ -42,7 +44,7 @@ export function changedSince(entry: NoteEntry, seen: Seen): boolean {
 }
 
 /** The same for the Desk's page: read once, kept with every look. */
-export function useSeen(home: string) {
+export function useSeen(home: { name: string; key: string }) {
   const key = seenKey(home);
   const [seen, setSeen] = useState<Seen>(() => readSeen(key));
   const keepSeen = useCallback(

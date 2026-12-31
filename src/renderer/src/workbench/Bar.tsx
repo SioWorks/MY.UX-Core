@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { AiState, AiUse } from "../../../shared/ai";
-import type { Choices } from "../../../shared/bridge";
+import type { Choices, Result } from "../../../shared/bridge";
 import type { Opened } from "../bar/pointer";
 import { type End, HOME_SIGN, type Tab, TopBar } from "../bar/TopBar";
 import { API_SIGN, ApiLive, ApiMenu } from "../menus/ApiMenu";
@@ -49,7 +49,7 @@ export function Bar({
   opened,
   onOpened,
   parts: { on, contexts, drawn },
-  look: { pictured, chooseLook, you, chooseYou },
+  look: { pictured, chooseLook, choosePicture, you, chooseYou },
   keys: { keys, setKeys, models },
   onModel,
   tray,
@@ -65,7 +65,7 @@ export function Bar({
   parts: Pick<ReturnType<typeof useParts>, "on" | "contexts" | "drawn">;
   look: ReturnType<typeof useLook>;
   keys: { keys: AiState | null } & Pick<ReturnType<typeof useKeys>, "setKeys" | "models">;
-  onModel: (use: AiUse, model: string) => void;
+  onModel: (use: AiUse, model: string) => Promise<Result<unknown>>;
   /** While the deck is arranged: the tray, in place of the deck's menu. */
   tray?: ReactNode;
 }) {
@@ -77,7 +77,7 @@ export function Bar({
     on: on.includes(part),
     go: lead,
   });
-  const toModule = (id: string) => () => go({ to: "modules", id });
+  const toModule = (id: string) => () => go({ to: "modules", id, at: Date.now() });
 
   const tabs: Tab[] = [
     {
@@ -135,14 +135,7 @@ export function Bar({
       menu: {
         label: "The API",
         wide: true,
-        content: (
-          <ApiMenu
-            keys={keys}
-            models={models}
-            onKeys={setKeys}
-            onModel={(use, model) => onModel(use, model)}
-          />
-        ),
+        content: <ApiMenu keys={keys} models={models} onKeys={setKeys} onModel={onModel} />,
       },
     },
     {
@@ -155,12 +148,8 @@ export function Bar({
           <LookMenu
             look={choices.look}
             pictured={pictured}
-            onLook={(change) => void chooseLook(change)}
-            onChoosePicture={() => {
-              void myux.look.choosePicture().then((r) => {
-                if (r.ok && r.value) void chooseLook({ picture: r.value });
-              });
-            }}
+            onLook={chooseLook}
+            onChoosePicture={choosePicture}
           />
         ),
       },
@@ -184,9 +173,7 @@ export function Bar({
         picture: you,
         menu: {
           label: "Your picture",
-          content: (
-            <YouMenu chosen={choices.profile} onChoose={(picture) => void chooseYou(picture)} />
-          ),
+          content: <YouMenu chosen={choices.profile} onChoose={chooseYou} />,
         },
       }}
       itself={

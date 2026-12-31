@@ -55,7 +55,7 @@ export function Toolbar({
         {tool(`Cursive — ${shortcutLabel("mod+i")}`, "I", (v) => wrap(v, "*"), {
           fontStyle: "italic",
         })}
-        {tool("Struck through", "S", (v) => wrap(v, "~~"), { textDecoration: "line-through" })}
+        {tool("Strikethrough", "S", (v) => wrap(v, "~~"), { textDecoration: "line-through" })}
         {tool("Code", "</>", (v) => wrap(v, "`"), {
           fontFamily: "var(--mx-face-label)",
           fontSize: 12,
@@ -67,7 +67,7 @@ export function Toolbar({
         {tool("Numbered list", "1.", (v) => prefix(v, "1. ", LISTS), {
           fontFamily: "var(--mx-face-label)",
         })}
-        {tool("A rule across the page", "—", rule)}
+        {tool("Horizontal line", "—", rule)}
       </span>
       <span className="desk-tool-group">
         <button

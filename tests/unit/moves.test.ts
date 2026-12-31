@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -18,7 +19,7 @@ import {
   trashBrain,
   trashEntry,
 } from "../../src/main/notes/moves";
-import { listNotes } from "../../src/main/notes/notes";
+import { listNotes, readNote, saveNote } from "../../src/main/notes/notes";
 
 let home: string;
 const at = (relative: string) => path.join(home, ...relative.split("/"));
@@ -158,6 +159,125 @@ describe("moving", () => {
     writeFileSync(at(`brains/Work/Big/${"x".repeat(10)}.md`), "");
     const far = `brains/Work/${"a".repeat(180)}`;
     expect(await reasonOf(() => moveEntry(home, "brains/Work/Big", far))).toBe("too-long");
+  });
+});
+
+describe("several at once, and somebody else at work", () => {
+  it("two of one name into one folder: the first goes in, the second is refused, and both are there", async () => {
+    mkdirSync(at("brains/Work/All"));
+    writeFileSync(at("brains/Work/Ideas/today.md"), "Another today.\n");
+    const both = await Promise.allSettled([
+      moveEntry(home, "brains/Work/today.md", "brains/Work/All/today.md"),
+      moveEntry(home, "brains/Work/Ideas/today.md", "brains/Work/All/today.md"),
+    ]);
+    expect(both.map((r) => r.status)).toEqual(["fulfilled", "rejected"]);
+    expect(read("brains/Work/All/today.md")).toBe("Today.\n");
+    expect(read("brains/Work/Ideas/today.md")).toBe("Another today.\n");
+  });
+
+  it("two that one note links to: it leads to both, where they stand now", async () => {
+    mkdirSync(at("brains/Work/All"));
+    writeFileSync(at("brains/Work/list.md"), "[plan](plan.md)\n[colours](Ideas/colours.md)\n");
+    await Promise.all([
+      moveEntry(home, "brains/Work/plan.md", "brains/Work/All/plan.md"),
+      moveEntry(home, "brains/Work/Ideas/colours.md", "brains/Work/All/colours.md"),
+    ]);
+    expect(read("brains/Work/list.md")).toBe("[plan](All/plan.md)\n[colours](All/colours.md)\n");
+  });
+
+  it("one made at the new place while the home is read is never written over", async () => {
+    let tries = 0;
+    const move = async () => {
+      // held for a moment, as on Windows, and somebody else writes a note there meanwhile
+      if (!tries++) writeFileSync(at("brains/Work/day.md"), "Theirs.\n");
+      throw Object.assign(new Error("held"), { code: "EPERM" });
+    };
+    const refused = await reasonOf(() =>
+      moveEntry(home, "brains/Work/today.md", "brains/Work/day.md", undefined, {
+        platform: "win32",
+        move,
+      }),
+    );
+    expect(refused).toBe("exists");
+    expect(tries).toBe(1);
+    expect(read("brains/Work/day.md")).toBe("Theirs.\n");
+    expect(read("brains/Work/today.md")).toBe("Today.\n");
+    expect(read("brains/Work/plan.md")).toContain("[[today]]");
+  });
+
+  it("one that links to the other: the link leads from where the one stands to where the other does", async () => {
+    mkdirSync(at("brains/Work/All"));
+    writeFileSync(at("brains/Work/list.md"), "[plan](plan.md)\n");
+    await Promise.all([
+      moveEntry(home, "brains/Work/plan.md", "brains/Work/All/plan.md"),
+      moveEntry(home, "brains/Work/list.md", "brains/Work/Ideas/list.md"),
+    ]);
+    expect(read("brains/Work/Ideas/list.md")).toBe("[plan](../All/plan.md)\n");
+  });
+
+  it("a save under way when a note moves is finished first: one note, with the words saved", async () => {
+    const { version } = await readNote(home, "brains/Work/today.md");
+    let tries = 0;
+    const saved = saveNote(home, "brains/Work/today.md", "Saved.\n", version, {
+      platform: "win32",
+      // held for about a third of a second, as on Windows
+      move: async (from, to) => {
+        if (tries++ < 5) throw Object.assign(new Error("held"), { code: "EPERM" });
+        return rename(from, to);
+      },
+    });
+    await Promise.all([saved, moveEntry(home, "brains/Work/today.md", "brains/Work/day.md")]);
+    expect(read("brains/Work/day.md")).toBe("Saved.\n");
+    expect(existsSync(at("brains/Work/today.md"))).toBe(false);
+  });
+
+  it("a note somebody else writes meanwhile keeps their words, and its link leads", async () => {
+    let wrote = 0;
+    const done = await moveEntry(
+      home,
+      "brains/Work/Ideas/colours.md",
+      "brains/Work/Ideas/palette.md",
+      () => {
+        // the first is written: the second is changed before its turn
+        if (!wrote++)
+          writeFileSync(at("brains/Work/plan.md"), "New. [colours](Ideas/colours.md)\n");
+      },
+    );
+    expect(read("brains/Work/plan.md")).toBe("New. [palette](Ideas/palette.md)\n");
+    expect(done).toEqual({
+      path: "brains/Work/Ideas/palette.md",
+      links: 2,
+      notes: ["brains/Logs/one.md", "brains/Work/plan.md"],
+    });
+  });
+
+  it("one whose links could not be mended is named; one that is gone is not", async () => {
+    writeFileSync(at("brains/Work/way.md"), "[colours](Ideas/colours.md)\n");
+    let wrote = 0;
+    const done = await moveEntry(
+      home,
+      "brains/Work/Ideas/colours.md",
+      "brains/Work/Ideas/palette.md",
+      () => {
+        if (wrote++) return;
+        writeFileSync(at("brains/Work/plan.md"), new Uint8Array([104, 0]));
+        rmSync(at("brains/Work/way.md"));
+      },
+    );
+    expect(done.left).toEqual(["brains/Work/plan.md"]);
+    expect(done.notes).toEqual(["brains/Logs/one.md"]);
+  });
+
+  it("a path too long somewhere else holds nothing up", async () => {
+    const far = `brains/Logs/${"a".repeat(100)}/${"b".repeat(100)}`;
+    mkdirSync(at(far), { recursive: true });
+    writeFileSync(at(`${far}/far.md`), "Far.\n");
+    await moveEntry(home, "brains/Work/today.md", "brains/Work/day.md");
+    expect(read("brains/Work/day.md")).toBe("Today.\n");
+    // and moved where it is shorter, it may go too
+    expect(
+      await reasonOf(() => moveEntry(home, `brains/Logs/${"a".repeat(100)}`, "brains/Work/A")),
+    ).toBe(null);
   });
 });
 

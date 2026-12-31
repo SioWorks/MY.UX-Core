@@ -1,3 +1,5 @@
+import { stat } from "node:fs/promises";
+import path from "node:path";
 import type { FileChange, FileLines, History, InCommit, Line, Place } from "../../shared/github";
 import { type Aside, gitHere } from "../programs/git";
 import { NotFetched } from "./fetching";
@@ -15,8 +17,9 @@ const LARGEST = 2 * 1024 * 1024;
 /** The most lines of a file that are told, and the longest one; a note's paragraph is one line. */
 const MOST_LINES = 1500;
 const LONGEST = 4000;
-/** How many files have their lines counted, at most. */
+/** How many files have their lines counted, at most, and how large all of them may be together. */
 const MOST_COUNTED = 400;
+const MOST_TOGETHER = 32 * 1024 * 1024;
 /** The commits on a page of the history; the most files told of one commit. */
 const PAGE = 30;
 const MOST_FILES = 1000;
@@ -66,12 +69,31 @@ function countsIn(said: string): Map<string, { new: number; gone: number }> {
   return counts;
 }
 
+/** How large a file is as it stands in the folder; one that is gone is none. */
+const sizeHere = ({ folder }: Meant, file: FileChange): Promise<number> =>
+  file.kind === "gone"
+    ? Promise.resolve(0)
+    : stat(path.join(folder, ...file.path.split("/"))).then(
+        (s) => s.size,
+        () => 0,
+      );
+
 const COUNT = ["diff-tree", "-r", "--numstat", "-z", "--no-renames", "--no-ext-diff"];
 
 /** The files with how many of their lines come and go. A count that cannot be had is left out, and nothing is refused for it. */
 export async function counted(repository: Meant, files: FileChange[]): Promise<FileChange[]> {
-  const looked = files.filter((f) => !f.itsOwn);
-  if (!looked.length || looked.length > MOST_COUNTED) return files;
+  const mine = files.filter((f) => !f.itsOwn);
+  if (mine.length > MOST_COUNTED) return files;
+  // asked before anything is laid out: a film that waits to be committed is not copied to be counted
+  const sizes = await Promise.all(mine.map((f) => sizeHere(repository, f)));
+  let room = MOST_TOGETHER;
+  const looked = mine.filter((_, i) => {
+    const size = sizes[i] ?? 0;
+    if (size > LARGEST || size > room) return false;
+    room -= size;
+    return true;
+  });
+  if (!looked.length) return files;
   const counts = await laidOut(repository, looked, false, async ({ before, tree, aside }) =>
     countsIn(
       await must(repository, ["-c", `core.bigFileThreshold=${LARGEST}`, ...COUNT, before, tree], {
@@ -157,6 +179,12 @@ export function keepLooking(findGit = gitHere) {
         return between(repository, before, after, file);
       }
       const files = await chosenOf(repository, [file]);
+      const [now = 0] = await Promise.all(files.map((f) => sizeHere(repository, f)));
+      if (now > LARGEST) {
+        const head = (await repository.answer("rev-parse", "-q", "--verify", "HEAD"))?.trim();
+        const was = head ? await sizeIn(repository, head, file) : null;
+        return { what: "too-large", was, now };
+      }
       return laidOut(repository, files, false, ({ before, tree, aside }) =>
         between(repository, before, tree, file, aside),
       );

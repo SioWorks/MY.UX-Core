@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useMinute } from "./clock";
 import { type Opened, useOverBar } from "./pointer";
 import { usePour } from "./usePour";
 
@@ -89,22 +90,6 @@ const NAME = (
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-function useNow(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
-
-/** Good morning, afternoon or evening, by the clock. */
-export function useGreeting(): string {
-  const hour = useNow().getHours();
-  if (hour < 5 || hour >= 18) return "Good evening";
-  return hour < 12 ? "Good morning" : "Good afternoon";
-}
-
 /** Whether the bar is folded, kept on this computer. */
 const FOLD_KEY = "myux.bar.folded";
 const YOU = "you";
@@ -128,7 +113,8 @@ export function TopBar({
   opened?: Opened;
   onOpened?: (opened: Opened) => void;
 }) {
-  const now = useNow();
+  useMinute();
+  const now = new Date();
   const bar = useRef<HTMLElement>(null);
   const [folded, setFolded] = useState(
     () => Boolean(tabs) && localStorage.getItem(FOLD_KEY) === "true",
@@ -371,18 +357,16 @@ export function TopBar({
 
 export function PageHead({
   label,
-  live,
   title,
   children,
 }: {
   label?: string;
-  live?: boolean;
   title: string;
   children?: ReactNode;
 }) {
   return (
     <div className="shell-head">
-      {label && <Label live={live}>{label}</Label>}
+      {label && <Label>{label}</Label>}
       <h1>{title}</h1>
       {children && <p>{children}</p>}
     </div>

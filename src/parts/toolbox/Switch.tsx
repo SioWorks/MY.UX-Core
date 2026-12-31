@@ -8,7 +8,7 @@ import {
   usePart,
 } from "@myux/kit";
 import { useState } from "react";
-import { useToolbox } from "./box";
+import { onIn, useToolbox } from "./box";
 
 // A SWITCH: a skill of the person's own, on or off for an AI; a plugin of this computer, on or off for
 // Claude. What it writes stands at it: a shortcut in the AI's own folder, or what Claude's program does.
@@ -43,9 +43,11 @@ export function Toggle({
         aria-checked={on}
         aria-label={name}
         title={title}
-        disabled={busy}
+        // not `disabled`: that would take the keyboard's place away at every press
+        aria-disabled={busy || undefined}
         onClick={async (e) => {
           e.stopPropagation();
+          if (busy) return;
           setBusy(true);
           setNo(await onPress());
           setBusy(false);
@@ -77,7 +79,7 @@ export function SkillSwitch({
     if (now === "taken")
       return (
         <small key={id} className="toolbox-taken" title={where}>
-          Another {skill.folder} is there for {name}
+          {name} already has another {skill.folder}
         </small>
       );
     // one that is broken can still be switched off
@@ -87,7 +89,7 @@ export function SkillSwitch({
         key={id}
         on={now === "on"}
         name={`${skill.folder}, on for ${name}`}
-        title={now === "on" ? `Takes the shortcut ${where} away` : `Puts a shortcut at ${where}`}
+        title={now === "on" ? `Removes the shortcut ${where}` : `Puts a shortcut at ${where}`}
         words={
           words
             ? now === "on"
@@ -114,11 +116,13 @@ export function SetSwitch({ set, box, words }: { set: SkillSet; box: Toolbox; wo
   const { held } = set;
   if (held)
     return aisOf(box).map(({ id, name, place }) => {
+      // they are given its skills one by one: with none in use there is nothing to switch
+      if (id !== "claude" && !onIn(set).length) return null;
       const where = `~/${place}/${id === "claude" ? held.box : "…"}`;
       if (held.on[id] === "taken")
         return (
           <small key={id} className="toolbox-taken" title={where}>
-            Something else has its name there for {name}
+            Something else with that name is already there for {name}
           </small>
         );
       const isOn = held.on[id] === "on";
@@ -127,7 +131,7 @@ export function SetSwitch({ set, box, words }: { set: SkillSet; box: Toolbox; wo
           key={id}
           on={isOn}
           name={`${set.name}, on for ${name}`}
-          title={isOn ? `Takes the shortcut ${where} away` : `Puts a shortcut at ${where}`}
+          title={isOn ? `Removes the shortcut ${where}` : `Puts a shortcut at ${where}`}
           words={words ? (isOn ? `On for ${name}` : `Off for ${name}`) : undefined}
           onPress={async () => {
             const r = await skills?.box(held.box, id, !isOn);
@@ -147,7 +151,7 @@ export function SetSwitch({ set, box, words }: { set: SkillSet; box: Toolbox; wo
       onPress={async () => {
         const r = await skills?.plugin(set.id, !set.enabled);
         again();
-        return r && !r.ok ? "Claude's program did not do it." : null;
+        return r && !r.ok ? "Claude's program didn't do it." : null;
       }}
     />
   );
@@ -176,7 +180,7 @@ export function PartSwitch({
       on={on}
       name={`${name}, on in ${set.name}`}
       title={
-        on ? `Puts it into borrowed/${held.box}/off` : `Takes it out of borrowed/${held.box}/off`
+        on ? `Moves it into borrowed/${held.box}/off` : `Moves it out of borrowed/${held.box}/off`
       }
       words={words ? (on ? "On" : "Off") : undefined}
       onPress={async () => {

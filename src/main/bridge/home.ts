@@ -16,7 +16,7 @@ import {
   switchPart,
 } from "../home/home";
 import { choosePicture, chooseProfile, pictureData, profilesIn } from "../home/look";
-import { answer, answerIn, isText, withHome } from "./answers";
+import { answer, answerIn, aside, isText, withHome } from "./answers";
 
 // THE HOME, asked for: which one it is, a new one made, another opened, disconnected; the person's
 // choices that lie in it, in my.ux.json; and the pictures in its look/.
@@ -34,7 +34,7 @@ export function answerHome({
   leaving: () => Promise<unknown>;
 }): void {
   async function afterHome(result: HomeResult): Promise<HomeResult> {
-    if (result.ok) await changed();
+    if (result.ok) await changed().catch(aside);
     return result;
   }
 
@@ -49,7 +49,7 @@ export function answerHome({
     // as when MY.UX is closed: what is on its way into this home ends first
     await leaving();
     const now = await disconnectHome();
-    await changed();
+    await changed().catch(aside);
     return now;
   });
 

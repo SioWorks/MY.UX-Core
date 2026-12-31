@@ -144,7 +144,7 @@ async function move(from, to) {
 
 /** The tools fetched anew, the old ones kept beside them; whether they came. */
 async function renewTools() {
-  say("Its tools changed. They are fetched now, which may take a few minutes.");
+  say("Its tools changed. They're being downloaded now, which can take a few minutes.");
   if (existsSync(TOOLS)) await move(TOOLS, TOOLS_BEFORE);
   for (const step of [
     () => npm("ci", "--no-audit", "--no-fund"),
@@ -171,7 +171,9 @@ async function clearHalf() {
     // the new version's, or the person's own by now: kept by git, whichever they are
     if ((await git("stash", "push", "--quiet", "-m", "Set aside by MY.UX")).code !== 0)
       return false;
-    say("What stood changed in MY.UX's files is set aside; `git stash list` names it.");
+    say(
+      "The changed files in MY.UX's folder are set aside. You can find them with `git stash list`.",
+    );
   }
   const added = (await git("diff", "--name-only", "--diff-filter=A", "-z", BEFORE, NEXT)).said;
   for (const file of added.split("\0").filter(Boolean)) {
@@ -193,7 +195,10 @@ async function back() {
     await clear(TOOLS);
     await move(TOOLS_BEFORE, TOOLS);
   }
-  if (await clearHalf()) await git("reset", "--quiet", "--hard", BEFORE);
+  // what does not go back now is not forgotten: the note stays, and the next start tries it again
+  if (!(await clearHalf())) throw new Error("The changed files could not be set aside.");
+  const { code, said } = await git("reset", "--quiet", "--hard", BEFORE);
+  if (code !== 0) throw new Error(said);
   await git("update-ref", "-d", BEFORE);
 }
 
@@ -204,7 +209,7 @@ async function wentBack() {
     return true;
   } catch (error) {
     console.error(error);
-    say("Another program holds files of this folder. Close it, and start MY.UX again.");
+    say("Another program is using files in this folder. Close it and start MY.UX again.");
     return false;
   }
 }
@@ -225,13 +230,14 @@ async function update() {
   await clear(TOOLS_BEFORE);
   const before = toolsAsked();
   if ((await git("update-ref", BEFORE, "HEAD")).code !== 0) return "changed";
-  if ((await git("merge", "--quiet", "--ff-only", NEXT)).code !== 0) {
-    await git("update-ref", "-d", BEFORE);
+  if ((await git("merge", "--quiet", "--ff-only", "--no-overwrite-ignore", NEXT)).code !== 0) {
+    // refused, nothing has moved; broken off halfway, the way back is still needed
+    if (!(await changedHere()).length) await git("update-ref", "-d", BEFORE);
     // it could go on from here, but for a file somebody put where one of the new ones belongs
     const mayGoOn = (await git("merge-base", "--is-ancestor", "HEAD", NEXT)).code === 0;
     return mayGoOn ? "changed" : "apart";
   }
-  say(`MY.UX ${version()} is put in place.`);
+  say(`MY.UX ${version()} is being installed.`);
   if (toolsAsked() !== before && !(await renewTools())) return "tools";
   const { code, said } = await node([VITE, "build"]);
   if (code === 0) return null;
@@ -276,9 +282,7 @@ async function start(told) {
 }
 
 if (isBusyElsewhere()) {
-  say(
-    "MY.UX is being brought up to date in another window, and opens by itself when that is done.",
-  );
+  say("MY.UX is being updated in another window. It opens by itself when that's done.");
   process.exit(0);
 }
 
@@ -288,7 +292,7 @@ if (await has(BEFORE)) {
   busy();
   told = { failed: "start", wanted: await versionFetched() };
   if (!(await wentBack())) process.exit(1);
-  say(`MY.UX ${told.wanted} was not put in place. ${version()} opens again.`);
+  say(`MY.UX ${told.wanted} wasn't installed. ${version()} opens again.`);
 }
 for (;;) {
   const onTrial = await has(BEFORE);
@@ -299,7 +303,7 @@ for (;;) {
   if (interrupted) process.exit(code);
   if (onTrial && !isUp) {
     if (!(await wentBack())) process.exit(1);
-    say(`MY.UX ${now} did not start. ${version()} opens again.`);
+    say(`MY.UX ${now} didn't start. ${version()} opens again.`);
     told = { failed: "start", wanted: now };
     continue;
   }
@@ -316,5 +320,5 @@ for (;;) {
   }
   told = { failed: why, wanted: await versionFetched() };
   if (!(await wentBack())) process.exit(1);
-  say(`The new version was not put in place. MY.UX ${version()} opens again.`);
+  say(`The new version wasn't installed. MY.UX ${version()} opens again.`);
 }

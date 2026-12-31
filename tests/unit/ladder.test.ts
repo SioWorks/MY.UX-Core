@@ -34,6 +34,11 @@ describe("a palette from any hue", () => {
     });
   }
 
+  it("is built once for a hue: the bar asks for it at every drawing", () => {
+    expect(paletteFrom(205)).toBe(paletteFrom(205));
+    expect(paletteFrom(205)).not.toBe(paletteFrom(215));
+  });
+
   it("has the same roles as the palettes in their files, and their meanings", () => {
     const p = paletteFrom(200);
     const iris = PALETTES[0];

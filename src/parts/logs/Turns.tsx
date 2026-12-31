@@ -95,6 +95,7 @@ export function LogTurns({
 }) {
   const info = useInfo(path, text);
   const turns = useMemo(() => parseLog(text).turns, [text]);
+  const numbers = useMemo(() => turns.map((t) => t.n), [turns]);
   const on = seen.use();
   const to = way.use();
   const last = lastWritten(turns);
@@ -111,7 +112,9 @@ export function LogTurns({
     <TurnsPanel
       filled={info.filled}
       slots={turns.length}
-      dial={<Dial key={path} words={info.words} at={at} onAt={setAt} onGo={to?.go} />}
+      dial={
+        <Dial key={path} words={info.words} numbers={numbers} at={at} onAt={setAt} onGo={to?.go} />
+      }
     >
       <div className="logs-index-list" ref={list}>
         {turns
@@ -134,7 +137,7 @@ export function LogTurns({
               <ChangedDot in={changedIn(t, changed)} />
               {t.prompt && !t.answer && (
                 <span className="logs-row-state now">
-                  <span className="mx-quiet">answer to come</span>
+                  <span className="mx-quiet">no answer yet</span>
                 </span>
               )}
             </button>

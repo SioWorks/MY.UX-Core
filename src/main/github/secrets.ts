@@ -6,19 +6,20 @@ import type { Find, Held } from "../../shared/github";
 // or not. It knows shapes, not secrets: one of a shape it does not know goes through, and now and
 // then it stops at something harmless. So it stops, says where, and the person decides.
 
-/** Shapes nobody writes by chance. */
-const KEYS: [RegExp, string][] = [
+/** Shapes nobody writes by chance. The commit guard, `.githooks/pre-commit`, knows the same. */
+export const KEYS: [RegExp, string][] = [
   [/sk-ant-[\w-]{20,}/, "a key for Claude"],
-  [/sk-(?:proj-)?[\w-]{20,}/, "a key for ChatGPT"],
+  // never inside a word: "task-management-and-planning" is none
+  [/(?<![A-Za-z0-9])sk-(?:proj-)?[\w-]{20,}/, "a key for ChatGPT"],
   [/AIza[\w-]{35}/, "a key for Google"],
-  [/gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}/, "a sign-in to GitHub"],
+  [/gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}/, "a GitHub token"],
   [/AKIA[0-9A-Z]{16}/, "a key for Amazon"],
   [/xox[baprs]-[A-Za-z0-9-]{10,}/, "a key for Slack"],
   [/sbp_[a-f0-9]{30,}|sb_secret_[\w-]{20,}/, "a key for Supabase"],
   [/[sr]k_live_[A-Za-z0-9]{20,}/, "a key for Stripe"],
   [/vercel_[A-Za-z0-9]{20,}/, "a key for Vercel"],
   [/npm_[A-Za-z0-9]{36}/, "a key for npm"],
-  [/eyJ[\w-]{15,2000}\.eyJ[\w-]{15,4000}\.[\w-]{10,}/, "a signed pass"],
+  [/eyJ[\w-]{15,2000}\.eyJ[\w-]{15,4000}\.[\w-]{10,}/, "a signed token"],
   [/-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----/, "a private key"],
 ];
 
@@ -89,14 +90,33 @@ export function lookForKeys() {
   let at = 0;
   let gone = 0;
   let added = 0;
-  let rest = "";
+  /** In a commit that joins sides: how many sides, and how many lines of the place are still to come. */
+  let sides = 0;
+  let joined = 0;
+  let rest: string[] = [];
 
   const found = (find: Find, of: string) => {
     finds.push(find);
     marks.push(createHash("sha256").update(`${find.path}\0${find.what}\0${of}`).digest("hex"));
   };
 
+  const met = (name: string) => {
+    file = name.replace(/^b\//, "");
+    if (isNew && isKeyFile(file))
+      found({ path: file, line: null, what: "a file meant for keys", shown: "" }, "");
+  };
+
   function read(line: string): void {
+    if (joined > 0) {
+      const signs = line.slice(0, sides);
+      if (signs.includes("-")) return;
+      joined--;
+      // what one of the sides had was looked at in its own commit
+      const key = /^\++$/.test(signs) ? keyIn(line.slice(sides)) : null;
+      if (key) found({ path: file, line: at, ...key }, line);
+      at++;
+      return;
+    }
     if (gone > 0 && line.startsWith("-")) {
       gone--;
       return;
@@ -109,32 +129,43 @@ export function lookForKeys() {
       return;
     }
     const lines = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
-    if (lines) {
+    const both = /^(@{3,})(?: -\d+(?:,\d+)?)+ \+(\d+)(?:,(\d+))? \1/.exec(line);
+    if (both) {
+      sides = (both[1]?.length ?? 1) - 1;
+      at = Number(both[2]);
+      joined = Number(both[3] ?? 1);
+    } else if (lines) {
       gone = Number(lines[1] ?? 1);
       at = Number(lines[2]);
       added = Number(lines[3] ?? 1);
-    } else if (line.startsWith("diff --git ")) {
+    } else if (/^diff --(?:git|combined|cc) /.test(line)) {
       file = "";
       isNew = false;
     } else if (line.startsWith("new file mode")) isNew = true;
     else if (line.startsWith("+++ ")) {
       const to = named(line.slice(4));
-      if (to === "/dev/null") return;
-      file = to.replace(/^b\//, "");
-      if (isNew && isKeyFile(file))
-        found({ path: file, line: null, what: "a file that is there to hold keys", shown: "" }, "");
+      if (to !== "/dev/null") met(to);
+    } else {
+      // one git takes for no text has no lines: its name alone says what it is
+      const [, other] = /^Binary files \/dev\/null and (.+) differ$/.exec(line) ?? [];
+      if (other) met(named(other));
     }
   }
 
   return {
     take(words: string): void {
-      const lines = (rest + words).split("\n");
-      rest = lines.pop() ?? "";
+      const [first = "", ...lines] = words.split("\n");
+      rest.push(first);
+      if (!lines.length) return;
+      // a line in many pieces is put together once, at its end
+      read(rest.join(""));
+      rest = [lines.pop() ?? ""];
       for (const line of lines) read(line);
     },
     /** What was found, and the mark of exactly that: who hands it back has seen it. Null, when nothing was. */
     end(): Held | null {
-      if (rest) read(rest);
+      const last = rest.join("");
+      if (last) read(last);
       if (!finds.length) return null;
       const mark = createHash("sha256").update(marks.sort().join("\n")).digest("hex");
       return { mark, count: finds.length, finds: finds.slice(0, MOST) };

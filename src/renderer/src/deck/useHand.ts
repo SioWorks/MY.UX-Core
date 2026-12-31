@@ -66,6 +66,12 @@ export function useHand({
       const key = keyOf(piece);
       const began = { x: e.clientX, y: e.clientY };
       let held: Held | null = null;
+      /** The pieces as they were tried last. `now` has them only once they are drawn, and a quick hand lets go before that. */
+      let tried: Standing[] = [];
+      const tryOut = (next: Standing[]) => {
+        tried = next;
+        now.current.onTry(next);
+      };
 
       const tray = () => document.querySelector(".shell-pour:not([inert])");
       const overTray = ({ y }: { x: number; y: number }) =>
@@ -111,7 +117,7 @@ export function useHand({
           asked: { over: "?", when: 0 },
           frame: requestAnimationFrame(step),
         };
-        now.current.onTry([...now.current.standing]);
+        tryOut([...now.current.standing]);
       };
 
       const step = () => {
@@ -140,11 +146,11 @@ export function useHand({
       const place = () => {
         if (!held) return;
         const { pointer, asked } = held;
-        const others = now.current.standing.filter((p) => keyOf(p) !== key);
-        const isThere = others.length < now.current.standing.length;
+        const others = tried.filter((p) => keyOf(p) !== key);
+        const isThere = others.length < tried.length;
         if (overTray(pointer)) {
           asked.over = "tray";
-          if (isThere) now.current.onTry(others);
+          if (isThere) tryOut(others);
           return;
         }
         asked.late = performance.now() - asked.when < TRY_MS;
@@ -160,8 +166,7 @@ export function useHand({
         if (!found || found.over === asked.over) return;
         held.asked = { over: found.over, when: performance.now() };
         const next = putAt(others, piece, found.at);
-        if (next.map(keyOf).join() !== now.current.standing.map(keyOf).join())
-          now.current.onTry(next);
+        if (next.map(keyOf).join() !== tried.map(keyOf).join()) tryOut(next);
       };
 
       const move = (m: globalThis.PointerEvent) => {
@@ -197,7 +202,7 @@ export function useHand({
           window.addEventListener("click", hush, { capture: true, once: true });
           setTimeout(() => window.removeEventListener("click", hush, true));
         }
-        if (box) now.current.onPut([...now.current.standing], new Map([[key, box]]));
+        if (box) now.current.onPut(tried, new Map([[key, box]]));
       };
       const back = () => {
         if (end()) now.current.onTry(null);

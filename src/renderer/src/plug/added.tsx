@@ -42,6 +42,7 @@ export function addedBy(
     same: addition.same,
     name: addition.name,
     told: addition.told,
+    carry: addition.carry,
     View: held(addition.View) ?? addition.View,
     Head: named(addition.Head),
     Side: held(addition.Side),

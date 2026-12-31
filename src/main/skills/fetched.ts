@@ -7,9 +7,17 @@ import { filesOf, SKILL_FILE, skillNameOf } from "../../shared/skills";
 import { isSafeName, NOTE_LIMIT, Refused, textOf } from "../disk/guard";
 import { NotFetched, whyNot } from "../github/fetching";
 import { askGit, type gitHere } from "../programs/git";
-import { insideOf } from "./brought";
-import { inPlugin, type Known, type Minded, type Placed } from "./computer";
-import { filesUnder, frontOf, readSkill } from "./skill";
+import { listOf, saidOf, textAt } from "./brought";
+import {
+  type Inside,
+  inPlugin,
+  type Known,
+  type Minded,
+  objectOf,
+  type Placed,
+  serversIn,
+} from "./computer";
+import { filesUnder, frontOf, readSkill, skillsIn } from "./skill";
 
 // A STATE OF A REPOSITORY, LOOKED AT: git fetches that one state, nothing before it, and of a large
 // repository only the folder that is meant with what lies over it, into a scratch folder of the computer.
@@ -37,6 +45,15 @@ const clear = (folder: string) =>
 const PLAIN = ["core.symlinks=false", "filter.lfs.smudge=", "filter.lfs.required=false"].flatMap(
   (setting) => ["-c", setting],
 );
+
+/** A path in a repository that is looked at. A folder of it may be hidden, as `.claude/skills` is, where a project keeps its own; null for git's own, for one that leads out, or that no system could hold. */
+function inScratch(written: string): string | null {
+  const names = written.split(/[\\/]/).filter((n) => n !== "" && n !== ".");
+  const isRight = (n: string) => isSafeName(n.replace(/^\./, "")) && !/^\.git$/i.test(n);
+  return names.length && names.every(isRight) ? names.join("/") : null;
+}
+/** Where a project keeps the skills it is itself worked on with, for Claude and for the others. */
+const HIDDEN = [".claude", ".agents"];
 
 /** Unless the person stopped it. */
 const passOver = (error: unknown) => {
@@ -67,7 +84,7 @@ export async function fetchState(
     await mkdir(folder);
     await ask("init", "-q");
     await ask("remote", "add", "origin", wanted.link);
-    const inside = wanted.path ? insideOf(wanted.path) : null;
+    const inside = wanted.path ? inScratch(wanted.path) : null;
     const some = inside ? ["--filter=blob:none"] : [];
     if (inside) {
       // which files there are comes first, and their contents only for that folder
@@ -117,24 +134,14 @@ export function letGoNow({ aside }: Pick<Fetched, "aside">): void {
 
 const isFile = async (...at: string[]) =>
   Boolean((await lstat(path.join(...at)).catch(() => null))?.isFile());
-async function jsonAt(...at: string[]): Promise<Record<string, unknown>> {
-  try {
-    const read = JSON.parse(await readFile(path.join(...at), "utf8")) as unknown;
-    return read && typeof read === "object" ? (read as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
-const textIn = (v: unknown) => (typeof v === "string" ? v : "");
 
 /** The plugins a repository names in its own list, `marketplace.json`, those that lie in it. */
 async function severalIn(folder: string): Promise<Inner[]> {
-  const { plugins } = await jsonAt(folder, ".claude-plugin", "marketplace.json");
-  const named = (Array.isArray(plugins) ? plugins : []).flatMap((p): Inner[] => {
-    const one = (p ?? {}) as Record<string, unknown>;
-    const at = insideOf(textIn(one.source));
-    return at && textIn(one.name)
-      ? [{ name: textIn(one.name), path: at, line: textIn(one.description).replace(/\s+/g, " ") }]
+  const { plugins } = await objectOf(path.join(folder, ".claude-plugin", "marketplace.json"));
+  const named = listOf(plugins).flatMap((one): Inner[] => {
+    const [at, name] = [inScratch(textAt(one, "source")), textAt(one, "name")];
+    return at && name
+      ? [{ name, path: at, line: textAt(one, "description").replace(/\s+/g, " ") }]
       : [];
   });
   const there = await Promise.all(
@@ -145,7 +152,7 @@ async function severalIn(folder: string): Promise<Inner[]> {
 
 /** Every skill anywhere in a folder, for one that keeps them in no usual place. */
 async function strewn(folder: string): Promise<Placed["skills"]> {
-  const texts = (await filesUnder(folder)).filter((f) => f.endsWith(`/${SKILL_FILE}`));
+  const texts = (await filesUnder(folder, { only: SKILL_FILE })).filter((f) => f.includes("/"));
   const read = await Promise.all(
     texts.map(async (file) => {
       const at = path.posix.dirname(file);
@@ -163,19 +170,33 @@ export async function lookInto(
   mind: Minded,
   account: readonly Known[],
 ): Promise<{ several: Inner[]; set: Placed | null }> {
-  const clean = at ? insideOf(at) : "";
+  const clean = at ? inScratch(at) : "";
   if (clean === null) throw new Refused("outside");
-  let base = clean ? path.join(folder, ...clean.split("/")) : folder;
+  const base = clean ? path.join(folder, ...clean.split("/")) : folder;
   if (!(await lstat(base).catch(() => null))?.isDirectory()) throw new Refused("missing");
-  const card = await jsonAt(base, ".claude-plugin", "plugin.json");
-  const own = skillNameOf(textIn(card.name) || path.basename(base));
-  let read = await inPlugin(base, own, mind, account);
+  const card = await objectOf(path.join(base, ".claude-plugin", "plugin.json"));
+  const its = textAt(card, "name");
+  // a hidden folder names nothing: what lies in it is called by the one around it
+  const around = clean.split("/").filter((n) => n && !n.startsWith("."));
+  const own = skillNameOf(its || (around.at(-1) ?? path.basename(folder)));
+  let read: Inside & Pick<Placed, "root"> = await inPlugin(base, own, mind, account);
   if (!read.skills.length && (await isFile(base, SKILL_FILE))) {
-    // the folder is the skill
+    // the folder is the skill: its files are named from the one around it, and so is all else that lies in it
     const skill = await readSkill(base);
-    base = path.dirname(base);
-    if (skill) read = { ...read, folder: base, skills: [skill], about: [] };
-  } else if (!textIn(card.name) && !read.skills.length) {
+    const from = <T extends { file: string | null }>(all: T[]) =>
+      all.map((one) => ({ ...one, file: one.file && `${path.basename(base)}/${one.file}` }));
+    if (skill)
+      read = {
+        ...read,
+        folder: path.dirname(base),
+        root: base,
+        skills: [skill],
+        commands: from(read.commands),
+        helpers: from(read.helpers),
+        runs: from(read.runs),
+        about: [],
+      };
+  } else if (!its && !read.skills.length) {
     const several = await severalIn(base);
     if (several.length > 1) return { several, set: null };
     const [only] = several;
@@ -184,19 +205,37 @@ export async function lookInto(
     read = { ...read, skills: await strewn(base) };
   }
   const { skills, connectors, commands, helpers } = read;
-  if (![skills, connectors, commands, helpers].some((all) => all.length))
+  if (![skills, connectors, commands, helpers].some((all) => all.length)) {
+    for (const place of HIDDEN)
+      if ((await skillsIn(path.join(base, place, "skills"))).length)
+        return lookInto({ folder }, clean ? `${clean}/${place}` : place, mind, account);
     throw new Refused("missing");
-  const set: Placed = {
+  }
+  const set = await withCalls({
     ...read,
     id: "looked",
-    name: nameSaid(textIn(card.name) || own),
+    name: nameSaid(its || own),
     called: own,
     where: "computer",
     kind: "plugin",
     enabled: true,
-  };
+  });
   return { several: [], set };
 }
+/** What is looked at, with what its connectors would start on this computer. Of no other is it told: what the person set up may hold a key. */
+export async function withCalls(set: Placed): Promise<Placed> {
+  const servers = serversIn(await objectOf(path.join(set.root ?? set.folder, ".mcp.json")));
+  const callsOf = (server: unknown): string | null => {
+    const command = textAt(server, "command");
+    const args = (server as { args?: unknown } | undefined)?.args;
+    const more = (Array.isArray(args) ? args : []).filter((a) => typeof a === "string");
+    const typed = more.map((a) => (/\s/.test(a) ? JSON.stringify(a) : a));
+    return command ? saidOf([command, ...typed].join(" ")) : null;
+  };
+  const connectors = set.connectors.map((c) => ({ ...c, calls: callsOf(servers[c.name]) }));
+  return { ...set, connectors };
+}
+
 const LICENCE_FILE = /^(?:licen[cs]e|copying|unlicense)(?:[.-][\w.-]+)?$/i;
 /** What tells one licence from another, near its beginning. */
 const LICENCES: [RegExp, Licence][] = [
@@ -222,26 +261,70 @@ export async function licenceOf(
     const name = (await readdir(at).catch((): string[] => [])).find((n) => LICENCE_FILE.test(n));
     if (!name || !(await isFile(at, name))) continue;
     const file = path.join(at, name);
-    const text = await readFile(file, "utf8").catch(() => "");
-    const known = LICENCES.find(([says]) => says.test(text.slice(0, 4000)))?.[1];
-    return { licence: known ?? { kind: "own", name }, file };
+    return { licence: await licenceIn(file, name), file };
   }
   return { licence: { kind: "none", name: "" }, file: null };
 }
+async function licenceIn(file: string, name: string): Promise<Licence> {
+  const text = await readFile(file, "utf8").catch(() => "");
+  const known = LICENCES.find(([says]) => says.test(text.slice(0, 4000)))?.[1];
+  return known ?? { kind: "own", name };
+}
+/** What tells a licence by its name alone, as a card writes it. */
+const CALLED: [RegExp, Licence["kind"]][] = [
+  [/^(?:MIT|ISC|0?BSD|Apache|Unlicense|CC0)\b/i, "free"],
+  [/^(?:[AL]?GPL|MPL)\b/i, "same"],
+];
+/** The licence as it is told before anything is taken: one that a skill brings itself counts as well as the one over all of them; and where no file holds one, what the card says. */
+export async function licenceFor(
+  fetched: Pick<Fetched, "folder">,
+  inside: string,
+  set: Placed,
+): Promise<Licence> {
+  const { licence } = await licenceOf(fetched, inside);
+  const own = await Promise.all(
+    set.skills.map(({ at, beside }) => {
+      const file = beside.find((b) => LICENCE_FILE.test(b.path))?.path;
+      return file
+        ? licenceIn(path.join(set.folder, ...at.split("/"), file), `${at}/${file}`)
+        : null;
+    }),
+  );
+  // the one that allows least goes first
+  const least = own.find((l) => l?.kind === "own") ?? own.find((l) => l?.kind === "same");
+  if (least) return least;
+  if (licence.kind !== "none") return licence;
+  const [first] = own;
+  if (first && own.every((l) => l?.name === first.name)) return first;
+  const card = await objectOf(path.join(set.root ?? set.folder, ".claude-plugin", "plugin.json"));
+  const name = textAt(card, "license").trim();
+  const kind = CALLED.find(([says]) => says.test(name))?.[1] ?? "own";
+  return name ? { kind, name } : licence;
+}
 
-/** What a reader does not see in a text as it reads: a comment, letters without a width, or some that turn the line round. */
+/** What a reader does not see in a text as it reads: letters without a width, some that turn the line round, or those that go with another one and can carry a whole sentence. */
 const UNSEEN =
-  /<!--[\s\S]*?\S[\s\S]*?-->|[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069]|[\u{E0000}-\u{E007F}]/u;
+  /[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069]|[\u{E0000}-\u{E007F}]|[\u{E0100}-\u{E01EF}]/u;
+/** Or a comment, closed or not. Gone through once from the front: a text of nothing but beginnings would hold MY.UX for hours. */
+function hasComment(text: string): boolean {
+  let at = text.indexOf("<!--");
+  while (at >= 0) {
+    const end = text.indexOf("-->", at + 4);
+    if (/\S/.test(text.slice(at + 4, end < 0 ? undefined : end))) return true;
+    at = end < 0 ? -1 : text.indexOf("<!--", end);
+  }
+  return false;
+}
 /** The texts of a plugin that hold such. */
 export const hidesIn = (set: Placed) =>
   textsWith(
     set,
     filesOf(set).filter((f) => /\.md$/i.test(f)),
-    (text) => UNSEEN.test(text),
+    (text) => UNSEEN.test(text) || hasComment(text),
   );
 
-/** A line Claude runs in a program before it reads the text: !`git diff`, or a block opened with ```! */
-const RUN_FIRST = /(?:^|\s)!`[^`\n]+`|^[ \t]*`{3,}!/m;
+/** What Claude runs in a program before it reads the text, as its own program looks for it: !`git diff`, over several lines too, or a block opened with ```! wherever in a line. */
+const RUN_FIRST = /(?<=^|\s)!`[^`]+`|```![\s\S]*?```/m;
 /** The texts an AI opens that have a program run just by that: by such a line, or by what their front asks for. */
 export const atOnceIn = (set: Placed) =>
   textsWith(

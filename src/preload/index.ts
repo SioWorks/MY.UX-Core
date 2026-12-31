@@ -77,6 +77,7 @@ const myux: Bridge = {
     setOrder: (folder, names) => ipcRenderer.invoke(CHANNEL.choicesOrder, folder, names),
     setDeck: (pieces) => ipcRenderer.invoke(CHANNEL.choicesDeck, pieces),
     follow: (from, to) => ipcRenderer.invoke(CHANNEL.choicesFollow, from, to),
+    onChange: (listener) => hearing(CHANNEL.choicesChanged, () => listener()),
   },
   ai: {
     state: () => ipcRenderer.invoke(CHANNEL.aiState),
@@ -136,7 +137,7 @@ const myux: Bridge = {
     history: (name, from, after) => ipcRenderer.invoke(CHANNEL.githubHistory, name, from, after),
     inCommit: (name, id) => ipcRenderer.invoke(CHANNEL.githubInCommit, name, id),
     outgoing: (name) => ipcRenderer.invoke(CHANNEL.githubOutgoing, name),
-    push: (name, upTo, seen) => ipcRenderer.invoke(CHANNEL.githubPush, name, upTo, seen),
+    push: (name, shown, seen) => ipcRenderer.invoke(CHANNEL.githubPush, name, shown, seen),
     showFolder: (name) => ipcRenderer.invoke(CHANNEL.githubShowFolder, name),
     about: (name, again) => ipcRenderer.invoke(CHANNEL.githubAbout, name, again),
     showPage: (name, of) => ipcRenderer.invoke(CHANNEL.githubShowPage, name, of),
@@ -152,7 +153,7 @@ const myux: Bridge = {
     proposals: (name) => ipcRenderer.invoke(CHANNEL.githubProposals, name),
     proposedLines: (name, number, file) =>
       ipcRenderer.invoke(CHANNEL.githubProposedLines, name, number, file),
-    takeIn: (name, number) => ipcRenderer.invoke(CHANNEL.githubTakeIn, name, number),
+    takeIn: (name, number, upTo) => ipcRenderer.invoke(CHANNEL.githubTakeIn, name, number, upTo),
     turnDown: (name, number, back) =>
       ipcRenderer.invoke(CHANNEL.githubTurnDown, name, number, back),
     showProposal: (name, number) => ipcRenderer.invoke(CHANNEL.githubShowProposal, name, number),

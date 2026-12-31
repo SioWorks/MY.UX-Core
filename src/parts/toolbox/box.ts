@@ -269,16 +269,22 @@ export const isKnown = ({ set }: Pick<Shelf, "set">, skill: Skill) =>
 /** Whether a skill of the person's own is switched on for any AI. */
 export const isOn = (skill: MySkill) => Object.values(skill.on).includes("on");
 
-/** How many words of lines an AI reads at the start of every session: its own skills', and, for Claude, those that came with something. */
+/** Whether an AI is given what came together: a borrowed one by its own switch for each, a loose one where it lies, all else is Claude's. */
+export const isFor = ({ held, loose, enabled }: SkillSet, ai: SkillAi) =>
+  held ? held.on[ai] === "on" : enabled && (loose ?? "claude") === ai;
+/** Whose start is counted: Claude's, or that of the others where they alone are on this computer. */
+export const readerOf = ({ here }: Pick<Toolbox, "here">): SkillAi =>
+  here.includes("others") && !here.includes("claude") ? "others" : "claude";
+/** How many words of skills' lines an AI reads at the start of every session: its own, and those that came with something. */
 export const linesFor = (box: Toolbox, ai: SkillAi) =>
   wordsOf(box.mine.filter((s) => s.on[ai] === "on")) +
-  box.sets
-    // what lies loose is read by the AI in whose folder it lies, all else by Claude
-    .filter((s) => s.enabled && (s.loose ?? "claude") === ai)
-    .reduce((n, set) => n + wordsOf(onIn(set)), 0);
-/** The skills of a plugin that are not switched off in it. */
+  box.sets.filter((s) => isFor(s, ai)).reduce((n, set) => n + wordsOf(onIn(set)), 0);
+/** The skills of a plugin that are not switched off in it; and its commands and helpers, whose lines Claude reads at every start too. */
 export const onIn = (set: SkillSet) => set.skills.filter((s) => !isOffAt(s.at));
-export const wordsOf = (skills: readonly Skill[]) => skills.reduce((n, s) => n + s.lineWords, 0);
+export const textsIn = (set: SkillSet) =>
+  [...set.commands, ...set.helpers].filter((b) => !isOffAt(b.file));
+export const wordsOf = (all: readonly { lineWords: number }[]) =>
+  all.reduce((n, one) => n + one.lineWords, 0);
 
 export const figure = (n: number) => n.toLocaleString();
 export const plural = (n: number, one: string, many = `${one}s`) =>

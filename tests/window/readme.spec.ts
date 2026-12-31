@@ -212,7 +212,9 @@ test("GitHub", async () => {
     );
   }
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.getByRole("list", { name: "What waits" }).getByRole("listitem")).toHaveCount(4);
+  await expect(
+    page.getByRole("list", { name: "What's waiting" }).getByRole("listitem"),
+  ).toHaveCount(4);
   for (const note of [
     ...["Garden/The south wall", "Garden/Seeds", "Garden/Beds/Beans", "Garden/Beds/Peas"],
     ...["Kitchen/Winter soups", "Kitchen/Bread", "Ideas/A pond"],
@@ -227,7 +229,9 @@ test("GitHub", async () => {
     .getByRole("navigation", { name: "MY.UX" })
     .getByRole("button", { name: /^GitHub/ })
     .click();
-  await expect(page.getByRole("list", { name: "What waits" }).getByRole("listitem")).toHaveCount(4);
+  await expect(
+    page.getByRole("list", { name: "What's waiting" }).getByRole("listitem"),
+  ).toHaveCount(4);
   await expect(card("beans")).toContainText("beans.example");
   await page.mouse.move(700, 500);
   await taken(page, "github");
@@ -443,7 +447,7 @@ test("the deck", async () => {
   await page.reload();
   await places.getByRole("button", { name: /^Deck/ }).click();
   const deck = page.getByRole("region", { name: "Deck" });
-  await expect(deck).toContainText("did not arrive");
+  await expect(deck).toContainText("didn't arrive");
   await expect(deck).toContainText("2 to push");
   await expect(deck).toContainText("A bed for the tomatoes");
   await page.mouse.move(700, 130);

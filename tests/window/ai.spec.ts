@@ -48,13 +48,13 @@ test("the API: a key added, tried, kept locked on this computer, and a model cho
 
   // A key of another AI, and one its AI does not take: said, and nothing kept.
   await addKey(page, "ChatGPT", CLAUDE);
-  await expect(menu(page).getByRole("status")).toHaveText("That is a key for Claude.");
+  await expect(menu(page).getByRole("status")).toHaveText("That's a key for Claude.");
   expect((await stood(app)).asked).toHaveLength(0);
   const field = menu(page).getByRole("textbox", { name: "The key for ChatGPT" });
   expect(await field.getAttribute("type")).toBe("password");
   await field.fill("sk-made-up-wrong");
   await page.keyboard.press("Enter");
-  await expect(menu(page).getByRole("status")).toHaveText("ChatGPT does not take this key.");
+  await expect(menu(page).getByRole("status")).toHaveText("ChatGPT doesn't accept this key.");
   await menu(page).getByRole("button", { name: "Get a key from OpenAI" }).click();
   await expect
     .poll(async () => (await stood(app)).opened)
@@ -272,7 +272,7 @@ test("Correct: the drop, the places marked, Put mine back; Copy", async () => {
   await correct.click();
   await prompt.press("End");
   await page.keyboard.type(" writing");
-  await expect(turn.getByRole("status")).toContainText("You went on writing");
+  await expect(turn.getByRole("status")).toContainText("You kept writing");
   await expect(prompt).toHaveValue("and i went on writing");
   await now(app, { wait: 0, status: 402 });
   await correct.click();
@@ -288,6 +288,23 @@ test("Correct: the drop, the places marked, Put mine back; Copy", async () => {
   await expect(prompt).toHaveValue("and I went on writing");
   await expect(stage).toHaveCount(0);
   await expect(turn).toContainText("1 corrected");
+
+  // Saved, and written on elsewhere by another AI while this one reads: its words stay, here and in the file.
+  await prompt.fill(WAS);
+  await prompt.press("ControlOrMeta+s");
+  await expect.poll(() => readFileSync(file, "utf8")).toContain(WAS);
+  await now(app, { wait: 3000 });
+  await correct.click();
+  await expect(correct).toHaveText("Reading");
+  const south = "Along the south wall.";
+  writeFileSync(file, readFileSync(file, "utf8").replace("Along the wall.", south));
+  await expect(first).toContainText(south);
+  await expect(correct).toHaveText("Reading");
+  await expect(prompt).toHaveValue(IS);
+  await expect(first).toContainText(south);
+  await prompt.press("ControlOrMeta+s");
+  await expect.poll(() => readFileSync(file, "utf8")).toContain(IS);
+  expect(readFileSync(file, "utf8")).toContain(south);
   await app.close();
 });
 

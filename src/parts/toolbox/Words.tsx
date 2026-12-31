@@ -4,13 +4,16 @@ import {
   broughtBy,
   connectorsOf,
   figure,
+  isFor,
   type Known,
   linesFor,
   onIn,
   plural,
   type Reach,
+  readerOf,
   setOf,
   shelvesOf,
+  textsIn,
   wordsOf,
 } from "./box";
 
@@ -34,11 +37,12 @@ function openedOf(set: SkillSet): ReactNode {
   const counts = set.skills.map((s) => s.opened);
   if (!counts.length || counts.includes(null)) return null;
   const used = counts.filter((n) => n).length;
-  if (counts.length === 1) return used ? "It was opened before." : "It was not opened yet.";
-  if (!used) return "None of its skills was ever opened.";
+  if (counts.length === 1)
+    return used ? "It has been opened before." : "It hasn't been opened yet.";
+  if (!used) return "None of its skills has ever been opened.";
   return used === 1
-    ? "One of its skills was ever opened."
-    : `${used} of its skills were ever opened.`;
+    ? "One of its skills has been opened."
+    : `${used} of its skills have been opened.`;
 }
 
 /** Whether a plugin's connectors are set up, as far as is known. */
@@ -46,15 +50,15 @@ function setUpOf(set: SkillSet): ReactNode {
   const its = broughtBy(set);
   const missing = its.filter((c) => c.state === "missing").length;
   if (!missing) return null;
-  if (its.length === 1) return "It is not set up.";
+  if (its.length === 1) return "It isn't set up.";
   return missing === its.length
     ? "None of them is set up."
-    : `${missing} of the ${its.length} are not set up.`;
+    : `${missing} of the ${its.length} aren't set up.`;
 }
 
 /** When the Claude app noted what is said here of the account. */
 const noted = (box: Known) =>
-  box.noted && <>As the Claude app noted it {when(box.noted, Date.now(), true)}.</>;
+  box.noted && <>The Claude app last noted this {when(box.noted, Date.now(), true)}.</>;
 
 /** The day it was taken, "2027-03-24", as one says it. */
 function dayOf(day: string): string {
@@ -76,15 +80,16 @@ export function pluginWords(box: Known, set: SkillSet): ReactNode[] {
   const { held } = set;
   const from = held?.from && (
     <>
-      From <B>{held.from}</B> on GitHub, held as it was when you took it
+      From <B>{held.from}</B> on GitHub, kept the way it was when you took it
       {held.at && ` ${dayOf(held.at)}`}.
     </>
   );
-  if (!brought.length && !runs.length) return [from, "There is nothing in it."].filter(Boolean);
+  if (!brought.length && !runs.length) return [from, "There's nothing in it."].filter(Boolean);
   const wanting = skills.filter((s) => s.wants.length).length;
   const isOne = connectors.length === 1;
   const said = setUpOf(set);
   const through = connectors.find((c) => c.through);
+  const read = wordsOf(onIn(set)) + wordsOf(textsIn(set));
   return [
     from,
     <>
@@ -115,13 +120,13 @@ export function pluginWords(box: Known, set: SkillSet): ReactNode[] {
     ),
     set.where === "account" && noted(box),
     set.enabled ? (
-      skills.length > 0 && (
+      skills.length + commands.length + helpers.length > 0 && (
         <>
-          <B>{figure(wordsOf(onIn(set)))}</B> words at every start. {openedOf(set)}
+          <B>{figure(read)}</B> words at every start. {openedOf(set)}
         </>
       )
     ) : (
-      <>It is off: an AI reads nothing of it.</>
+      <>It's off, so no AI reads any of it.</>
     ),
   ].filter(Boolean);
 }
@@ -138,14 +143,14 @@ export function connectorWords(
   return [
     set ? (
       <>
-        <B>{set.name}</B> brought it.
+        It came with <B>{set.name}</B>.
       </>
     ) : from === "account" ? (
       "In your Claude account, with your sign-in there."
     ) : (
-      `Set up for Claude on this computer, ${own?.net ? "onto the net" : "to a program here"}.`
+      `Set up for Claude on this computer. It ${own?.net ? "goes online" : "leads to a program here"}.`
     ),
-    state === "missing" && (set ? "It is not set up." : "A sign-in is still missing."),
+    state === "missing" && (set ? "It isn't set up." : "A sign-in is still missing."),
     through && (
       <>
         It leads to the same place as <B>{through}</B> in your Claude account, and that one is set
@@ -157,7 +162,7 @@ export function connectorWords(
         It can do <B>{plural(can.length, "thing")}</B>
         {looks || changes ? (
           <>
-            : <B>{figure(looks ?? 0)}</B> only {looks === 1 ? "looks" : "look"},{" "}
+            . <B>{figure(looks ?? 0)}</B> only {looks === 1 ? "reads" : "read"},{" "}
             <B>{figure(changes ?? 0)}</B> {changes === 1 ? "changes" : "change"} something.
           </>
         ) : (
@@ -182,7 +187,7 @@ const MOMENTS: Record<string, string> = {
   SubagentStart: "When a helper starts",
   SubagentStop: "When a helper is done",
   PreCompact: "Before a long session is shortened",
-  Monitor: "The whole session long",
+  Monitor: "During the whole session",
 };
 function momentOf({ event, only }: Run): string {
   const said = MOMENTS[event] ?? event;
@@ -211,7 +216,11 @@ export function runsWords(runs: readonly Run[]) {
 /** The whole, before a word was said. */
 export function startOf(box: Known) {
   const rules = box.rules.reduce((n, f) => n + (f.words ?? 0), 0);
-  const lines = linesFor(box, "claude");
+  const ai = readerOf(box);
+  const lines = linesFor(box, ai);
+  const texts = box.sets
+    .filter((s) => isFor(s, "claude"))
+    .reduce((n, set) => n + wordsOf(textsIn(set)), 0);
   const skills = shelvesOf(box).flatMap((s) => s.skills);
   const counted = skills.length > 0 && skills.every((s) => s.opened !== null);
   const connectors = connectorsOf(box).flatMap(({ its }) => its);
@@ -221,6 +230,7 @@ export function startOf(box: Known) {
   return {
     rules,
     lines,
+    texts,
     skills,
     connectors,
     said: [
@@ -228,21 +238,26 @@ export function startOf(box: Known) {
         <B>{figure(rules)}</B> of your own rules
         {lines > 0 && (
           <>
-            , <B>{figure(lines)}</B> that say when a skill is for
+            , <B>{figure(lines)}</B> that say when to use a skill
+          </>
+        )}
+        {texts > 0 && (
+          <>
+            , <B>{figure(texts)}</B> that say what your plugins' commands and helpers do
           </>
         )}
         .
       </>,
       counted && (
         <>
-          Of <B>{skills.length}</B> skills <B>{opened || "none"}</B> {opened === 1 ? "was" : "were"}{" "}
-          ever opened.
+          Of <B>{plural(skills.length, "skill")}</B> <B>{opened || "none"}</B>{" "}
+          {opened > 1 ? "were" : "was"} ever opened.
         </>
       ),
       connectors.length > 0 && (
         <>
-          Of <B>{connectors.length}</B> connectors <B>{ready || "none"}</B>{" "}
-          {ready === 1 ? "is" : "are"} set up.
+          Of <B>{plural(connectors.length, "connector")}</B> <B>{ready || "none"}</B>{" "}
+          {ready > 1 ? "are" : "is"} set up.
         </>
       ),
       box.here.includes("others") && (

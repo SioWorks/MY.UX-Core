@@ -51,7 +51,7 @@ export function wroteWords(file: Written): string {
   const did = [
     added && `added ${lines(added)}`,
     changed && `changed ${lines(changed)}`,
-    out && `took out ${lines(out)}`,
+    out && `removed ${lines(out)}`,
   ].filter(Boolean);
   return `MY.UX ${did.length > 1 ? `${did.slice(0, -1).join(", ")} and ${did.at(-1)}` : did[0]}`;
 }

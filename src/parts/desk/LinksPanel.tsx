@@ -10,10 +10,13 @@ import {
   useColoured,
   useNewest,
 } from "@myux/kit";
-import { useEffect, useMemo, useState } from "react";
+import { memo, type ReactNode, useDeferredValue, useEffect, useMemo, useState } from "react";
 
 // THE NOTE'S LINKS: where it points — each link, and "not there" when it leads
-// nowhere — and every note that points at it. Read as the note is written.
+// nowhere — and every note that points at it. Read as the note is written, once
+// the letters typed are on the page: they never wait for it.
+
+type Open = (path: string, line?: number) => void;
 
 export function LinksPanel({
   notes,
@@ -30,18 +33,14 @@ export function LinksPanel({
   open: string;
   text: string;
   all: readonly string[];
-  onOpen: (path: string, line?: number) => void;
+  onOpen: Open;
   /** Folds this side away. */
   onFold: () => void;
 }) {
   const [pointers, setPointers] = useState<Pointer[]>([]);
   const newest = useNewest();
-  const coloured = useColoured();
-
-  const out = useMemo(
-    () => linksIn(text, imports).map((link) => ({ link, to: resolve(open, link, all) })),
-    [text, open, all, imports],
-  );
+  const written = useMemo(() => ({ open, text, imports }), [open, text, imports]);
+  const read = useDeferredValue(written);
 
   // who points here: read again when the note changes, and when anything on disk does
   useEffect(() => {
@@ -80,44 +79,89 @@ export function LinksPanel({
       </button>
       <section aria-label="From here">
         <div className="mx-label desk-sub">From here</div>
-        {out.length === 0 ? (
-          <p className="desk-none">—</p>
-        ) : (
-          <ul className="desk-linklist">
-            {out.map(({ link, to }) => (
-              <li key={`${link.from}`}>
-                <button
-                  type="button"
-                  disabled={!to}
-                  {...coloured(to)}
-                  onClick={() => to && onOpen(to)}
-                >
-                  {to ? <Pill tone="info">{link.kind}</Pill> : <Pill tone="needs">not there</Pill>}
-                  <span className="desk-linkname">{to ? nameOf(to) : link.target}</span>
-                  <small>line {link.line}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <FromHere key={read.open} {...read} all={all} onOpen={onOpen} />
       </section>
-      <section aria-label="Pointed to by">
-        <div className="mx-label desk-sub">Pointed to by</div>
-        {pointers.length === 0 ? (
-          <p className="desk-none">—</p>
-        ) : (
-          <ul className="desk-linklist">
-            {pointers.map((p) => (
-              <li key={`${p.path}:${p.line}`}>
-                <button type="button" {...coloured(p.path)} onClick={() => onOpen(p.path, p.line)}>
-                  <span className="desk-linkname">{nameOf(p.path)}</span>
-                  <small>line {p.line}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+      <section aria-label="Linked from">
+        <div className="mx-label desk-sub">Linked from</div>
+        <LinkedFrom key={open} pointers={pointers} onOpen={onOpen} />
       </section>
     </Panel>
+  );
+}
+
+const FromHere = memo(function FromHere({
+  open,
+  text,
+  imports,
+  all,
+  onOpen,
+}: {
+  open: string;
+  text: string;
+  imports: boolean;
+  all: readonly string[];
+  onOpen: Open;
+}) {
+  const coloured = useColoured();
+  const out = useMemo(
+    () => linksIn(text, imports).map((link) => ({ link, to: resolve(open, link, all) })),
+    [text, open, all, imports],
+  );
+  return (
+    <Rows
+      of={out}
+      row={({ link, to }) => (
+        <li key={`${link.from}`}>
+          <button type="button" disabled={!to} {...coloured(to)} onClick={() => to && onOpen(to)}>
+            {to ? <Pill tone="info">{link.kind}</Pill> : <Pill tone="needs">missing</Pill>}
+            <span className="desk-linkname">{to ? nameOf(to) : link.target}</span>
+            <small>line {link.line}</small>
+          </button>
+        </li>
+      )}
+    />
+  );
+});
+
+const LinkedFrom = memo(function LinkedFrom({
+  pointers,
+  onOpen,
+}: {
+  pointers: readonly Pointer[];
+  onOpen: Open;
+}) {
+  const coloured = useColoured();
+  return (
+    <Rows
+      of={pointers}
+      row={(p) => (
+        <li key={`${p.path}:${p.line}`}>
+          <button type="button" {...coloured(p.path)} onClick={() => onOpen(p.path, p.line)}>
+            <span className="desk-linkname">{nameOf(p.path)}</span>
+            <small>line {p.line}</small>
+          </button>
+        </li>
+      )}
+    />
+  );
+});
+
+/** How many links are drawn at once: more than one looks through; the next as many come with a press. */
+const AT_ONCE = 100;
+
+function Rows<T>({ of, row }: { of: readonly T[]; row: (one: T) => ReactNode }) {
+  const [most, setMost] = useState(AT_ONCE);
+  if (of.length === 0) return <p className="desk-none">—</p>;
+  return (
+    <ul className="desk-linklist">
+      {of.slice(0, most).map(row)}
+      {of.length > most && (
+        <li>
+          <button type="button" onClick={() => setMost(most + AT_ONCE)}>
+            and {(of.length - most).toLocaleString("en")} more
+          </button>
+        </li>
+      )}
+    </ul>
   );
 }

@@ -3,10 +3,12 @@ import {
   type Looked,
   type PartNotes,
   REFUSED,
+  useNewest,
   useNotesAdded,
   wroteIn,
 } from "@myux/kit";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { kept as keptNote, leave, leftIn, type Open, taken } from "./left";
 import { keepPlace } from "./place";
 
@@ -53,6 +55,19 @@ export function useOpenNote({
     },
     [homeKey],
   );
+  /**
+   * A text read from disk takes the place of the one on screen, and is drawn before anything else is
+   * heard: a key pressed in between would lay the old text, a letter longer, over the new one.
+   */
+  const takeIn = useCallback(
+    (next: Open, also?: () => void) =>
+      flushSync(() => {
+        setOpen(next);
+        also?.();
+      }),
+    [setOpen],
+  );
+  const newest = useNewest();
   const readRef = useRef(onRead);
   readRef.current = onRead;
   const savedRef = useRef(onSaved);
@@ -64,14 +79,14 @@ export function useOpenNote({
   const savingRef = useRef<string | null>(null);
 
   /** Whether something else may be changed now, or opened: not while typing is unsaved. */
-  function mayChange(): boolean {
+  const mayChange = useCallback((): boolean => {
     const cur = openRef.current;
     if (cur && cur.text !== cur.saved) {
       say("Save first.");
       return false;
     }
     return true;
-  }
+  }, [say]);
 
   /** Opens a note as it is on disk. Typing begun meanwhile is never read over, unless the person asked for the file. */
   const readInto = useCallback(
@@ -81,7 +96,9 @@ export function useOpenNote({
         say("Save first.");
         return;
       }
-      const r = await notes.look(path);
+      const r = await newest(() => notes.look(path));
+      // another one was asked for since: that one opens, whichever answer comes last
+      if (!r) return;
       if (!r.ok) {
         say(REFUSED[r.reason]);
         return;
@@ -91,11 +108,26 @@ export function useOpenNote({
         say("Save first.");
         return;
       }
-      setOpen(held?.path === path ? taken(held, r.value.version, r.value.text) : opened(r.value));
-      readRef.current(held?.path !== path, line);
-      markSeen([path]);
+      const { version, text } = r.value;
+      takeIn(held?.path === path ? taken(held, version, text) : opened(r.value), () => {
+        readRef.current(held?.path !== path, line);
+        markSeen([path]);
+      });
     },
-    [notes, say, setOpen, markSeen],
+    [notes, newest, say, takeIn, markSeen],
+  );
+
+  /** Written by somebody else while typing is unsaved: laid into it by the part that shows the note, where nothing of either is lost; else it waits for the person's choice. */
+  const both = useCallback(
+    (latest: Open, version: string, text: string) => {
+      const typed = addedRef.current
+        .find((a) => a.fits(latest.path))
+        ?.carry?.(latest.saved, latest.text, text);
+      if (typed === undefined || typed === null) return setOpen({ ...latest, disk: "changed" });
+      takeIn({ ...taken(latest, version, text), text: typed }, () => markSeen([latest.path]));
+      void notes.look(latest.path);
+    },
+    [notes, setOpen, takeIn, markSeen],
   );
 
   /** The open note, moved: it goes along; typing unsaved stays, and waits when the file says something else by now. */
@@ -106,14 +138,13 @@ export function useOpenNote({
       if (!r.ok || latest?.path !== from) return false;
       const { text, version } = r.value;
       if (latest.text === latest.saved || latest.text === text) {
-        setOpen({ ...taken(latest, version, text), path: to });
+        takeIn({ ...taken(latest, version, text), path: to }, () => markSeen([to]));
         void notes.look(to);
-        markSeen([to]);
       } else if (version === latest.version) setOpen({ ...latest, path: to });
-      else setOpen({ ...latest, path: to, disk: "changed" });
+      else both({ ...latest, path: to }, version, text);
       return true;
     },
-    [notes, setOpen, markSeen],
+    [notes, setOpen, takeIn, markSeen, both],
   );
 
   // A change on disk: the open note takes it in, or waits. Gone from its place
@@ -135,7 +166,8 @@ export function useOpenNote({
     async function onDisk(change: Change) {
       const cur = openRef.current;
       if (!cur) return;
-      if (change.path !== cur.path) {
+      // without a path, anything may have changed: this one too
+      if (change.path && change.path !== cur.path) {
         if (cur.disk === "gone" && change.exists && isSame(cur.path, change.path))
           await follow(cur.path, change.path);
         return;
@@ -151,20 +183,21 @@ export function useOpenNote({
         if (r.reason === "missing") await gone(cur.path);
         return;
       }
-      if (r.value.version === latest.version) return;
-      if (r.value.text === savingRef.current) {
+      const { version, text } = r.value;
+      if (version === latest.version && latest.disk === "same") return;
+      if (text === savingRef.current) {
         // the Desk's own save, heard of before its answer: what was typed since is not saved yet
-        setOpen({ ...keptNote(latest, r.value.version, r.value.text), disk: "same" });
-      } else if (r.value.text === latest.text) {
-        setOpen({ ...keptNote(latest, r.value.version, r.value.text), disk: "same" });
+        setOpen({ ...keptNote(latest, version, text), disk: "same" });
+      } else if (text === latest.text || text === latest.saved) {
+        // as it stands on screen; or again as it was read, and what is typed still builds on it
+        setOpen({ ...keptNote(latest, version, text), disk: "same" });
         void notes.look(latest.path);
         markSeen([latest.path]);
       } else if (latest.text === latest.saved) {
-        setOpen(taken(latest, r.value.version, r.value.text));
+        takeIn(taken(latest, version, text), () => markSeen([latest.path]));
         void notes.look(latest.path);
-        markSeen([latest.path]);
       } else {
-        setOpen({ ...latest, disk: "changed" });
+        both(latest, r.value.version, r.value.text);
       }
     }
     const stop = notes.onChange((change) => void onDisk(change));
@@ -172,7 +205,7 @@ export function useOpenNote({
     const left = openRef.current;
     if (left) void onDisk({ path: left.path, exists: true });
     return stop;
-  }, [notes, setOpen, markSeen, follow]);
+  }, [notes, setOpen, takeIn, markSeen, follow, both]);
 
   const save = useCallback(async () => {
     const cur = openRef.current;
@@ -187,7 +220,10 @@ export function useOpenNote({
       markSeen([cur.path]);
       savedRef.current();
     } else if (r.reason === "changed") {
-      setOpen((o) => (o?.path === cur.path ? { ...o, disk: "changed" } : o));
+      // unless what it says now was taken in while this was asked
+      setOpen((o) =>
+        o?.path === cur.path && o.version === cur.version ? { ...o, disk: "changed" } : o,
+      );
     } else {
       say(REFUSED[r.reason]);
     }

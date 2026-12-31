@@ -1,4 +1,4 @@
-import type { NoteEntry } from "@myux/kit";
+import { type NoteEntry, wordsIn } from "@myux/kit";
 
 // THE LOG READER: what a log is, read from its text and from where it lies — the rules of
 // PROMPT LOGS.md and nothing more. A log lies in a folder named "Prompt Logs"; its
@@ -64,6 +64,9 @@ export type LogInfo = {
 
 const PROMPT = /^## Prompt (\d+):(.*)$/;
 const ANSWER = /^### Answer (\d+):(.*)$/;
+/** What stands beside a turn's heading, on its own line; null for a line that is no such heading. */
+export const besideHeading = (line: string): string | null =>
+  (PROMPT.exec(line) ?? ANSWER.exec(line))?.[2]?.trim() ?? null;
 /** A code block's fence. Backticks closed on their own line are a word in code, and open nothing. */
 const FENCE = /^ {0,3}(`{3,}(?!.*`)|~{3,})/;
 
@@ -81,9 +84,23 @@ export function frontOf(text: string): { front: Front; rest: string; skipped: nu
   return { front, rest: lines.slice(end + 1).join("\n"), skipped: end + 1 };
 }
 
-/** A log's front matter and its turns, in the order of their numbers. */
+/** The texts read last, and what was read in them: a page draws one log in many places at every key press. */
+const known: [text: string, parsed: Parsed][] = [];
+const KNOWN = 4;
+
+/** A log's front matter and its turns, in the order of their numbers. What is given is shared, and never changed. */
 export function parseLog(source: string): Parsed {
-  const { front, rest, skipped } = frontOf(source.replace(/\r\n?/g, "\n"));
+  const had = known.find(([text]) => text === source);
+  if (had) return had[1];
+  const parsed = read(source);
+  known.unshift([source, parsed]);
+  known.splice(KNOWN);
+  return parsed;
+}
+
+function read(source: string): Parsed {
+  // a return alone ends no line, here as everywhere: a program's progress, pasted, is full of them
+  const { front, rest, skipped } = frontOf(source.replace(/\r\n/g, "\n"));
   const turns = new Map<number, Turn>();
   const turn = (n: number): Turn => {
     let t = turns.get(n);
@@ -129,9 +146,6 @@ export function trimBlank(lines: string[]): string {
   while (end > start && !lines[end - 1]?.trim()) end--;
   return lines.slice(start, end).join("\n");
 }
-
-/** The words in a text: what holds a letter or a figure — a list's dash and a heading's marks are none. */
-export const wordsIn = (text: string): number => text.match(/\S*[\p{L}\p{N}]\S*/gu)?.length ?? 0;
 
 /** A count as it is written everywhere: 1,568. */
 export const figure = (n: number): string => n.toLocaleString("en-US");
@@ -222,13 +236,28 @@ export const saidIn = (turns: readonly Turn[]): Said[] =>
       : [],
   );
 
+/** What a log's turns hold, counted once for each reading of it. */
+const shapes = new WeakMap<Parsed, Pick<LogInfo, "words" | "said" | "filled">>();
+function shapeOf(parsed: Parsed): Pick<LogInfo, "words" | "said" | "filled"> {
+  const had = shapes.get(parsed);
+  if (had) return had;
+  const { turns } = parsed;
+  const shape = {
+    words: turns.map((t): Words => [wordsIn(t.prompt), wordsIn(t.answer)]),
+    said: saidIn(turns),
+    filled: turns.filter(written).length,
+  };
+  shapes.set(parsed, shape);
+  return shape;
+}
+
 /**
  * A log's place and state: its series, its words, finished or not. Finished, in this order:
  * the log says so (`state: finished` or `state: ongoing`), else a summary of its session
  * lies in the series' Summaries.
  */
 export function infoOf(entry: NoteEntry, parsed: Parsed, summaries: string[]): LogInfo {
-  const { front, turns } = parsed;
+  const { front } = parsed;
   const named = fromName(entry.path);
   const segments = entry.path.split("/");
   const series = seriesOf(entry.path);
@@ -250,9 +279,7 @@ export function infoOf(entry: NoteEntry, parsed: Parsed, summaries: string[]): L
     model: front.model || null,
     finished,
     stated,
-    words: turns.map((t) => [wordsIn(t.prompt), wordsIn(t.answer)]),
-    said: saidIn(turns),
-    filled: turns.filter(written).length,
+    ...shapeOf(parsed),
     changed: entry.changed ?? 0,
   };
 }
@@ -260,6 +287,17 @@ export function infoOf(entry: NoteEntry, parsed: Parsed, summaries: string[]): L
 /** A summary of the session lies among the series' summaries: `<session> - Summary - …`. */
 export const summarised = (session: string | null, summaries: string[]): boolean =>
   session !== null && summaries.some((s) => s.startsWith(`${session} - Summary - `));
+
+/** Whether a log is finished, as it is known now; null while the summaries were not looked at and the log itself does not say. */
+export const finishedNow = (
+  info: Pick<LogInfo, "stated" | "finished" | "session" | "series">,
+  summaries: ReadonlyMap<string, string[]> | undefined,
+): boolean | null =>
+  info.stated
+    ? info.finished
+    : summaries
+      ? summarised(info.session, summaries.get(info.series) ?? [])
+      : null;
 
 /** A day as the logs write it: DD.MM.YYYY. */
 export function dotted(day: Date): string {

@@ -306,9 +306,10 @@ export function keepTaking(findGh = ghHere, ask = askGh, program = askProgram, f
       return lines;
     },
 
-    /** Has GitHub take one in, as it was told: with something added to it since, GitHub refuses. */
-    async takeIn(home: string, name: string, number: number): Promise<void> {
+    /** Has GitHub take one in, up to the commit the person was shown: with something added since, it is refused, here where it was told already, or by GitHub. */
+    async takeIn(home: string, name: string, number: number, upTo: string): Promise<void> {
       const { repository, proposal, way } = await known(home, name, number);
+      if (proposal.upTo !== upTo) throw new NotFetched("went-on");
       await send(repository, "PUT", `pulls/${number}/merge`, {
         sha: proposal.upTo,
         merge_method: way,

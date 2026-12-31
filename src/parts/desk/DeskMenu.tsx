@@ -21,7 +21,7 @@ export function DeskMenu() {
       <Heading
         action={
           <Button main onClick={() => open()}>
-            Make the first one
+            Make your first one
           </Button>
         }
       >

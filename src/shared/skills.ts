@@ -90,12 +90,21 @@ export type SetConnector = {
   name: string;
   setUp: SetUp;
   through: string | null;
+  /** What it starts on this computer, as the person would type it; null for one on the net. Told only of what is looked at on GitHub. */
+  calls: string | null;
   /** Taken from GitHub, and switched off in its borrowed folder. */
   off?: true;
 };
 
 /** What a plugin brings beside skills and connectors: a command the person calls by its name, or a helper an AI hands work to. */
-export type Brought = { name: string; line: string; words: number; file: string };
+export type Brought = {
+  name: string;
+  line: string;
+  /** How many words its line has, read at every start, and how many the text under it. */
+  lineWords: number;
+  words: number;
+  file: string;
+};
 
 /** A program a plugin has run by itself: at which moment, for what alone where it says so, and its file where it lies in the plugin. */
 export type Run = { event: string; only: string; calls: string; file: string | null };

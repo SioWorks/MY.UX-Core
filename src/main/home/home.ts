@@ -1,9 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { app, type BrowserWindow, dialog } from "electron";
 import { type AiChoice, isModel, isUse, USES } from "../../shared/ai";
-import type { Choices, HomeResult, HomeState, Look, Mode } from "../../shared/bridge";
+import {
+  type Choices,
+  type HomeResult,
+  type HomeState,
+  type Look,
+  MARK,
+  type Mode,
+} from "../../shared/bridge";
 import {
   colouredOf,
   coloursIn,
@@ -13,9 +20,10 @@ import {
   withoutColour,
 } from "../../shared/colours";
 import { deckIn } from "../../shared/deck";
+import { FIRST_LOOK } from "../../shared/look";
 import { movedOrder, namesIn, ordersIn, withOrder, withoutOrdered } from "../../shared/order";
 import { isSafeName, namesOf, Refused, within } from "../disk/guard";
-import { readKept } from "../disk/kept";
+import { readHeld, readKept } from "../disk/kept";
 import { shownPath } from "../disk/shown";
 import { swapIn } from "../disk/swap";
 import { makeFoundation } from "../notes/foundation";
@@ -26,7 +34,6 @@ import { BRAINS } from "../notes/notes";
 // it is, in the program's own place; everything else is in the home.
 
 export const PARTS = "parts";
-export const MARK = "my.ux.json";
 
 /** The form of `my.ux.json` this MY.UX writes and reads. */
 export const FORMAT = 1;
@@ -53,18 +60,31 @@ async function writeComputer(computer: Computer): Promise<void> {
   await swapIn(`${file}.${randomUUID()}.myux-tmp`, file, `${JSON.stringify(computer, null, 2)}\n`);
 }
 
-/** The format of the home at `folder`: a number, or null when it is not a home. */
-async function formatOf(folder: string): Promise<number | null> {
+type Mark = Record<string, unknown>;
+
+/** The whole of `my.ux.json`, as it stands: null, when there is none; refused, when it is there and cannot be read — cut short, or with a conflict of git's in it. */
+async function markIn(folder: string): Promise<Mark | null> {
+  let raw: unknown;
   try {
-    const raw = JSON.parse(await readFile(path.join(folder, MARK), "utf8")) as unknown;
-    if (raw && typeof raw === "object" && "format" in raw && typeof raw.format === "number") {
-      return raw.format;
-    }
-  } catch {
-    // no mark, or not one of ours
+    const text = await readHeld(path.join(folder, MARK));
+    if (text === null) return null;
+    // some editors put a mark before the first letter
+    raw = JSON.parse(text.replace(/^\ufeff/, ""));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOTDIR") return null;
+    throw new Refused("unreadable");
   }
-  return null;
+  if (typeof raw !== "object" || raw === null || typeof (raw as Mark).format !== "number")
+    throw new Refused("unreadable");
+  return raw as Mark;
 }
+
+/** The format of the home at `folder`: a number, or why there is none. */
+const formatOf = (folder: string): Promise<number | "none" | "unreadable"> =>
+  markIn(folder).then(
+    (mark) => (mark ? (mark.format as number) : "none"),
+    () => "unreadable" as const,
+  );
 
 /** A home's two folders, made again if a copy left them out — git keeps no empty folder. */
 async function furnish(folder: string): Promise<void> {
@@ -79,18 +99,20 @@ const ready = (folder: string): HomeState => ({
   shown: shownPath(folder, app.getPath("home"), process.platform),
 });
 
-/** This computer's home folder, ready to use, if it has one. */
+/** This computer's home folder, if it has one and it is there. A my.ux.json that cannot be read holds up the choices in it, never a note being saved. */
 export async function readyHome(): Promise<string | null> {
   const state = await currentHome();
-  return state.state === "ready" ? state.path : null;
+  return state.state === "ready" || state.state === "unreadable" ? state.path : null;
 }
 
 export async function currentHome(): Promise<HomeState> {
   const { home } = await readComputer();
   if (!home) return { state: "none" };
   const format = await formatOf(home);
-  if (format === null || format > FORMAT) return { state: "missing", path: home };
-  await furnish(home);
+  if (format === "unreadable") return { state: "unreadable", path: home };
+  if (format === "none" || format > FORMAT) return { state: "missing", path: home };
+  // it is ready without them too: what is asked of a folder that cannot be made says so itself
+  await furnish(home).catch(() => undefined);
   return ready(home);
 }
 
@@ -98,6 +120,12 @@ async function settle(folder: string): Promise<HomeResult> {
   await furnish(folder);
   await writeComputer({ home: folder });
   return { ok: true, home: ready(folder) };
+}
+
+/** The computer's own no — a full disk, no right to write there — is said, not thrown: the first page has nobody else to say it. */
+function refused(error: unknown): HomeResult {
+  console.error(error);
+  return { ok: false, reason: "computer" };
 }
 
 /** This computer forgets where its home is. The folder is not touched. */
@@ -120,18 +148,31 @@ export async function makeHome(win: BrowserWindow | null): Promise<HomeResult> {
   if (chosen.canceled || !chosen.filePath) return { ok: false, reason: "canceled" };
   const folder = chosen.filePath;
   try {
-    const info = await stat(folder);
-    if (!info.isDirectory() || (await readdir(folder)).length > 0) {
+    const info = await stat(folder).catch(() => null);
+    if (!info) await mkdir(folder, { recursive: true });
+    else if (!info.isDirectory() || (await readdir(folder)).length > 0) {
       return { ok: false, reason: "not-empty" };
     }
-  } catch {
-    await mkdir(folder, { recursive: true });
+  } catch (error) {
+    return refused(error);
   }
-  await writeFile(path.join(folder, MARK), `${JSON.stringify({ format: FORMAT }, null, 2)}\n`, {
-    flag: "wx",
-  });
-  await makeFoundation(folder);
-  return settle(folder);
+  try {
+    await writeFile(path.join(folder, MARK), `${JSON.stringify({ format: FORMAT }, null, 2)}\n`, {
+      flag: "wx",
+    });
+    await makeFoundation(folder);
+    return await settle(folder);
+  } catch (error) {
+    // what was begun is taken away again, name by name: the next try finds the folder as this one
+    // did. What somebody else put there meanwhile is not ours to take
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code && code !== "EEXIST") {
+      const begun = [MARK, "AGENTS.md", "CLAUDE.md"].map((name) => rm(path.join(folder, name)));
+      const rooms = [BRAINS, PARTS].map((name) => rmdir(path.join(folder, name)));
+      await Promise.allSettled([...begun, ...rooms]);
+    }
+    return refused(error);
+  }
 }
 
 /** Opens a home that already exists: a folder holding `my.ux.json`. */
@@ -143,27 +184,20 @@ export async function openHome(win: BrowserWindow | null): Promise<HomeResult> {
   const folder = chosen.filePaths[0];
   if (chosen.canceled || !folder) return { ok: false, reason: "canceled" };
   const format = await formatOf(folder);
-  if (format === null) return { ok: false, reason: "not-a-home" };
+  if (format === "none") return { ok: false, reason: "not-a-home" };
+  if (format === "unreadable") return { ok: false, reason: "unreadable" };
   if (format > FORMAT) return { ok: false, reason: "newer" };
-  return settle(folder);
+  return settle(folder).catch(refused);
 }
 
 /** The whole of `my.ux.json`, as it stands. */
-async function readMark(home: string): Promise<Record<string, unknown>> {
-  const raw = JSON.parse(await readFile(path.join(home, MARK), "utf8")) as unknown;
-  return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+async function readMark(home: string): Promise<Mark> {
+  const mark = await markIn(home);
+  if (!mark) throw new Refused("no-home");
+  return mark;
 }
 
 const MODES: readonly Mode[] = ["system", "light", "dark"];
-
-/** The look of a home that has chosen none. */
-const FIRST_LOOK: Look = {
-  palette: "iris",
-  mode: "system",
-  picture: null,
-  soft: 0.25,
-  quiet: 0.45,
-};
 
 const share = (v: unknown, otherwise: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : otherwise;
@@ -230,8 +264,6 @@ export async function readChoices(home: string): Promise<Choices> {
 
 /** The writes to `my.ux.json`, one after another in the order they were asked: two at once could each read the file before the other wrote it, and the earlier one could land last. */
 let writing: Promise<unknown> = Promise.resolve();
-
-type Mark = Record<string, unknown>;
 
 /** Writes `my.ux.json` with one thing changed — worked out from what it holds when its turn comes — keeping everything else; swapped in whole, after every write asked before it. Null: nothing changes, nothing is written. */
 function writeMark(home: string, change: (mark: Mark) => Mark | null): Promise<void> {

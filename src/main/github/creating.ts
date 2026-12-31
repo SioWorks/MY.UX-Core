@@ -5,7 +5,7 @@ import { isSafeName, Refused, within } from "../disk/guard";
 import { askGit, gitHere } from "../programs/git";
 import { aroundIt, askProgram, type Said } from "../programs/programs";
 import type { keepRepositories } from "./fetching";
-import { NotFetched, originOf, readList, repositoriesOf } from "./fetching";
+import { NotFetched, originOf, readList, repositoriesOf, startsNothing } from "./fetching";
 import { ghHere, SAID_TO_GH, whyNotTold } from "./github";
 
 // A NEW REPOSITORY on the person's GitHub: an empty one, fetched into the home; or one for a folder
@@ -73,6 +73,7 @@ export function keepCreating(
       const folder = wanted.folder === null ? null : await folderOf(home, wanted.folder);
       // before GitHub is asked: a folder that belongs somewhere else already stays there
       if (folder && (await originOf(git, folder))) throw new NotFetched("elsewhere");
+      if (folder) await startsNothing(git, folder);
       const words = wanted.words.replace(/\s+/g, " ").trim().slice(0, LONGEST_WORDS);
       const said = await ask(
         gh,

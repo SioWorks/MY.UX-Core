@@ -58,6 +58,13 @@ describe("what each version brings", () => {
     expect(changesIn(text).map((one) => one.version)).toContain(version);
   });
 
+  test("the README names the version it comes with", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+    const said = /This is version (\d+(?:\.\d+)+)\./.exec(readFileSync("README.md", "utf8"))?.[1];
+    expect(said).toBe(version);
+  });
+
   test("what the starter told is taken only as it tells it", () => {
     expect(toldIn('{"from":"0.3.0"}')).toEqual({ from: "0.3.0" });
     expect(toldIn('{"failed":"broken","wanted":"0.3.1"}')).toEqual({
@@ -132,6 +139,16 @@ describe("the newest version", { timeout: 60_000 }, () => {
     expect(git("log", "-1", "--format=%H", "refs/myux/next")).not.toBe(before[0]);
     expect(here.want()).toBe(true);
     expect(here.wants()).toBe(true);
+  });
+
+  test("what became of an update is told by itself once, and stands in the menu after that", async () => {
+    released();
+    const here = updating({ env: { MYUX_TOLD: '{"from":"0.2.0"}' } });
+    // the first window, and one opened after it was closed
+    const [one, other] = [await here.here(), await here.here()];
+    expect([one.first, other.first]).toEqual([true, false]);
+    expect(other).toEqual({ ...one, first: false });
+    expect(one).toMatchObject({ version: "0.3.0", told: { from: "0.2.0" } });
   });
 
   test("here already, it is none", async () => {

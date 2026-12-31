@@ -28,7 +28,7 @@ test("the first run makes a home, the computer remembers it, and finds it again"
 
   let { app, page } = await launch(userData);
   await expect(page.locator('#shell[data-home="none"]')).toBeAttached();
-  await expect(page.getByRole("heading", { name: "Where your work lives" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Where should your work live?" })).toBeVisible();
   await settled(page);
   await page.screenshot({ path: test.info().outputPath(`first-run-${process.platform}.png`) });
   await answerSave(app, mine);
@@ -74,6 +74,34 @@ test("the first run makes a home, the computer remembers it, and finds it again"
   ]);
 });
 
+test("a my.ux.json with a conflict of git's in it is said, and the home opens once it is mended", async () => {
+  const user = path.join(root, "user");
+  const home = path.join(root, "homes", "Mine");
+  const file = path.join(home, "my.ux.json");
+  mkdirSync(path.join(home, "brains", "One"), { recursive: true });
+  mkdirSync(user);
+  writeFileSync(path.join(user, "computer.json"), JSON.stringify({ home }));
+  const conflict = '{\n  "format": 1,\n<<<<<<< HEAD\n  "off": []\n=======\n>>>>>>> theirs\n}\n';
+  writeFileSync(file, conflict);
+
+  const { app, page } = await launch(user);
+  await expect(page.locator('#shell[data-home="unreadable"]')).toBeAttached();
+  await expect(page.getByRole("heading", { name: "MY.UX can't read my.ux.json" })).toBeVisible();
+  await expect(page.getByText(home)).toBeVisible();
+  await answerOpen(app, home);
+  await page.getByRole("button", { name: "Open a home" }).click();
+  await expect(page.getByRole("alert")).toHaveText(/can't read the my.ux.json in that folder/);
+  // notes are asked for and saved all the same, and nothing is written over the file
+  expect(
+    await page.evaluate(() => window.myux.notes.save("brains/One/new.md", "new", null)),
+  ).toMatchObject({ ok: true });
+  expect(readFileSync(file, "utf8")).toBe(conflict);
+
+  writeFileSync(file, '{ "format": 1 }\n');
+  await expect(page.locator('#shell[data-home="ready"]')).toBeAttached();
+  await app.close();
+});
+
 test("a folder that is not a home is not opened, and a full folder is not written into", async () => {
   const empty = path.join(root, "empty");
   const full = path.join(root, "full");
@@ -84,11 +112,11 @@ test("a folder that is not a home is not opened, and a full folder is not writte
   const { app, page } = await launch(path.join(root, "user"));
   await answerOpen(app, empty);
   await page.getByRole("button", { name: "Open a home" }).click();
-  await expect(page.getByRole("alert")).toHaveText(/not a home/);
+  await expect(page.getByRole("alert")).toHaveText(/isn't a home/);
 
   await answerSave(app, full);
   await page.getByRole("button", { name: "Make a new home" }).click();
-  await expect(page.getByRole("alert")).toHaveText(/already holds other things/);
+  await expect(page.getByRole("alert")).toHaveText(/other things in that folder already/);
   await expect(page.locator('#shell[data-home="none"]')).toBeAttached();
   await app.close();
 

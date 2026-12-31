@@ -95,7 +95,7 @@ export function New({
           value={words}
           onChange={(e) => setWords(e.target.value)}
         />
-        <Segments label="Who may see it" options={WHO} value={seen} onChange={setSeen} />
+        <Segments label="Who can see it" options={WHO} value={seen} onChange={setSeen} />
         <Button main type="submit" disabled={busy || !will}>
           {busy ? "Making it" : "Make it"}
         </Button>
@@ -103,12 +103,12 @@ export function New({
       </form>
       {loose.length > 0 && (
         <div className="github-loose">
-          <span>For a folder that is here already</span>
+          <span>For a folder that's already here</span>
           {loose.map((l) => (
             <Button
               key={l.name}
               aria-pressed={folder === l.name}
-              title={l.link ? `${l.link} already: puts it on the page` : `github/${l.name}`}
+              title={l.link ? `Already ${l.link}. Adds it to the page` : `github/${l.name}`}
               onClick={() => void pick(l)}
             >
               {l.name}
@@ -119,7 +119,7 @@ export function New({
       {will && !no && (
         <p>
           Goes to {who}/{will}.{" "}
-          {seen === "private" ? "Only you see it." : "Everybody can see it, and copy it."}
+          {seen === "private" ? "Only you can see it." : "Everybody can see it and copy it."}
           {folder && " Its files stay here until you commit and push them."}
         </p>
       )}

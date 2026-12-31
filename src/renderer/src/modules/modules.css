@@ -103,6 +103,10 @@
   border-radius: 50%;
   background: var(--mx-good);
 }
+/* on the chosen one's ground green is hardly seen */
+.shell-module[aria-pressed="true"] .shell-module-on {
+  background: var(--mx-pill-ink);
+}
 
 /* one module: what it is, what it adds, how it works */
 .shell-modules .shell-module-page {

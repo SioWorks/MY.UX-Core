@@ -107,9 +107,37 @@ export async function originOf(git: string, folder: string): Promise<string | nu
   return code === 0 ? out.trim() : null;
 }
 
+/**
+ * Settings by which git starts a program that came along with a folder, reads more of them from
+ * elsewhere, or writes outside of that folder. A clone brings none of them; a folder put here by hand
+ * may. The hooks it names and its watcher are switched off for every call as it is.
+ */
+const STARTS =
+  /^(?:filter\..+\.(?:clean|smudge|process)|core\.(?:sshcommand|gitproxy|alternaterefscommand|worktree)|credential\.(?:.+\.)?helper|gpg\.(?:.+\.)?program|include(?:if\..+)?\.path|remote\..+\.(?:uploadpack|receivepack|vcs)|protocol\.(?:.+\.)?allow)$/is;
+/** What Git LFS itself sets for its large files: the program of that name on this computer, and nothing beside it. */
+const LFS = /^git[- ]lfs (?:clean|smudge|filter-process)(?: --skip)?(?: -- %f)?$/;
+
+/** Refuses a folder whose own git would start something, or whose git lies elsewhere. Its settings are read as files, which starts nothing. */
+export async function startsNothing(git: string, folder: string): Promise<void> {
+  const its = await lstat(path.join(folder, ".git")).catch(() => null);
+  if (its && !its.isDirectory()) throw new NotFetched("own-programs");
+  for (const file of ["config", "config.worktree"]) {
+    const own = path.join(folder, ".git", file);
+    if (!(await lstat(own).catch(() => null))) continue;
+    const { code, out } = await askGit(git, ["config", "--file", own, "--list", "-z"]);
+    if (code !== 0) throw new NotFetched("git");
+    for (const entry of out.split("\0")) {
+      const at = entry.indexOf("\n");
+      const [name, value] = at < 0 ? [entry, ""] : [entry.slice(0, at), entry.slice(at + 1)];
+      if (STARTS.test(name) && !(name.startsWith("filter.lfs.") && LFS.test(value)))
+        throw new NotFetched("own-programs");
+    }
+  }
+}
+
 /** Whether a folder in `github/` holds this repository already. */
-const holds = async (git: string | null, folder: string, wanted: OnGitHub) =>
-  git !== null && sameRepository((await originOf(git, folder)) ?? "", wanted.link);
+const holds = async (git: string, folder: string, wanted: OnGitHub) =>
+  sameRepository((await originOf(git, folder)) ?? "", wanted.link);
 
 /** The home as a repository of its own on GitHub; null where it is none. */
 const homeOnGitHub = async (git: string, home: string) =>
@@ -153,7 +181,10 @@ async function placeFor(
     if (list.some((p) => key(p.name) === key(name))) continue;
     const near = neighbours.find((n) => key(n) === key(name));
     if (!near) return { name, there: false };
-    if (await holds(git, path.join(room, near), wanted)) return { name: near, there: true };
+    if (git && (await holds(git, path.join(room, near), wanted))) {
+      await startsNothing(git, path.join(room, near));
+      return { name: near, there: true };
+    }
   }
   throw new Refused(names.length ? "exists" : "name");
 }
@@ -256,15 +287,17 @@ export function keepRepositories(tell: (now: Repositories) => void, findGit = gi
     const full = path.join(room, place.name);
     const aside = path.join(room, asideName());
     let told = "";
-    const now = (next: Partial<Coming>) => {
+    const now = async (next: Partial<Coming>) => {
       if (!going) return;
       going.coming = { ...going.coming, ...next };
       const mark = `${going.coming.name} ${going.coming.step} ${going.coming.percent}`;
       if (mark === told) return;
       told = mark;
-      void announce(home);
+      await announce(home);
     };
-    now({ name: place.name });
+    // told before git begins: a small one is here sooner than that is said, and a window that never
+    // heard of it setting out keeps the field open, still busy with it, and the next link goes lost
+    await now({ name: place.name });
     if (place.there) return putOnList(home, place.name, wanted.link);
 
     let stands = aside;
@@ -286,7 +319,7 @@ export function keepRepositories(tell: (now: Repositories) => void, findGit = gi
           signal,
           hear: (words) => {
             const step = stepOf(words);
-            if (step) now(step);
+            if (step) void now(step);
           },
         },
       );
@@ -399,6 +432,7 @@ export function keepRepositories(tell: (now: Repositories) => void, findGit = gi
       await alone(() =>
         writeList(home, (entries) => entries.filter((e) => listed(e)?.name !== name)),
       );
+      await announce(home);
       return all(home);
     },
   };

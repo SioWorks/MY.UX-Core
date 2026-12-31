@@ -349,10 +349,11 @@ const PATIENCE_MS = 20_000;
 const moves = ({ checks, live }: AboutGitHub) =>
   checks?.state === "running" || live?.next === "running";
 
-type Told = { at: number } & (
-  | { about: AboutGitHub; places: Places; why?: undefined }
-  | { why: GitHubRefusal }
-);
+type Told = {
+  at: number;
+  /** Asked at once, for something was just done there: GitHub may not have begun with it yet, and tells of no check. */
+  soon?: boolean;
+} & ({ about: AboutGitHub; places: Places; why?: undefined } | { why: GitHubRefusal });
 
 /** The way to GitHub: `findGh` finds its program, `ask` asks it; three at once, the rest in turn. */
 export function toGitHub(findGh = ghHere, ask = askGh) {
@@ -383,7 +384,8 @@ export function keepAbout(findGh = ghHere, ask = askGh, findGit = gitHere) {
   const asking = new Map<string, Promise<Told>>();
 
   const holds = (last: Told) =>
-    Date.now() - last.at < (last.why ? LET_BE_MS : moves(last.about) ? SOON_MS : HOLDS_MS);
+    Date.now() - last.at <
+    (last.why ? LET_BE_MS : last.soon || moves(last.about) ? SOON_MS : HOLDS_MS);
 
   const askNow = async (repository: OnGitHub): Promise<Told> => {
     const { owner, name } = repository;
@@ -420,7 +422,8 @@ export function keepAbout(findGh = ghHere, ask = askGh, findGit = gitHere) {
     const now = asking.get(key) ?? askNow(repository).finally(() => void asking.delete(key));
     asking.set(key, now);
     const fresh = await now;
-    told.set(key, fresh);
+    // one question answers all who ask at once: that it was asked for in a hurry holds for all of them
+    if (again || told.get(key)?.at !== fresh.at) told.set(key, { ...fresh, soon: again });
     return { ...fresh, link: repository.link };
   }
 

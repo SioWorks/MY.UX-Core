@@ -28,7 +28,7 @@ export function Newest({
   };
   return (
     <Button main={main} disabled={getting} onClick={() => void get()}>
-      {getting ? "Getting the newest" : "Get the newest"}
+      {getting ? "Getting the latest" : "Get the latest"}
     </Button>
   );
 }

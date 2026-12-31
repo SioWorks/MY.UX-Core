@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PALETTES, type Tokens } from "../../src/kit/palettes";
+import { FIRST_LOOK } from "../../src/shared/look";
 
 // THE LOOK, measured: in every palette, light and dark, every ink against every
 // ground it stands on reaches 4.5 : 1 (WCAG's contrast for ordinary text) —
@@ -105,6 +106,52 @@ for (const p of PALETTES) {
     });
   }
 }
+
+describe("where a colour stands on another ground than the look's five", () => {
+  const read = (file: string) =>
+    readFileSync(new URL(`../../src/${file}`, import.meta.url), "utf8");
+  /** The role a rule gives, by its selector and its property. */
+  const roleIn = (css: string, selector: string, property: string) => {
+    const rule = css.split(`\n${selector} {`)[1]?.split("}")[0] ?? "";
+    const role = new RegExp(`(?:^|\\s)${property}: [^;]*var\\(--mx-([a-z-]+)\\)`).exec(rule)?.[1];
+    return (role ?? "none").replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof Tokens;
+  };
+  const shell = read("renderer/src/shell.css");
+  const each = PALETTES.flatMap((p) =>
+    (["light", "dark"] as const).map((mode) => [p.name, mode, p[mode]] as const),
+  );
+
+  it("the line under the greeting, over a picture as unlike the look as can be", () => {
+    const ink = roleIn(shell, ":where([data-pictured]) .shell-head p", "color");
+    for (const [name, mode, t] of each) {
+      const veiled = mix(
+        t.ground,
+        mode === "light" ? "#000000" : "#ffffff",
+        0.9 * FIRST_LOOK.quiet,
+      );
+      expect(
+        contrast(t[ink], mix(t.frame, veiled, 0.52)),
+        `${name}, ${mode}`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("the sign of a module that is on, chosen or not, and the edge round a list the keys are on", () => {
+    const modules = read("renderer/src/modules/modules.css");
+    const chosen = '.shell-module[aria-pressed="true"] .shell-module-on';
+    const [on, onChosen] = [".shell-module-on", chosen].map((s) =>
+      roleIn(modules, s, "background"),
+    );
+    const edge = roleIn(read("kit/look.css"), ".mx-select:focus-visible", "outline");
+    for (const [name, mode, t] of each) {
+      const said = `${name}, ${mode}`;
+      expect(contrast(t[on as keyof Tokens], t.card), said).toBeGreaterThanOrEqual(3);
+      expect(contrast(t[onChosen as keyof Tokens], t.pill), said).toBeGreaterThanOrEqual(3);
+      for (const ground of ["card", "nest"] as const)
+        expect(contrast(t[edge], t[ground]), said).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
 
 describe("the look's values", () => {
   const css = readFileSync(new URL("../../src/kit/look.css", import.meta.url), "utf8");

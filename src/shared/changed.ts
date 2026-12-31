@@ -1,4 +1,4 @@
-import { linesOf, placeOf, type WrittenPlace } from "./written";
+import { linesOf, placeOf, trimmed, type WrittenPlace } from "./written";
 
 // WHAT CHANGED OUTSIDE, made ready to be shown: the places where a note differs from how it was
 // last seen, each told apart — added, changed, deleted — and where it stands in the note now. Two
@@ -65,15 +65,6 @@ function pairsOf(was: readonly string[], put: readonly string[]): [number, numbe
     else j++;
   }
   return pairs;
-}
-
-/** The lines without the blank ones at either end; `cut`, how many went at the start. */
-function trimmed(lines: string[]): { lines: string[]; cut: number } {
-  let from = 0;
-  let to = lines.length;
-  while (from < to && isBlank(lines[from])) from++;
-  while (to > from && isBlank(lines[to - 1])) to--;
-  return { lines: lines.slice(from, to), cut: from };
 }
 
 /** The line this one stands under, counted from 1: the nearest to where it is looked for; 0, the note's top; null, it is not there any more. */

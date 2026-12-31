@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir } from "node:fs/promises";
 import path from "node:path";
+import type { Moved } from "../../shared/bridge";
+import { nameOf } from "../../shared/links";
 import { type Marks, standingIn, typedIn, type Written, wroteIn } from "../../shared/written";
 import { readKept } from "../disk/kept";
 import { swapIn } from "../disk/swap";
 import type { LastSeen } from "./lastseen";
+import { moveEntry } from "./moves";
 import { readNote, saveNote } from "./notes";
 
 // THE MARKS, KEPT: what MY.UX wrote by itself into the files of a home, until the person accepts
@@ -17,6 +20,9 @@ type Kept = Record<string, Record<string, Marks>>;
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const areLines = (v: unknown) => Array.isArray(v) && v.every((l) => typeof l === "string");
+
+/** A note MY.UX mended links in: what it held, and what it holds now. */
+type Mended = { at: string; before: string; after: string };
 
 /** Marks as they are written; anything else is none. */
 function isMarks(v: unknown): v is Marks {
@@ -156,16 +162,49 @@ export function keepWritten(
         for (const p of paths) marks.delete(p);
       }),
 
-    /** A note or folder stands somewhere else now, and its marks with it. */
-    async moved(home: string, from: string, to: string) {
+    /** A note or folder stands somewhere else now, and its marks with it; and MY.UX mended links in these notes, all of them marked in one go. */
+    async moved(home: string, from: string, to: string, mended: readonly Mended[] = [], why = "") {
       void seen?.moved(home, from, to);
+      for (const { at, before, after } of mended) void seen?.wrote(home, at, before, after);
       await change(home, (marks) => {
         for (const [p, had] of [...marks]) {
           if (p !== from && !p.startsWith(`${from}/`)) continue;
           marks.delete(p);
           marks.set(to + p.slice(from.length), had);
         }
+        for (const { at, before, after } of mended)
+          put(marks, at, wroteIn(marks.get(at) ?? null, before, after, why));
       });
+    },
+
+    /**
+     * Moves or renames, as `moveEntry` does: the marks go along, and every note whose links were
+     * mended is marked. MY.UX closed meanwhile waits for all of it, `then` too: half of the links
+     * mended would leave the other half leading nowhere.
+     */
+    move(
+      home: string,
+      from: string,
+      to: string,
+      then?: (now: string) => Promise<unknown>,
+    ): Promise<Moved> {
+      return finish(this.moveNow(home, from, to, then));
+    },
+    async moveNow(
+      home: string,
+      from: string,
+      to: string,
+      then?: (now: string) => Promise<unknown>,
+    ): Promise<Moved> {
+      const [old, now] = [nameOf(from), nameOf(to)];
+      const mended: Mended[] = [];
+      const done = await moveEntry(home, from, to, (at, before, after) => {
+        mended.push({ at, before, after });
+      });
+      const why = old === now ? `${old} moved` : `${old} is now ${now}`;
+      await this.moved(home, from, done.path, mended, why);
+      await then?.(done.path);
+      return done;
     },
 
     /** A note, a folder or a brain is in the bin: nothing of it is left to accept. */

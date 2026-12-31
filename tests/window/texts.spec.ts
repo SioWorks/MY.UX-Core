@@ -142,6 +142,23 @@ test("in a note: the paragraph lit, or what is chosen; copied, and pasted where 
   await expect(lineOf(note, "from elsewhere")).toHaveCount(1);
   await page.keyboard.press("ControlOrMeta+z");
 
+  // Words chosen with the keys, and the key for the menu: those words are meant, not what was chosen
+  // before. The check has no such key; what it sends is what the browser sends then.
+  const enough = lineOf(note, "More then");
+  await enough.click();
+  await page.keyboard.press("Home");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowRight");
+  const box = await enough.boundingBox();
+  // Playwright's own `dispatchEvent` knows no place for this one
+  await enough.evaluate(
+    (line, at) =>
+      line.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...at })),
+    { clientX: (box?.x ?? 0) + 12, clientY: (box?.y ?? 0) + 9 },
+  );
+  await press(page, /^Copy/);
+  await expect.poll(() => copied(page)).toBe("More ");
+  await expect(menu(page)).toHaveCount(0);
+
   // Esc, a press beside it and any other key close it; the key still does its work.
   await ask(lineOf(note, "More then"));
   await page.keyboard.press("Escape");
@@ -244,7 +261,21 @@ test("Correct in a note: only the paragraph is sent, the words stand, one's own 
   await press(page, /^Correct/);
   await expect(note.locator(".cm-reading")).toHaveCount(1);
   await page.keyboard.type("w");
-  await expect(foot).toContainText("You went on writing there, so nothing was changed.");
+  await expect(foot).toContainText("You kept writing there, so nothing was changed.");
+  // the note away while it is read, and back: nothing reads any more, and nothing was changed
+  await now(app, { wait: 900 });
+  await ask(lineOf(note, "gramar"), 60);
+  await press(page, /^Correct/);
+  await expect(foot).toContainText("Reading");
+  await page.getByRole("button", { name: "MY.UX's own files" }).click();
+  await page.getByRole("button", { name: "README.md", exact: true }).click();
+  await expect(note).not.toContainText("gramar");
+  await page
+    .getByRole("navigation", { name: "Brains" })
+    .getByRole("button", { name: "Garden", exact: true })
+    .click();
+  await expect(note).toContainText("gramar");
+  await expect(foot).not.toContainText("Reading");
   await now(app, { wait: 0, status: 402 });
   await ask(lineOf(note, "More then"));
   await press(page, /^Correct/);
@@ -318,7 +349,7 @@ test("a part of a prompt; what was said, only copied; names, the search and a ke
   await expect(name).toHaveCount(0);
 
   // The search holds a line; a key goes in and never comes out; and its menu stays open meanwhile.
-  const search = page.getByRole("searchbox", { name: "Search the brains" });
+  const search = page.getByRole("searchbox", { name: "Search all brains" });
   await search.click({ button: "right" });
   await press(page, /^Paste/);
   await expect(search).toHaveValue("from elsewhere");

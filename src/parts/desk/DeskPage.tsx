@@ -8,6 +8,7 @@ import {
   type NoteEntry,
   nameOf,
   Panel,
+  type PartContext,
   type PartNotes,
   REFUSED,
   shortcutLabel,
@@ -33,10 +34,19 @@ import { Foundation, useFoundation } from "./Foundation";
 import { LinksPanel } from "./LinksPanel";
 import { MODES, NoteCard, OWN } from "./NoteCard";
 import { OwnList, OwnNote, useOwn } from "./Own";
-import { forgetFolders, openFolders, placeIn, reveal, useFoldersOpen, useScrolled } from "./place";
+import {
+  foldersKeyOf,
+  forgetFolders,
+  openFolders,
+  placeIn,
+  reveal,
+  useFoldersOpen,
+  useScrolled,
+} from "./place";
 import { NewBrain, Spine } from "./Spine";
 import { changedSince, useSeen } from "./seen";
 import { toward } from "./signs";
+import { useSteady } from "./steady";
 import { Tree } from "./Tree";
 import { brainOf, useBrains } from "./useBrains";
 import { opened, useOpenNote } from "./useOpenNote";
@@ -65,10 +75,11 @@ const isOwn = (place: WrittenPlace, wrote: Written | undefined) =>
 export function DeskPage() {
   const { notes, home } = usePart();
   if (!notes) return <p role="alert">The Desk was not given the notes.</p>;
-  return <Desk notes={notes} home={home.name} homeKey={home.key} />;
+  return <Desk notes={notes} home={home} />;
 }
 
-function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKey: string }) {
+function Desk({ notes, home }: { notes: PartNotes; home: PartContext["home"] }) {
+  const homeKey = home.key;
   const { brains, brain, setBrain, entries, listed, all, counts, loadBrains, loadTree } = useBrains(
     notes,
     homeKey,
@@ -117,8 +128,13 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
   const closeFileMenu = useCallback(() => setFileMenu(null), []);
   const [deleting, setDeleting] = useState<string | null>(null);
   /** Where a brain's open folders are kept, on this computer. */
-  const foldersKey = useCallback((name: string) => `myux.desk.folders:${home}:${name}`, [home]);
+  const foldersKey = useCallback((name: string) => foldersKeyOf(home, name), [home]);
   const foldersNow = useFoldersOpen(foldersKey(brain ?? ""));
+  /** Of the brain that is shown: one opened meanwhile keeps its own. */
+  const keepFolders = useCallback(
+    (next: ReadonlySet<string>) => openFolders(foldersKey(brain ?? ""), next),
+    [foldersKey, brain],
+  );
   const { written, load: loadWritten } = useWritten(notes);
   const note = useOpenNote({
     notes,
@@ -172,7 +188,7 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
         setSaid(REFUSED[saved.reason]);
         return null;
       }
-      markSeen([holder]);
+      void sawOwn([holder]);
       void loadWritten();
       return saved.value.version;
     };
@@ -182,12 +198,19 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
       return;
     }
     const { text, version } = read.value;
-    const gone = `${nameOf(file.path)} asked for no more`;
+    const gone = `${nameOf(file.path)} is no longer pulled in`;
     const now = await write(withoutImport(text, holder, file.path), version, gone);
     if (!now) return;
-    setSaid(`${nameOf(holder)}.md no longer asks for ${nameOf(file.path)}.md.`, true, () => {
+    setSaid(`${nameOf(holder)}.md no longer pulls in  ${nameOf(file.path)}.md.`, true, () => {
       void write(text, now).then((back) => back && setSaid(null));
     });
+  }
+
+  /** Notes MY.UX wrote in are seen as they stand; one that somebody else changed too, and nobody opened since, keeps its dot. */
+  async function sawOwn(paths: string[]) {
+    const r = await notes.differs(paths);
+    const theirs = (r.ok ? r.value : []).filter((d) => d.made || d.changed.length);
+    markSeen(paths.filter((p) => !theirs.some((d) => d.path === p)));
   }
 
   /** Accepts what MY.UX wrote into the open file, or into every file: the marks go, the files stay as they are. */
@@ -197,7 +220,7 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
       setSaid(REFUSED[r.reason]);
       return;
     }
-    markSeen(paths);
+    await sawOwn(paths);
     await loadWritten();
   }
 
@@ -269,9 +292,9 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
     keepSeen((n) => {
       const next: Record<string, number> = {};
       for (const [p, when] of Object.entries(n)) next[map(p)] = when;
-      for (const p of done.notes) next[p] = Date.now();
       return next;
     });
+    if (done.notes.length) void sawOwn(done.notes);
     const cur = openRef.current;
     if (cur) {
       const now = map(cur.path);
@@ -338,6 +361,11 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
   }
   const chooseRef = useRef(choose);
   chooseRef.current = choose;
+  // for the lists beside the note, which stand still while it is written
+  const onChoose = useSteady(choose);
+  const onMade = useSteady((path: string, kind: NoteEntry["kind"]) => void afterMade(path, kind));
+  const onMoved = useSteady(afterMove);
+  const onBinned = useSteady(afterBin);
 
   // A note another part asked the Desk to show — the logs' "Open in the Desk": opened, in its brain, at its line.
   const asked = useNoteAsked();
@@ -376,7 +404,9 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
   }, [placeAsked]);
 
   // At a start of MY.UX the note that was open is opened again, unless one is asked for or it is gone.
-  const askedFirst = useRef(asked !== null && "path" in asked);
+  const askedFirst = useRef(
+    (asked !== null && "path" in asked) || /^(?:note|line):/.test(placeAsked?.place ?? ""),
+  );
   useEffect(() => {
     const { note } = placeIn(homeKey);
     if (openRef.current || askedFirst.current || !note) return;
@@ -434,6 +464,17 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
     return shownOwn?.told?.(open?.saved ?? "", places) ?? toldLines(places);
   }, [open?.saved, changed, shownOwn]);
   const ownFile = myuxFiles?.files.find((f) => f.name === ownName);
+  /** What the Desk says: in the side, or under the note while the side is folded. */
+  const saying = said && (
+    <p role="status" className={`desk-said${said.good ? " good" : ""}`}>
+      {said.text}
+      {said.undo && (
+        <button type="button" className="desk-said-undo" onClick={said.undo}>
+          Undo
+        </button>
+      )}
+    </p>
+  );
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a right-click on a file anywhere on the Desk; in the tree the row's ⋯ gives the keys the same
     <div
@@ -484,6 +525,7 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
         {!folded.left && ownShown && myuxFiles && (
           <div className="desk-column">
             <OwnList own={myuxFiles} current={ownName} onOpen={setOwnName} />
+            {saying}
           </div>
         )}
         {!folded.left && !(ownShown && myuxFiles) && (
@@ -508,7 +550,7 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
                 onMake={setMaking}
                 folders={folders}
                 opened={foldersNow}
-                onFolders={(next) => openFolders(foldersKey(brain), next)}
+                onFolders={keepFolders}
                 onMore={(at) => setBrainMenu({ brain, ...at })}
               />
             ) : (
@@ -575,32 +617,23 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
                     notes={notes}
                     brain={brain}
                     opened={foldersNow}
-                    onOpened={(next) => openFolders(foldersKey(brain), next)}
+                    onOpened={keepFolders}
                     entries={entries}
                     current={openPath}
                     isMarked={isMarked}
                     written={written}
                     rowOf={rowOf}
                     mayChange={mayChange}
-                    onOpen={(path) => choose(path)}
-                    onMade={(path, kind) => void afterMade(path, kind)}
-                    onMoved={afterMove}
-                    onBinned={afterBin}
+                    onOpen={onChoose}
+                    onMade={onMade}
+                    onMoved={onMoved}
+                    onBinned={onBinned}
                     say={setSaid}
                   />
                 )
               )}
             </div>
-            {said && (
-              <p role="status" className={`desk-said${said.good ? " good" : ""}`}>
-                {said.text}
-                {said.undo && (
-                  <button type="button" className="desk-said-undo" onClick={said.undo}>
-                    Undo
-                  </button>
-                )}
-              </p>
-            )}
+            {saying}
           </div>
         )}
       </Panel>
@@ -677,13 +710,14 @@ function Desk({ notes, home, homeKey }: { notes: PartNotes; home: string; homeKe
             text={open.text}
             all={all}
             imports={isFoundation}
-            onOpen={choose}
+            onOpen={onChoose}
             onFold={() => fold("right", true)}
           />
         </div>
       ) : (
         <div />
       )}
+      {folded.left && saying}
       {brainMenu && (
         <Menu
           of={`the brain ${brainMenu.brain}`}

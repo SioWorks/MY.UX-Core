@@ -1,4 +1,4 @@
-import { type Jump, Pill, type ToldChange, useColoured } from "@myux/kit";
+import { type Jump, Pill, type ToldChange, useColoured, wordsIn } from "@myux/kit";
 import {
   type CSSProperties,
   useCallback,
@@ -8,11 +8,12 @@ import {
   useRef,
   useState,
 } from "react";
+import { firstInTurns } from "./changed";
 import { tint } from "./colour";
 import { useInfo } from "./info";
 import { PromptField } from "./PromptField";
 import { made, notTaken, seen, way } from "./place";
-import { lastWritten, logKey, parseLog, trimBlank, wordsIn } from "./read";
+import { lastWritten, logKey, parseLog, trimBlank } from "./read";
 import { Sheet } from "./Sheet";
 import { Start } from "./Start";
 import { HIDES, openTurn, writePrompt } from "./write";
@@ -40,7 +41,9 @@ export function LogHead({ path, text }: { path: string; text: string }) {
           {[info.date, info.model].filter(Boolean).join(" · ")}
         </small>
       </div>
-      {info.finished ? <Pill tone="good">Finished</Pill> : <Pill tone="now">Ongoing</Pill>}
+      {info.finished !== null && (
+        <Pill tone={info.finished ? "good" : "now"}>{info.finished ? "Finished" : "Ongoing"}</Pill>
+      )}
     </div>
   );
 }
@@ -64,8 +67,8 @@ export function LogView({
   const { turns, front } = useMemo(() => parseLog(text), [text]);
   const own = Boolean(front.read);
   const last = lastWritten(turns);
-  // a finished log, or one put away, is read and no longer written
-  const next = info.finished || info.archived ? null : openTurn(turns);
+  // a finished log, or one put away, is read and no longer written; nor is one before that is known
+  const next = info.finished !== false || info.archived ? null : openTurn(turns);
   const justMade = made.use();
   const sheet = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
@@ -100,8 +103,8 @@ export function LogView({
   useLayoutEffect(() => {
     if (placed.current) return;
     placed.current = true;
-    const [first] = changed ?? [];
-    if (first && !jump) goToLine(first.line);
+    const first = firstInTurns(turns, changed ?? []);
+    if (first !== null && !jump) goToLine(first);
     else go(last, false);
   }, [go, last]);
 

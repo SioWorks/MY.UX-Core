@@ -38,6 +38,7 @@ type Around = {
 export function keepUpdating({ folder, version, workshop, git, env = process.env }: Around) {
   let newest: Newest | null = null;
   let wanted = false;
+  let asked = false;
   /** Asked twice at once, GitHub is asked once. */
   let asking: Promise<Newest | NotAsked> | null = null;
 
@@ -102,6 +103,8 @@ export function keepUpdating({ folder, version, workshop, git, env = process.env
   return {
     /** This MY.UX; and what became of an update, told by the starter. */
     async here(): Promise<Here> {
+      const first = !asked;
+      asked = true;
       const told = toldIn(env.MYUX_TOLD);
       const brought =
         told && "from" in told
@@ -111,7 +114,7 @@ export function keepUpdating({ folder, version, workshop, git, env = process.env
               version,
             )
           : [];
-      return { version, workshop, told, brought };
+      return { version, workshop, told, first, brought };
     },
 
     /** Asks GitHub for the newest version. */

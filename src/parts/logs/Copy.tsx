@@ -30,7 +30,7 @@ export function Copy({ text }: { text: string }) {
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
         {copied ? SIGNS.done : SIGNS.copy}
       </svg>
-      {copied === null ? "Copy" : copied ? "Copied" : "Not copied"}
+      {copied === null ? "Copy" : copied ? "Copied" : "Couldn't copy"}
     </button>
   );
 }

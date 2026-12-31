@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
   existsSync,
   lstatSync,
@@ -78,7 +79,7 @@ const kind = (page: Page, name: string) =>
     .getByRole("navigation", { name: "Kinds" })
     .getByRole("button", { name: new RegExp(`^${name}`) });
 const field = (page: Page) => page.getByRole("textbox", { name: "Paste its link" });
-const word = (page: Page) => page.getByRole("textbox", { name: "or find one" });
+const word = (page: Page) => page.getByRole("textbox", { name: "or search for one" });
 /** A text pasted. The person's own clipboard is not touched: the field is only told of it. */
 const paste = (into: Locator, text: string) =>
   into.evaluate((field, text) => {
@@ -184,7 +185,7 @@ test("found by a word, looked at before it is in, two of its parts taken and hel
   await word(page).fill("meadow");
   await expect(list(page).locator(".toolbox-hit")).toContainText("not reviewed");
   await page.keyboard.press("Enter");
-  await expect(words(page)).toContainText("Nobody reviewed it");
+  await expect(words(page)).toContainText("nobody reviewed it.");
   await expect(words(page)).toContainText("1 skill, 4 words at every start.");
   await word(page).fill("nurs");
   await expect(list(page).locator(".toolbox-hit")).toHaveCount(1);
@@ -194,12 +195,12 @@ test("found by a word, looked at before it is in, two of its parts taken and hel
 
   // What is to be known of it, before anything of it is in the home.
   const facts = words(page).locator(".toolbox-facts");
-  await expect(facts).toContainText("Reviewed by Anthropic in just this state");
+  await expect(facts).toContainText("Anthropic reviewed exactly this version.");
   await expect(facts).toContainText("MIT. You may use it and change it.");
   await expect(facts).toContainText("3 skills, 6 words at every start if you take them all.");
-  await expect(facts).toContainText("1 program beside its skills");
+  await expect(facts).toContainText("1 program next to its skills");
   await expect(facts).toContainText("It would run 1 program by itself. MY.UX leaves it out.");
-  await expect(facts).toContainText("One text has a program run as soon as an AI opens it.");
+  await expect(facts).toContainText("One text runs a program as soon as an AI opens it.");
   await expect(facts).toContainText("One text hides something");
   expect(existsSync(at())).toBe(false);
   await settled(page);
@@ -218,7 +219,8 @@ test("found by a word, looked at before it is in, two of its parts taken and hel
   await choose(page, "mulch").click();
   await choose(page, "prune").click();
   await choose(page, "/repot").click();
-  await expect(its.locator(".toolbox-take")).toContainText("4 words at every start");
+  // the line of a command is read at every start as well
+  await expect(its.locator(".toolbox-take")).toContainText("5 words at every start");
   await its.getByRole("button", { name: "Take these two" }).click();
 
   // In the home, only that, and nothing that runs by itself; Claude finds it by one shortcut.
@@ -249,12 +251,25 @@ test("found by a word, looked at before it is in, two of its parts taken and hel
   await part.click();
   await expect(part).toBeChecked();
   expect(existsSync(at("nursery", "skills", "graft", "SKILL.md"))).toBe(true);
+  // the same with the keyboard, which keeps its place: pressed again, and on to the row under it
+  await part.focus();
+  await page.keyboard.press("Space");
+  await expect(part).not.toBeChecked();
+  await expect(part).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(part).toBeChecked();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    list(page)
+      .getByRole("heading")
+      .getByRole("button", { name: /^Garden tools/ }),
+  ).toBeFocused();
 
   // Among the plugins: from where, since when, its switch; more of it, what was taken chosen again.
   await kind(page, "Plugins").click();
   await row(list(page, "Plugins"), "Nursery").getByRole("button", { name: "Nursery" }).click();
   await expect(words(page)).toContainText(
-    "From someone/nursery on GitHub, held as it was when you took it today.",
+    "From someone/nursery on GitHub, kept the way it was when you took it today.",
   );
   await expect(words(page)).toContainText("You took 1 skill and 1 command.");
   const on = words(page).getByRole("switch", { name: "Nursery, on for Claude" });
@@ -270,20 +285,20 @@ test("found by a word, looked at before it is in, two of its parts taken and hel
     .poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened))
     .toEqual([`https://github.com/someone/nursery/tree/${commit}/nursery`]);
   await words(page).getByRole("button", { name: "Take more of it" }).click();
-  await expect(facts).toContainText("It is in your home already");
+  await expect(facts).toContainText("It's already in your home");
   await expect(choose(page, "graft")).toBeChecked();
   await choose(page, "mulch").click();
-  await inside(page, "Nursery").getByRole("button", { name: "Take it anew" }).click();
+  await inside(page, "Nursery").getByRole("button", { name: "Take it again" }).click();
   await expect.poll(() => readdirSync(at("nursery", "skills")).sort()).toEqual(["graft", "mulch"]);
   // the one before is in the bin, and what was off stays off
   expect(readdirSync(path.join(root, "bin"))).toEqual(["0-nursery"]);
   await expect(on).not.toBeChecked();
 
   // Out of the home: asked first, then into the bin.
-  await words(page).getByRole("button", { name: "Take it out of my home" }).click();
+  await words(page).getByRole("button", { name: "Remove it from my home" }).click();
   await page.getByRole("button", { name: "Keep it" }).click();
-  await words(page).getByRole("button", { name: "Take it out of my home" }).click();
-  await page.getByRole("button", { name: "Into the bin" }).click();
+  await words(page).getByRole("button", { name: "Remove it from my home" }).click();
+  await page.getByRole("button", { name: "Move to bin" }).click();
   await expect(row(list(page, "Plugins"), "Nursery")).toHaveCount(0);
   expect(await named(page)).toEqual([]);
   expect(readdirSync(at())).toEqual([]);
@@ -303,7 +318,16 @@ test("by a link: a repository with several, one Claude has already, and one that
     "tools/skills/dig/SKILL.md": skillText("dig", "Digs."),
     "seeds/skills/sow/SKILL.md": skillText("sow", "Sows."),
   });
-  const { app, page } = await ready(null);
+  github.put("someone/broom", {
+    ".mcp.json": JSON.stringify({ mcpServers: { dust: { command: "node", args: ["dust.mjs"] } } }),
+    "commands/sweep.md": skillText("", "Sweeps."),
+  });
+  github.put("someone/meadow", {
+    "skills/mow/SKILL.md": skillText("mow", "Mows."),
+    // large enough to be held back on its way
+    "meadow.bin": randomBytes(400_000),
+  });
+  const { app, page, places } = await ready(null);
   await list(page).getByRole("button", { name: "+ Add a skill" }).click();
   // the link is what one is asked for first; there is nothing to search in, and so no field for it
   await expect(field(page)).toBeFocused();
@@ -312,7 +336,7 @@ test("by a link: a repository with several, one Claude has already, and one that
   await page.screenshot(picture("add"));
   await field(page).fill("just words");
   await list(page).getByRole("button", { name: "Look" }).click();
-  await expect(words(page)).toContainText("That is not a link to a repository on GitHub.");
+  await expect(words(page)).toContainText("That isn't a link to a repository on GitHub.");
 
   // pasted, it is looked at at once
   await paste(field(page), " https://github.com/someone/garden\n");
@@ -321,23 +345,59 @@ test("by a link: a repository with several, one Claude has already, and one that
   await expect(several.getByRole("listitem")).toHaveText(["garden-tools", "seeds"]);
   await row(several, "garden-tools").getByRole("button").click();
   const facts = words(page).locator(".toolbox-facts");
-  await expect(facts).toContainText("Garden tools is on in Claude already.");
-  await expect(facts).toContainText("Nobody reviewed it");
-  await expect(facts).toContainText("No licence. Its maker has not said");
+  await expect(facts).toContainText("Garden tools is already on in Claude.");
+  await expect(facts).toContainText("nobody reviewed it.");
+  await expect(facts).toContainText("No licence. The maker hasn't said");
   // a single thing is chosen already
   await expect(choose(page, "dig")).toBeChecked();
 
   await field(page).fill("someone/gone");
   await page.keyboard.press("Enter");
-  await expect(words(page)).toContainText("GitHub shows this computer no such repository.");
+  await expect(words(page)).toContainText("GitHub doesn't show this repository to your computer.");
   // straight into one of them, by the folder in the link
   await field(page).fill("https://github.com/someone/garden/tree/main/seeds/skills/sow");
   await page.keyboard.press("Enter");
   await expect(choose(page, "sow")).toBeChecked();
   // that one skill came with a plugin already
-  await expect(facts).toContainText("Seeds is on in Claude already.");
+  await expect(facts).toContainText("Seeds is already on in Claude.");
   await inside(page, "Sow").getByRole("button", { name: "Take it" }).click();
   await expect(words(page)).toContainText("borrowed/sow/skills/sow");
   expect(readdirSync(at("sow", "skills", "sow"))).toEqual(["SKILL.md"]);
+
+  // One that is on its way while I go elsewhere and come back: it arrives all the same.
+  const rail = page.getByRole("navigation", { name: "MY.UX" });
+  await list(page).getByRole("button", { name: "+ Add a skill" }).click();
+  github.now.hold = true;
+  await paste(field(page), "https://github.com/someone/meadow");
+  await expect(page.getByRole("button", { name: "Looking…" })).toBeVisible();
+  await rail.getByRole("button", { name: /^Modules/ }).click();
+  await expect(field(page)).toHaveCount(0);
+  await rail.getByRole("button", { name: "Toolbox" }).click();
+  await page.mouse.move(640, 815);
+  await expect(field(page)).toHaveValue("github.com/someone/meadow");
+  await expect(page.getByRole("button", { name: "Looking…" })).toBeVisible();
+  github.letGo();
+  await expect(choose(page, "mow")).toBeChecked();
+
+  // One without a skill, and with a connector that starts a program here: told before it is taken.
+  await field(page).fill("https://github.com/someone/broom");
+  await page.keyboard.press("Enter");
+  await expect(facts).toContainText("One connector starts a program on this computer.");
+  await expect(facts).toContainText("node dust.mjs");
+  await expect(facts).not.toContainText("Nothing in it runs by itself.");
+  await settled(page);
+  await page.screenshot(picture("starts"));
+  await choose(page, "/sweep").click();
+  await inside(page, "Broom").getByRole("button", { name: "Take it" }).click();
+  await expect(words(page)).toContainText("You took 1 command.");
+  // Codex is given skills alone: there is a switch for it only where there is one
+  mkdirSync(path.join(places, ".codex"));
+  await page.getByRole("button", { name: "Refresh" }).click();
+  const plugins = list(page, "Plugins");
+  await expect(plugins.getByRole("switch", { name: "Sow, on for Codex and Gemini" })).toBeVisible();
+  await expect(plugins.getByRole("switch", { name: "Broom, on for Claude" })).toBeChecked();
+  await expect(plugins.getByRole("switch", { name: "Broom, on for Codex and Gemini" })).toHaveCount(
+    0,
+  );
   await closed(app);
 });

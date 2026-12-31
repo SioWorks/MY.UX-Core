@@ -1,6 +1,6 @@
 import path from "node:path";
 import { app } from "electron";
-import { CHANNEL } from "../../shared/bridge";
+import { CHANNEL, type Change, MARK } from "../../shared/bridge";
 import { clearAside } from "../github/fetching";
 import { readyHome } from "../home/home";
 import { WANTS_UPDATE } from "../itself/updating";
@@ -24,11 +24,17 @@ export function openBridge(): void {
   const seen = keepLastSeen(path.join(kept, "last-seen"));
   const written = keepWritten(path.join(kept, "written.json"), seen);
 
+  /** The person's choices are told apart: nothing in the brains is to be read anew for them. A change nobody can name is told to all. */
+  function tellChange(change: Change): void {
+    if (change.path !== MARK) tellWindows(CHANNEL.changed, change);
+    if (change.path === MARK || !change.path) tellWindows(CHANNEL.choicesChanged, null);
+  }
+
   /** The home that is open is watched, and its notes are met; with none, nothing is. */
   async function watchIt(): Promise<void> {
     const home = await readyHome();
     if (!home) return stopWatching();
-    watchHome(home, (change) => tellWindows(CHANNEL.changed, change));
+    watchHome(home, tellChange);
     void seen.meet(home);
     // what a start that ended badly left half fetched
     await clearAside(home).catch(aside);
@@ -38,7 +44,7 @@ export function openBridge(): void {
   const github = answerGitHub();
   answerHome({ shown: updating.up, changed: watchIt, leaving: github.endWork });
   answerNotes(written, seen);
-  const skills = answerSkills(seen);
+  const skills = answerSkills(seen, path.join(kept, "news.json"));
   answerAi(path.join(kept, "keys.json"), github.words, skills.look);
 
   // MY.UX closed while a repository comes, or gets its newest: git is ended first, what it brought of
@@ -61,5 +67,5 @@ export function openBridge(): void {
     void github.endWork().finally(() => app.quit());
   });
 
-  void watchIt();
+  void watchIt().catch(aside);
 }

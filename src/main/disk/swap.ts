@@ -1,10 +1,10 @@
-import { rename, rm, writeFile } from "node:fs/promises";
+import { chmod, rename, rm, stat, writeFile } from "node:fs/promises";
 
 // A FILE WRITTEN IN WHOLE: written beside itself, then swapped in by one rename,
 // so a reader never meets half a file. On Windows a file just written may be
 // held for a moment — by a virus scanner, the search indexer, another reader —
 // and the swap is refused; it is tried again, a little later each time, for
-// about two and a half seconds. Nowhere else.
+// about two and a half seconds. Nowhere else. Who may read and write the file stays as it was.
 
 const HELD = new Set(["EPERM", "EACCES", "EBUSY"]);
 
@@ -57,8 +57,15 @@ export async function swapIn(
   bytes: string | Uint8Array,
   ways: Ways = {},
 ): Promise<void> {
+  // Windows keeps the rights elsewhere, and takes them from the folder
+  const windows = (ways.platform ?? process.platform) === "win32";
+  const had = windows ? null : await stat(file).catch(() => null);
+  const mode = had ? had.mode & 0o777 : undefined;
   try {
-    await writeFile(aside, bytes, { flag: "wx" });
+    // made no more open than it will be, for not a moment
+    await writeFile(aside, bytes, { flag: "wx", mode });
+    // the computer takes from a new file what it gives nobody; a disk that knows no rights has none to keep
+    if (mode !== undefined) await chmod(aside, mode).catch(() => undefined);
     await moveHeld(aside, file, ways);
   } catch (error) {
     await rm(aside, { force: true });

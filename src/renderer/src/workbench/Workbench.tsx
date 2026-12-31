@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { type ComponentType, memo, useCallback, useMemo, useState } from "react";
 import { ColoursReact } from "../../../kit/eight";
 import { OrderReact } from "../../../kit/order";
 import {
@@ -8,8 +8,9 @@ import {
   NotesAddedReact,
   PartReact,
 } from "../../../kit/part";
+import { useDay, useGreeting } from "../bar/clock";
 import type { Opened } from "../bar/pointer";
-import { PageHead, useGreeting } from "../bar/TopBar";
+import { PageHead } from "../bar/TopBar";
 import { useArranging } from "../deck/useArranging";
 import { Modules } from "../modules/Modules";
 import { PartFrame } from "../plug/PartFrame";
@@ -17,7 +18,7 @@ import { TextMenu } from "../TextMenu";
 import { Bar } from "./Bar";
 import { useChoices } from "./useChoices";
 import { useKeys } from "./useKeys";
-import { useLook } from "./useLook";
+import { useLaidMode, useLook } from "./useLook";
 import { FITTING, firstPage, NOTHING, PARTS, useParts, type Where } from "./useParts";
 
 // THE WORKBENCH: the shell with a home. It holds where one is — the deck, a part's page, the modules —
@@ -32,6 +33,14 @@ function moving(change: () => void): void {
   else change();
 }
 
+/**
+ * A part's page. What it is handed reaches it by itself; `since` is what else it may have read while it
+ * was drawn, the day and light or dark. For nothing else is it drawn again: not for a menu over it.
+ */
+const PageOf = memo(function PageOf({ Page }: { Page: ComponentType; since: string }) {
+  return <Page />;
+});
+
 export function Workbench({ home, path, shown }: { home: string; path: string; shown: string }) {
   const [where, setWhere] = useState<Where>({ to: "deck" });
   /** The menu of the bar that is open; wherever one goes, it closes. */
@@ -44,6 +53,7 @@ export function Workbench({ home, path, shown }: { home: string; path: string; s
     moving(() => setWhere(next));
   }, []);
   const greeting = useGreeting();
+  const since = `${useDay()} ${useLaidMode()}`;
 
   const {
     choices,
@@ -73,7 +83,7 @@ export function Workbench({ home, path, shown }: { home: string; path: string; s
   });
   const { on, shows, contexts, added, switchOff, noteAsked, askNote } = parts;
   const { tray, page: deckPage } = useArranging({
-    parts,
+    parts: { ...parts, since },
     deck: choices?.deck,
     onDeck: useCallback((deck) => void chooseDeck(deck), [chooseDeck]),
     arranging,
@@ -101,7 +111,7 @@ export function Workbench({ home, path, shown }: { home: string; path: string; s
                 className="shell-picture"
                 aria-hidden="true"
                 style={{
-                  backgroundImage: `url("${pictured.url}")`,
+                  backgroundImage: pictured.behind,
                   filter: `blur(${choices.look.soft * 24}px)`,
                 }}
               />
@@ -130,7 +140,7 @@ export function Workbench({ home, path, shown }: { home: string; path: string; s
               parts={parts}
               look={look}
               keys={keys}
-              onModel={(use, model) => void chooseModel(use, model)}
+              onModel={chooseModel}
             />
             <div className="shell-page">
               {where.to === "deck" &&
@@ -160,7 +170,7 @@ export function Workbench({ home, path, shown }: { home: string; path: string; s
                         <AskedReact.Provider value={where.asked ?? null}>
                           <NoteAskedReact.Provider value={noteAsked}>
                             <NotesAddedReact.Provider value={current === shows ? added : NOTHING}>
-                              <page.Page />
+                              <PageOf Page={page.Page} since={since} />
                             </NotesAddedReact.Provider>
                           </NoteAskedReact.Provider>
                         </AskedReact.Provider>
@@ -175,6 +185,7 @@ export function Workbench({ home, path, shown }: { home: string; path: string; s
                   parts={PARTS}
                   choices={choices}
                   first={where.id}
+                  at={where.at}
                   onSwitch={(id, to) => void switchPart(id, to)}
                   onAdded={addModule}
                   onShow={

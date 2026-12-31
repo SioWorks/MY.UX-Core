@@ -133,7 +133,8 @@ export function askProgram(
     });
     running.on("close", (code) => {
       signal?.removeEventListener("abort", stop);
-      done({ code, out, said });
+      // ended from here, it has no number of its own: Windows gives it one all the same
+      done({ code: signal?.aborted && code !== 0 ? null : code, out, said });
     });
   });
 }

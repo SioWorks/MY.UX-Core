@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { lstat, mkdir, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import type { Differs, Looked } from "../../shared/bridge";
 import { changedIn } from "../../shared/changed";
 import { linesOf, wroteIn } from "../../shared/written";
-import { textOf } from "../disk/guard";
+import { isThere, textOf } from "../disk/guard";
 import { moveHeld, swapIn } from "../disk/swap";
 import { allNotes, readNote } from "./notes";
 
@@ -25,11 +25,6 @@ const RENAMED = 0.5;
 const AT_ONCE = 8;
 
 const isNote = (name: string) => name.toLowerCase().endsWith(".md");
-const isThere = (full: string) =>
-  lstat(full).then(
-    () => true,
-    () => false,
-  );
 
 /** How many lines two texts share, as a share of the longer one. */
 function shared(a: string, b: string): number {
@@ -107,7 +102,7 @@ export function keepLastSeen(folder: string, tell: (error: unknown) => void = co
   /** A home opened: met for the first time, all its notes are copied. */
   async function meet(home: string): Promise<void> {
     if (await isThere(metAt(home))) return tidy(home);
-    const notes = await allNotes(home);
+    const notes = [...(await allNotes(home))];
     const next = async (): Promise<void> => {
       for (let at = notes.pop(); at !== undefined; at = notes.pop()) {
         // one that is no text, or too large, is not shown by MY.UX either
@@ -121,13 +116,28 @@ export function keepLastSeen(folder: string, tell: (error: unknown) => void = co
     await write(home, { home });
   }
 
+  /** The copies whose note is gone, by brain: each brain is looked through once, however many of its notes are asked about. */
+  type Gone = (top: string) => Promise<string[]>;
+  function goneIn(home: string): Gone {
+    const known = new Map<string, Promise<string[]>>();
+    const look = async (top: string) => {
+      const all = await copies(home, top);
+      const there = await Promise.all(all.map((at) => isThere(noteOf(home, at))));
+      return all.filter((_, i) => !there[i]);
+    };
+    return (top) => {
+      const had = known.get(top) ?? look(top);
+      known.set(top, had);
+      return had;
+    };
+  }
+
   /** A note without a copy may be one renamed elsewhere: the copy whose note is gone, most like it, and where it lies. */
-  async function likest(home: string, at: string, text: string) {
+  async function likest(home: string, at: string, text: string, gone = goneIn(home)) {
     const top = at.split("/").slice(0, 2).join("/");
     if (!at.includes("/")) return null;
     let best: { from: string; was: string; share: number } | null = null;
-    for (const from of await copies(home, top)) {
-      if (await isThere(noteOf(home, from))) continue;
+    for (const from of await gone(top)) {
       const was = await copied(home, from);
       const share = was === null ? 0 : shared(was, text);
       if (was !== null && share >= RENAMED && share > (best?.share ?? 0))
@@ -181,15 +191,23 @@ export function keepLastSeen(folder: string, tell: (error: unknown) => void = co
       return { ...note, was };
     },
 
-    /** How a note differs from how it was last seen, for a list that names it: nothing counts as seen by it. */
-    async differs(home: string, at: string): Promise<Differs> {
-      const { text } = await readNote(home, at);
-      const was = await next(
-        async () => (await copied(home, at)) ?? (await likest(home, at, text))?.was ?? null,
-        text,
-      );
-      const places = was === null ? [] : (wroteIn(null, was, text, "")?.places ?? []);
-      return { path: at, made: was === null, changed: changedIn(text, places) };
+    /** How notes differ from how they were last seen, for a list that names them: nothing counts as seen by it. One that went meanwhile, or cannot be read, is left out; the others are told. */
+    async differs(home: string, paths: readonly string[]): Promise<Differs[]> {
+      const gone = goneIn(home);
+      const out: Differs[] = [];
+      for (const at of paths) {
+        const note = await readNote(home, at).catch(() => null);
+        if (!note) continue;
+        const { text } = note;
+        // each in a turn of its own: a note opened meanwhile waits for one of them, not for all
+        const was = await next(
+          async () => (await copied(home, at)) ?? (await likest(home, at, text, gone))?.was ?? null,
+          text,
+        );
+        const places = was === null ? [] : (wroteIn(null, was, text, "")?.places ?? []);
+        out.push({ path: at, made: was === null, changed: changedIn(text, places) });
+      }
+      return out;
     },
 
     /** The person saved it: that is how they know it. */

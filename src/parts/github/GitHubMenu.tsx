@@ -1,6 +1,13 @@
-import { Button, Count, Entry, Heading, HOME_ITSELF, type Repository, usePart } from "@myux/kit";
-import { useAbout, useRepositories, useStanding, useWaiting } from "./repositories";
-import { allThatWaits, followedNow, some } from "./words";
+import { Button, Count, Entry, Heading, usePart } from "@myux/kit";
+import {
+  inTheirOrder,
+  type Listed,
+  useAbout,
+  useRepositories,
+  useStanding,
+  useWaiting,
+} from "./repositories";
+import { allThatWaits, followedNow, NOTHING_HERE, some } from "./words";
 
 // GITHUB'S MENU, at its place in the bar: every repository with what waits in it, a press leads to
 // it on the page; and the way to add one. Beside its name, in how many of them something waits.
@@ -8,15 +15,7 @@ import { allThatWaits, followedNow, some } from "./words";
 /** How many repositories it names. */
 const MOST = 5;
 
-function One({
-  repository,
-  title,
-  round,
-}: {
-  repository: Repository;
-  title: string;
-  round: number;
-}) {
+function One({ repository, round }: { repository: Listed; round: number }) {
   const { open } = usePart();
   const { standing } = useStanding(repository.name, repository.here, round);
   const { about } = useAbout(repository.name, true, round, standing);
@@ -28,12 +27,12 @@ function One({
         repository.followed
           ? ((about && followedNow(about).state) ?? "followed")
           : repository.here
-            ? (waits ?? (standing && "nothing waits"))
+            ? (waits ?? (standing && (about ? "nothing waiting" : NOTHING_HERE)))
             : "not on this computer"
       }
       onClick={() => open(undefined, `repository:${repository.name}`)}
     >
-      {title}
+      {repository.title}
     </Entry>
   );
 }
@@ -42,25 +41,14 @@ export function GitHubMenu() {
   const { open } = usePart();
   const { now, round } = useRepositories();
   if (!now) return null;
-  const itself = now.home;
-  const added = now.repositories.toReversed();
-  const all = [
-    ...(itself ? [{ name: HOME_ITSELF, link: itself.link, here: true, followed: false }] : []),
-    ...added.filter((p) => !p.followed),
-    ...added.filter((p) => p.followed),
-  ];
+  const all = inTheirOrder(now);
   return (
     <>
       <Heading action={<Button onClick={() => open(undefined, "add")}>+ Add from GitHub</Button>}>
         Repositories
       </Heading>
       {all.slice(0, MOST).map((repository) => (
-        <One
-          key={repository.name}
-          repository={repository}
-          title={repository.name === HOME_ITSELF ? (itself?.name ?? "") : repository.name}
-          round={round}
-        />
+        <One key={repository.name} repository={repository} round={round} />
       ))}
       {all.length > MOST && <Entry onClick={() => open()}>and {all.length - MOST} more</Entry>}
     </>
@@ -73,7 +61,7 @@ export function GitHubBadge() {
   return waiting?.where ? <Count key={waiting.where}>{waiting.where}</Count> : null;
 }
 
-/** The same in a few words. */
+/** The same in a few words, and no more than git here knows: a check may have failed, or a pull request wait. */
 export function GitHubNow() {
   const waiting = useWaiting();
   if (!waiting) return null;
@@ -83,5 +71,5 @@ export function GitHubNow() {
     commits && `${commits.toLocaleString()} to push`,
     fresh && "new on GitHub",
   ].filter(Boolean);
-  return words.join(", ") || "nothing waits";
+  return words.join(", ") || NOTHING_HERE;
 }

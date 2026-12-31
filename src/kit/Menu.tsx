@@ -46,9 +46,19 @@ export function Menu<A extends string>({
   quiet?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  // the first action has the keys once the menu opens, and only then
+  // the first action has the keys once the menu opens, and only then; closed, what had them before
+  // has them again, unless something else took them: a name to be typed, what was pressed beside it
   useEffect(() => {
-    if (!quiet) box.current?.querySelector("button")?.focus({ preventScroll: true });
+    const menu = box.current;
+    if (quiet || !menu) return;
+    const had = document.activeElement;
+    menu.querySelector("button")?.focus({ preventScroll: true });
+    return () => {
+      const now = document.activeElement;
+      const isFree = !now || now === document.body || menu.contains(now);
+      if (isFree && had instanceof HTMLElement && had.isConnected)
+        had.focus({ preventScroll: true });
+    };
   }, [quiet]);
   useEffect(() => {
     const menu = box.current;

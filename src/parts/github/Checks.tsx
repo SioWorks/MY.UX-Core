@@ -127,7 +127,7 @@ export function Checks({
               >
                 {c.name}
               </button>
-              <small>{again?.id === c.id ? "begins again" : went(c)}</small>
+              <small>{again?.id === c.id ? "starting again" : went(c)}</small>
             </li>
           ))}
         </ul>
@@ -208,13 +208,13 @@ function One({
         <div className="github-asks">
           {failed && (why || no || !reads) && (
             <Button main onClick={() => copy(said(why))}>
-              {copied === null ? "Copy for an AI" : copied ? "Copied" : "Not copied"}
+              {copied === null ? "Copy for an AI" : copied ? "Copied" : "Couldn't copy"}
             </Button>
           )}
           {reads && (
             <Button
               disabled={again}
-              title="GitHub runs it once more. For a private repository that takes from the minutes GitHub gives you."
+              title="GitHub runs it again. For a private repository, that uses some of your GitHub minutes."
               onClick={onAgain}
             >
               Run it again
@@ -230,7 +230,7 @@ function One({
           ))}
         </ul>
       )}
-      {reads && !why && !no && <p role="status">Getting what it wrote</p>}
+      {reads && !why && !no && <p role="status">Loading what it wrote</p>}
       {no && <p role="note">{GITHUB_REFUSED[no]}</p>}
       {why && (
         // biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls, with the keys too

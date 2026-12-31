@@ -5,8 +5,8 @@ import type { LogInfo, Said } from "./read";
 // A LOG AS A WAVE (heights.ts): one shape, where it is only to be known again; or a bar for each turn,
 // where each can be pointed at and pressed. A slot not written is a dot.
 
-export function Wave({ log: { words, filled } }: { log: LogInfo }) {
-  const { up, down, end } = waveOf(words, filled);
+export function Wave({ log: { words } }: { log: LogInfo }) {
+  const { up, down, end } = waveOf(words);
   return (
     <svg className="logs-wave" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <path className="up" d={up} />

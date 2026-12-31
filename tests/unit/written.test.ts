@@ -248,6 +248,30 @@ describe("the marks, kept on this computer", () => {
     expect(JSON.parse(readFileSync(store(), "utf8"))).toEqual({});
   });
 
+  test("a folder renamed: each note its links are mended in is marked; closed meanwhile, MY.UX waits for all of it", async () => {
+    const keeper = keepWritten(store());
+    writeFileSync(at("brains/Work/Ideas/a.md"), "x\n");
+    const many = Array.from({ length: 12 }, (_, i) => `brains/Work/${i}.md`);
+    for (const note of many) writeFileSync(at(note), "[a](Ideas/a.md)\n");
+    let along = "";
+    // asked for, and not waited for: the person has named it anew, and closes
+    void keeper.move(home, "brains/Work/Ideas", "brains/Work/Plans", async (now) => {
+      along = now;
+    });
+    expect(keeper.finished()).not.toBeNull();
+    await keeper.finished();
+    expect(along).toBe("brains/Work/Plans");
+    for (const note of many) expect(readFileSync(at(note), "utf8")).toBe("[a](Plans/a.md)\n");
+    const marked = await keepWritten(store()).all(home);
+    expect(marked.map((w) => w.path).sort()).toEqual([...many].sort());
+    expect(marked[0]?.places[0]).toMatchObject({
+      was: ["[a](Ideas/a.md)"],
+      put: ["[a](Plans/a.md)"],
+      why: "Ideas is now Plans",
+    });
+    expect(keeper.finished()).toBeNull();
+  });
+
   test("a note deleted and made anew by the person: only what MY.UX wrote and still stands is marked", async () => {
     const keeper = keepWritten(store());
     const note = "brains/Work/d.md";

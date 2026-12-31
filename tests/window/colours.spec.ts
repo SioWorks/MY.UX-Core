@@ -135,6 +135,12 @@ test("given by a right-click, with the mouse or the keys, and taken away again",
   await page.keyboard.press("ArrowDown");
   await expect(menu(page).getByRole("menuitem", { name: "Move to bin" })).toBeFocused();
   await page.keyboard.press("Escape");
+  // closed, the row it was asked for on has the keys again; a name to be typed takes them itself
+  await expect(row(page, "Plan")).toBeFocused();
+  await row(page, "Plan").click({ button: "right" });
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("textbox", { name: "New name for Plan" })).toBeFocused();
+  await page.keyboard.press("Escape");
   await shows(item(page, "Plan"), "background-color", "blue", "background");
 
   // Open, it shows its colour in full, under white writing; over the note, soft again.
@@ -171,7 +177,7 @@ test("shown, and given, wherever the Desk names the file", async () => {
   await row(page, "Beans").click();
 
   // In the links, by a right-click there: the colours alone, and the tree shows it too.
-  const links = page.getByRole("region", { name: "Pointed to by" });
+  const links = page.getByRole("region", { name: "Linked from" });
   await links.getByRole("button", { name: /Plan/ }).click({ button: "right" });
   await expect(menu(page).getByRole("menuitem")).toHaveCount(0);
   await pick(page, "Background", "Pink");
@@ -219,7 +225,7 @@ test("shown, and given, wherever the Desk names the file", async () => {
   );
   await settled(page);
   await page.screenshot({ path: test.info().outputPath(`desk-${process.platform}.png`) });
-  await page.getByRole("searchbox", { name: "Search the brains" }).fill("plan");
+  await page.getByRole("searchbox", { name: "Search all brains" }).fill("plan");
   const found = page
     .getByRole("list", { name: "Found" })
     .getByRole("button", { name: /Plan/ })

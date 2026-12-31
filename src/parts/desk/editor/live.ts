@@ -1,3 +1,4 @@
+import { markdown } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
 import { Facet, type Range } from "@codemirror/state";
 import {
@@ -8,6 +9,7 @@ import {
   type ViewUpdate,
   WidgetType,
 } from "@codemirror/view";
+import { Strikethrough } from "@lezer/markdown";
 import { type Link, linksIn, resolve } from "@myux/kit";
 
 // THE LIVE VIEW: the note as it reads. Headings, bold, quotes and links show as
@@ -31,6 +33,9 @@ export type LinkContext = {
 export const linkContext = Facet.define<LinkContext, LinkContext>({
   combine: (values) => values[values.length - 1] ?? { path: "", notes: [] },
 });
+
+/** Markdown as a note is written in it: with words struck through, for which the toolbar has a button. */
+export const noteLanguage = markdown({ extensions: Strikethrough });
 
 const hidden = Decoration.replace({});
 
@@ -56,7 +61,10 @@ function linkMark(kind: "path" | "name" | "import", found: boolean) {
 const FRONT = /^---[ \t]*\n[\s\S]*?\n---[ \t]*(?=\n|$)/;
 const FRONT_LIMIT = 5000;
 
-function decorate(view: EditorView): DecorationSet {
+/** What the live view draws over the lines in sight. */
+export function decorate(
+  view: Pick<EditorView, "state" | "hasFocus" | "visibleRanges">,
+): DecorationSet {
   const { state } = view;
   const context = state.facet(linkContext);
   // the lines being written show their marks — only while the editor has the keys
@@ -73,8 +81,15 @@ function decorate(view: EditorView): DecorationSet {
     out.push(Decoration.line({ class: "cm-md-front" }).range(state.doc.lineAt(pos).from));
   const leads = (link: Link) =>
     context.partly || resolve(context.path, link, context.notes) !== null;
+  // line by line: a picture's tag may stand over several, and the editor stops where a line's end is
+  // hidden; the line being written shows its part of it
   const hide = (from: number, to: number) => {
-    if (to > from) out.push(hidden.range(from, to));
+    for (let at = from; at < to; ) {
+      const line = state.doc.lineAt(at);
+      const end = Math.min(to, line.to);
+      if (end > at && !writing.has(line.number)) out.push(hidden.range(at, end));
+      at = line.to + 1;
+    }
   };
   // a mark followed by its space goes with it: "# ", "> "
   const withSpace = (to: number) => (state.doc.sliceString(to, to + 1) === " " ? to + 1 : to);
@@ -100,6 +115,7 @@ function decorate(view: EditorView): DecorationSet {
             hide(node.from, withSpace(node.to));
             break;
           case "EmphasisMark":
+          case "StrikethroughMark":
             hide(node.from, node.to);
             break;
           case "CodeMark":
@@ -168,10 +184,13 @@ function decorate(view: EditorView): DecorationSet {
           const end = line.from + link.to;
           const raw = line.text.slice(link.from, link.to);
           const bar = raw.indexOf("|");
-          const shownFrom = bar >= 0 ? start + bar + 1 : start + 2;
+          // with no words after the bar, its name is shown: a mark over nothing stops the editor
+          const named = bar < 0 || start + bar + 1 === end - 2;
+          const shownFrom = named ? start + 2 : start + bar + 1;
+          const shownTo = named && bar >= 0 ? start + bar : end - 2;
           hide(start, shownFrom);
-          out.push(linkMark("name", leads(link)).range(shownFrom, end - 2));
-          hide(end - 2, end);
+          out.push(linkMark("name", leads(link)).range(shownFrom, shownTo));
+          hide(shownTo, end);
         }
       }
       pos = line.to + 1;

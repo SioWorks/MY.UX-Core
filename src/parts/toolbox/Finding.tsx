@@ -1,6 +1,6 @@
 import { Button, type LookedAt, SKILL_AIS } from "@myux/kit";
-import { type ClipboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
-import { figure, type Known, plural } from "./box";
+import { type ClipboardEvent, Fragment, type ReactNode, useEffect, useId, useRef } from "react";
+import { figure, type Known, plural, wordsOf } from "./box";
 import type { Finder } from "./find";
 import { newsFacts } from "./News";
 import type { Part } from "./read";
@@ -83,7 +83,7 @@ export function Add({
           }}
         >
           <label className="toolbox-find-name" htmlFor={`${id}-word`}>
-            or find one
+            or search for one
           </label>
           <div className="toolbox-find-field">
             <Sign of="find" size={17} />
@@ -184,7 +184,9 @@ const these = (n: number) => (n < 2 ? "it" : `these ${NUMBERS[n - 1] ?? n}`);
 export function Take({ finder, looked }: { finder: Finder; looked: LookedAt }) {
   const { set } = looked;
   if (!set) return null;
-  const cost = set.skills.filter((s) => finder.has(s.at)).reduce((n, s) => n + s.lineWords, 0);
+  const cost =
+    wordsOf(set.skills.filter((s) => finder.has(s.at))) +
+    wordsOf([...set.commands, ...set.helpers].filter((b) => finder.has(b.file)));
   const skills = set.skills.map((s) => s.at);
   const hasAll = skills.every(finder.has);
   const n = finder.parts.length;
@@ -212,7 +214,7 @@ export function Take({ finder, looked }: { finder: Finder; looked: LookedAt }) {
         </Button>
       )}
       <Button main disabled={n === 0 || finder.taking} onClick={() => void finder.take()}>
-        {finder.taking ? "Taking…" : looked.held ? "Take it anew" : `Take ${these(n)}`}
+        {finder.taking ? "Taking…" : looked.held ? "Take it again" : `Take ${these(n)}`}
       </Button>
     </footer>
   );
@@ -231,9 +233,9 @@ export const Choose = ({ finder, part, name }: { finder: Finder; part: string; n
 
 const LICENCE = {
   free: "You may use it and change it.",
-  same: "You may use it and change it. What you hand on has to stay under the same licence.",
-  own: "A licence of its own: read it first.",
-  none: "Its maker has not said what you may do with it.",
+  same: "You may use it and change it. If you pass it on, it has to keep the same licence.",
+  own: "It has its own licence. Read it first.",
+  none: "The maker hasn't said what you may do with it.",
 };
 
 function Fact({ sign, look, children }: { sign: SignOf; look?: boolean; children: ReactNode }) {
@@ -255,7 +257,7 @@ export function Before({
   looked: LookedAt;
   onPart: (part: Part) => void;
 }) {
-  const { set, licence, review, hides, atOnce, held, twice } = looked;
+  const { set, licence, review, hides, atOnce, held, twice, isBlocked } = looked;
   if (!set) return null;
   const { skills, connectors, runs } = set;
   const wanting = skills.filter((s) => s.wants.length).length;
@@ -264,6 +266,8 @@ export function Before({
   const { news } = looked;
   const [first] = hides;
   const [opened] = atOnce;
+  // of the others an AI is told where they lead on the net; these it starts here
+  const starts = connectors.filter((c) => c.calls !== null);
   return (
     <ul className="toolbox-facts">
       {news &&
@@ -275,23 +279,22 @@ export function Before({
         ))}
       {held && !news && (
         <Fact sign="pin">
-          <b>It is in your home already,</b> in <code>borrowed/{held.box}</code>. Taken anew, that
-          one goes into the bin.
+          <b>It's already in your home,</b> in <code>borrowed/{held.box}</code>. If you take it
+          again, that one goes into the bin.
         </Fact>
       )}
       {twice && !news && (
         <Fact sign="lock" look>
-          <b>{twice} is on in Claude already.</b> Switch it off there, or what you take here is
-          there twice.
+          <b>{twice} is already on in Claude.</b> Switch it off there, or you'll have it twice.
         </Fact>
       )}
       {review ? (
         <Fact sign="ok">
-          <b>Reviewed by {BY[review]}</b> in just this state, says Claude's own list.
+          Claude's own list says that <b>{BY[review]} reviewed exactly this version.</b>
         </Fact>
       ) : (
         <Fact sign="eye" look>
-          <b>Nobody reviewed it,</b> as far as Claude's own list says. Read it before you take it.
+          As far as Claude's own list says, <b>nobody reviewed it.</b> Read it before you take it.
         </Fact>
       )}
       <Fact sign="paper" look={licence.kind === "own" || licence.kind === "none"}>
@@ -307,13 +310,29 @@ export function Before({
         <Fact sign="connector">
           <b>{plural(connectors.length, "connector")}.</b>
           {wanting > 0 &&
-            ` ${wanting} of the ${skills.length} skills could use ${connectors.length === 1 ? "it" : "one"}.`}
+            ` ${skills.length === 1 ? "The skill" : `${wanting} of the ${skills.length} skills`} could use ${connectors.length === 1 ? "it" : "one"}.`}
+        </Fact>
+      )}
+      {starts.length > 0 && (
+        <Fact sign="run" look>
+          <b>
+            {starts.length === 1 ? "One connector starts" : `${starts.length} connectors start`} a
+            program on this computer.
+          </b>{" "}
+          Claude runs {starts.length === 1 ? "it" : "them"} in every session if you take{" "}
+          {starts.length === 1 ? "that connector" : "those connectors"}:{" "}
+          {starts.map((c, i) => (
+            <Fragment key={c.name}>
+              {i > 0 && ", "}
+              <code>{c.calls}</code>
+            </Fragment>
+          ))}
         </Fact>
       )}
       {helpers > 0 && (
         <Fact sign="program" look>
-          <b>{plural(helpers, "program")}</b> beside its skills, which an AI may run when it uses
-          them.
+          <b>{plural(helpers, "program")}</b> next to its skills. An AI may run them when it uses a
+          skill.
         </Fact>
       )}
       {runs.length > 0 ? (
@@ -325,7 +344,8 @@ export function Before({
           </button>
         </Fact>
       ) : (
-        !opened && (
+        !opened &&
+        !starts.length && (
           <Fact sign="ok">
             <b>Nothing in it runs by itself.</b>
           </Fact>
@@ -333,10 +353,9 @@ export function Before({
       )}
       {opened && (
         <Fact sign="run" look>
-          <b>
-            {atOnce.length === 1 ? "One text has" : `${atOnce.length} texts have`} a program run
-          </b>{" "}
-          as soon as an AI opens {atOnce.length === 1 ? "it" : "one of them"}. Taken, that stays.{" "}
+          <b>{atOnce.length === 1 ? "One text runs" : `${atOnce.length} texts run`} a program</b> as
+          soon as an AI opens {atOnce.length === 1 ? "it" : "one of them"}. If you take it, that
+          stays.{" "}
           <button type="button" onClick={() => onPart({ of: "file", file: opened })}>
             {atOnce.length === 1 ? "Read it" : "Read the first"}
           </button>
@@ -345,15 +364,18 @@ export function Before({
       {first && (
         <Fact sign="eye" look>
           <b>{hides.length === 1 ? "One text hides" : `${hides.length} texts hide`} something</b>{" "}
-          one does not see when reading. <i>Source</i> shows it.{" "}
+          you don't see when you read {hides.length === 1 ? "it" : "them"}. <i>Source</i> shows it.{" "}
           <button type="button" onClick={() => onPart({ of: "file", file: first })}>
             {hides.length === 1 ? "Read it" : "Read the first"}
           </button>
         </Fact>
       )}
       {box.here.includes("claude") && !news && (
-        <Fact sign="go">
-          Taken, it lies in <code>borrowed/{set.called}</code>, and Claude finds it by a shortcut at{" "}
+        <Fact sign="go" look={isBlocked}>
+          If you take it, it goes into <code>borrowed/{set.called}</code>
+          {isBlocked
+            ? ". It stays off for Claude, because something else is already at "
+            : ", and Claude finds it through a shortcut at "}
           <code>
             ~/{SKILL_AIS[0]?.place}/{set.called}
           </code>

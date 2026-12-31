@@ -1,34 +1,13 @@
-import {
-  HOME_ITSELF,
-  type PartGitHub,
-  type Repository,
-  type SharedLook,
-  shareLook,
-  usePart,
-  useShared,
-} from "@myux/kit";
+import { type PartGitHub, type SharedLook, shareLook, usePart, useShared } from "@myux/kit";
 import type { Each } from "./lines";
-import { AGAIN_MS, isOld, isUnseen, seenVersions, tell } from "./repositories";
+import { AGAIN_MS, inTheirOrder, isOld, isUnseen, seenVersions } from "./repositories";
+import { askAt, kept, lookAt } from "./stood";
 
 // WHAT THE DECK KNOWS of the repositories: every one of them, looked at once for all its pieces.
 // What is known already stands there at once; what GitHub says comes as it is told. GitHub is asked
 // no more than by the page: its last answer holds for a few minutes.
 
 type Told = Pick<Each, "standing" | "about">;
-
-/** The home itself, those with files, the one added last first, and those only followed after them. */
-function inTheirOrder(home: { name: string; link: string } | null, listed: Repository[]) {
-  const added = listed.toReversed();
-  return [
-    ...(home
-      ? [{ name: HOME_ITSELF, title: home.name, link: home.link, here: true, followed: false }]
-      : []),
-    ...[...added.filter((p) => !p.followed), ...added.filter((p) => p.followed)].map((p) => ({
-      ...p,
-      title: p.name,
-    })),
-  ];
-}
 
 /** One for each home: what is known of one says nothing of another. */
 const looks = new Map<string, SharedLook<Each[]>>();
@@ -37,37 +16,43 @@ function lookOf(github: PartGitHub, homeKey: string): SharedLook<Each[]> {
   const there = looks.get(homeKey);
   if (there) return there;
   const told = new Map<string, Told>();
+  let last: Each[] = [];
   const shared = shareLook<Each[]>(
     async (soFar) => {
+      const began = Date.now();
       const r = await github.all();
       if (!r.ok) return null;
-      const all = inTheirOrder(r.value.home, r.value.repositories);
+      const all = inTheirOrder(r.value);
       const now = (): Each[] => {
         const seen = seenVersions(homeKey);
-        return all.map((p) => {
+        const next = all.map((p) => {
           const { standing = null, about = null } = told.get(p.name) ?? {};
           const isNew = p.followed && isUnseen(seen, p.link, about);
           return { ...p, standing: p.here ? standing : null, about, isNew };
         });
+        last = kept(last, next);
+        return last;
       };
       const learn = (name: string, more: Partial<Told>) =>
         told.set(name, { standing: null, about: null, ...told.get(name), ...more });
       // the first look says at once which there are
       if (!told.size) soFar(now());
       for (const { name } of all.filter((p) => p.here)) {
-        const stands = await github.stand(name);
-        if (!stands.ok) continue;
-        learn(name, { standing: stands.value });
-        tell(name, stands.value);
+        const stands = await lookAt(github, homeKey, name, began);
+        // one that cannot be looked at any more has no numbers, the old ones least of all
+        learn(name, { standing: stands.ok ? stands.value : null });
       }
       soFar(now());
       await Promise.all(
         all.map(async ({ name, here }) => {
           const about = await github.about(name, false);
+          // not reached, GitHub's last word stands; with nobody signed in any more it is let go of
           if (about.ok) learn(name, { about: about.value });
+          else if (about.reason === "gh-sign-in" || about.reason === "no-gh")
+            learn(name, { about: null });
           const standing = told.get(name)?.standing;
           if (here && standing && isOld(standing.there)) {
-            const asked = await github.ask(name);
+            const asked = await askAt(github, homeKey, name);
             if (asked.ok) learn(name, { standing: asked.value });
           }
           soFar(now());

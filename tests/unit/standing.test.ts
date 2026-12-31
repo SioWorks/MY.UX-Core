@@ -20,28 +20,32 @@ import { type MadeUpGitHub, madeUpGitHub } from "../github/github";
 // How a repository stands, and what is in it: git itself asked, on repositories fetched from a made-up
 // GitHub into a scratch home.
 
-test("git's status is read: its branch, every kind of change, names with spaces, one renamed counted once", () => {
+test("git's status is read: its branch, every kind of change, names with spaces, counted as a commit takes them", () => {
   const said = [
     "# branch.oid 1a2b",
     "# branch.head main",
     "# branch.upstream origin/main",
     "# branch.ab +0 -0",
     "1 .M N... 100644 100644 100644 aa bb the plan.md",
-    "2 R. N... 100644 100644 100644 aa bb R100 new name.md",
-    "1 old name.md",
+    "1 D. N... 100644 000000 000000 aa 00 old name.md",
+    "1 A. N... 000000 100644 100644 00 bb new name.md",
+    // laid ready, and deleted since: there is nothing of it to commit
+    "1 AD N... 000000 100644 000000 00 bb never mind.md",
     "u UU N... 100644 100644 100644 100644 aa bb cc both.md",
     "? a folder/one.md",
+    // a repository of its own in this one
+    "? another/",
     "",
   ].join("\0");
   expect(statusOf(said)).toEqual({
-    born: true,
+    on: "1a2b",
     branch: "main",
     upstream: "origin/main",
-    changed: 4,
-    files: ["the plan.md", "new name.md", "both.md", "a folder/one.md"],
+    changed: 5,
+    files: ["both.md", "the plan.md", "old name.md", "new name.md", "a folder/one.md"],
   });
   expect(statusOf("# branch.oid (initial)\0# branch.head (detached)\0")).toMatchObject({
-    born: false,
+    on: "",
     branch: "",
     changed: 0,
   });
@@ -92,6 +96,7 @@ describe("a repository in the home", () => {
   test("just fetched, nothing waits; what GitHub has is not claimed before it was asked", async () => {
     expect(await stand()).toEqual({
       branch: null,
+      last: git("rev-parse", "HEAD"),
       toCommit: 0,
       files: [],
       toPush: 0,
@@ -129,6 +134,17 @@ describe("a repository in the home", () => {
     expect((await ask()).there).toMatchObject({ fresh: 0 });
   }, 20_000);
 
+  test("a commit made and pushed at once by somebody else leaves nothing waiting, and is told all the same", async () => {
+    const before = await ask();
+    write("four.md", "four\n");
+    commit("Made and pushed");
+    git("push", "-q", "origin", "main");
+    const now = await ask();
+    expect(now).toMatchObject({ toCommit: 0, toPush: 0, there: { fresh: 0 } });
+    expect(now.last).toBe(git("rev-parse", "HEAD"));
+    expect(now.last).not.toBe(before.last);
+  }, 20_000);
+
   test("looking and asking write nothing into the repository", async () => {
     const all = (at: string): string[] =>
       readdirSync(at, { recursive: true, encoding: "utf8" })
@@ -164,6 +180,15 @@ describe("a repository in the home", () => {
     expect(now).toMatchObject({ toCommit: 0, toPush: 0, there: { fresh: 0 } });
     expect(readFileSync(path.join(repository, "one.md"), "utf8")).toMatch(/^one, from there\r?\n$/);
     expect(existsSync(mark)).toBe(false);
+  }, 20_000);
+
+  test("a file git leaves out is not written over by one of its name from GitHub", async () => {
+    // left out on this computer alone: elsewhere somebody can commit one of that name
+    write(".git/info/exclude", "*.local.md\n");
+    write("plan.local.md", "my own plan\n");
+    github.goOn("garden/beans", { "plan.local.md": "somebody's\n" });
+    await expect(standing.newest(home, "beans")).rejects.toMatchObject({ reason: "in-the-way" });
+    expect(readFileSync(path.join(repository, "plan.local.md"), "utf8")).toBe("my own plan\n");
   }, 20_000);
 
   test("where both sides went on, neither is touched", async () => {
@@ -265,7 +290,7 @@ describe("a repository in the home", () => {
   test("a repository without a commit yet stands, empty", async () => {
     rmSync(path.join(repository, ".git"), { recursive: true, force: true });
     git("init", "-q", "-b", "main");
-    expect(await stand()).toMatchObject({ toCommit: 2, toPush: 0, branch: null });
+    expect(await stand()).toMatchObject({ toCommit: 2, toPush: 0, branch: null, last: null });
     expect(await standing.inside(home, "beans")).toMatchObject({ commits: [], count: 0 });
   });
 });

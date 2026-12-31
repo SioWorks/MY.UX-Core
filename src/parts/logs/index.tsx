@@ -9,6 +9,7 @@ import { isLog, sameLog } from "./read";
 import { RULES, RULES_TEXT } from "./rules";
 import { LogsTile, useLogPieces } from "./Tile";
 import { LogTurns } from "./Turns";
+import { carried } from "./write";
 import "./logs.css";
 
 // SESSION LOGS, a module for the Desk: every session with an AI written down, prompt by prompt.
@@ -26,6 +27,7 @@ export default definePart({
     name: "Log",
     same: sameLog,
     told: toldInLog,
+    carry: carried,
     View: LogView,
     Head: LogHead,
     Side: LogTurns,
@@ -36,34 +38,34 @@ export default definePart({
     PageSide: DraftReads,
   },
   module: {
-    what: "Keep every session with an AI: what you asked, and what it answered.",
+    what: "Keep every session with an AI, with what you asked and what it answered.",
     brain: "Sessions",
     brainFor: "A brain for your sessions",
     rules: {
       name: RULES,
       text: RULES_TEXT,
-      what: "your rules for the AI that writes a session down",
+      what: "your rules for how an AI writes a session down",
     },
     line: (rules) => `Read my rules for our session logs before you answer: ${rules}`,
     guide: [
       {
         title: "New log",
-        text: "Name what it belongs to and the model, choose what the AI reads first, write your first prompt.",
+        text: "Pick a series and a model, choose what the AI reads first, and write your first prompt.",
       },
       {
         title: "Start your AI",
-        text: "Copy the opening line into your AI, started in your home folder.",
+        text: "Start your AI in your home folder and paste the opening line.",
       },
       {
         title: "Work",
-        text: "The AI writes each answer into the log. It fills in front of you.",
+        text: "The AI writes each answer into the log, and you can watch it grow.",
       },
       {
         title: "Finish",
-        text: "Say that the session is over. The AI sums it up, and the next one starts from there.",
+        text: "Tell the AI that the session is over. It writes a summary, and the next session starts from there.",
       },
     ],
-    stays: "Take it out again at any time. Your logs stay, as plain notes in your folder.",
+    stays: "You can remove it any time. Your logs stay in your folder as plain notes.",
     Picture: Example,
   },
   icon: (

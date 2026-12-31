@@ -144,7 +144,7 @@
   background: none;
   cursor: pointer;
 }
-.github-tile:hover :is(.github-stop, .github-few b) {
+.github-tile:hover .github-stop {
   color: var(--mx-ink);
 }
 

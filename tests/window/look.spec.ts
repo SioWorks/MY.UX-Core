@@ -98,7 +98,7 @@ test("the look: light and dark, the five palettes, kept with the home", async ()
   await expect(html).toHaveAttribute("data-palette", "cobalt");
   await expect(html).toHaveAttribute("data-mode", "light");
   await page.getByRole("list").getByRole("button", { name: "names", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Pointed to by" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Linked from" })).toBeVisible();
   await page.keyboard.press("Escape");
   await settled(page);
   await page.screenshot({ path: test.info().outputPath("desk-cobalt-light.png") });
@@ -110,8 +110,20 @@ test("the look: light and dark, the five palettes, kept with the home", async ()
   await settled(page);
   await page.screenshot({ path: test.info().outputPath("desk-rose-dark.png") });
 
+  // Chosen on another computer, and brought by git: it shows by itself, and the next choice builds on it.
+  await expect.poll(mark).toMatchObject({ palette: "rose", mode: "dark" });
+  const file = path.join(home, "my.ux.json");
+  const all = JSON.parse(readFileSync(file, "utf8"));
+  const look = { ...all.look, palette: "cobalt", mode: "light" };
+  writeFileSync(file, JSON.stringify({ ...all, look }));
+  await expect(html).toHaveAttribute("data-palette", "cobalt");
+  await expect(html).toHaveAttribute("data-mode", "light");
+  await pick("Dark");
+  await expect.poll(mark).toMatchObject({ palette: "cobalt", mode: "dark" });
+  await pick("Rose — Warmth");
+
   // Kept with the home: found again when MY.UX opens next.
-  await pick("As the computer");
+  await pick("Same as the computer");
   await expect.poll(mark).toMatchObject({ palette: "rose", mode: "system" });
   await app.close();
   ({ app, page } = await launch(user));
@@ -158,7 +170,7 @@ test("a picture behind: chosen, kept in look/, shown, its colour taken by Auto, 
   const iris = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue("--mx-accent").trim(),
   );
-  await menu.getByTitle("Auto — from the picture", { exact: true }).click();
+  await menu.getByTitle("Auto, from your picture", { exact: true }).click();
   await expect(html).toHaveAttribute("data-palette", "auto");
   await expect(menu).toContainText("From the picture");
   const auto = await page.evaluate(() =>
@@ -177,11 +189,35 @@ test("a picture behind: chosen, kept in look/, shown, its colour taken by Auto, 
   await settled(page);
   await page.screenshot({ path: test.info().outputPath(`deck-pictured-${process.platform}.png`) });
 
-  // Removed: the frame stands on the ground again; Auto, with no picture, shows Iris.
+  // What is no picture is refused, and said; the one there stays.
+  const words = path.join(root, "words.jpg");
+  writeFileSync(words, "words, and no picture");
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = (async () => ({
+      canceled: false,
+      filePaths: [file],
+    })) as unknown as typeof dialog.showOpenDialog;
+  }, words);
   await page.getByRole("button", { name: "Look", exact: true }).click();
+  await menu.getByRole("button", { name: "Choose another…" }).click();
+  await expect(menu.getByRole("status")).toHaveText("MY.UX can't show that kind of picture.");
+  await expect(frame).toHaveAttribute("data-pictured", "look/Sunset over the hills.jpg");
+
+  // Removed: the frame stands on the ground again; Auto, with no picture, shows Iris.
   await menu.getByRole("button", { name: "Remove" }).click();
   await expect(frame).not.toHaveAttribute("data-pictured");
   await expect.poll(mark).toMatchObject({ picture: null, palette: "auto" });
-  await expect(menu).toContainText("Auto needs a picture with colour; until then, Iris.");
+  await expect(menu).toContainText(
+    "Auto needs a picture with some colour in it. Until then you get Iris.",
+  );
+
+  // A look the computer does not write down: said, and what is kept stands again.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler("myux:choices:look");
+    ipcMain.handle("myux:choices:look", () => ({ ok: false, reason: "computer" }));
+  });
+  await menu.getByTitle("Rose — Warmth", { exact: true }).click();
+  await expect(menu.getByRole("status")).toContainText("Your computer refused.");
+  await expect(html).toHaveAttribute("data-palette", "auto");
   await app.close();
 });

@@ -9,7 +9,7 @@ import {
   type SkillSet,
 } from "../../shared/skills";
 import { aroundIt, askProgram, programHere } from "../programs/programs";
-import { broughtIn, runsOf } from "./brought";
+import { broughtIn, isObject, type Json, listOf, runsOf, textAt } from "./brought";
 import { skillsIn } from "./skill";
 
 // WHAT LIES ON THIS COMPUTER FOR CLAUDE beside the person's own skills. Claude's own program names the
@@ -21,12 +21,6 @@ import { skillsIn } from "./skill";
 /** Where to look: the person's own folder, and where programs keep theirs. A check looks in a scratch place, never in a person's. */
 export type Places = { own: string; apps: string; bin?: string };
 
-type Json = Record<string, unknown>;
-const isObject = (v: unknown): v is Json =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-const listOf = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isObject) : []);
-const textAt = (v: Json, key: string) => (typeof v[key] === "string" ? (v[key] as string) : "");
-
 /** A file of another program's, or null: not there, no JSON, or larger than anything of this kind. */
 async function jsonOf(file: string, most = 20 * 1024 * 1024): Promise<unknown> {
   try {
@@ -36,6 +30,13 @@ async function jsonOf(file: string, most = 20 * 1024 * 1024): Promise<unknown> {
     return null;
   }
 }
+/** The same, as what it holds by name: nothing, where it is none. */
+export async function objectOf(file: string): Promise<Json> {
+  const read = await jsonOf(file);
+  return isObject(read) ? read : {};
+}
+/** What a `.mcp.json` names: under `mcpServers`, or right there. */
+export const serversIn = (read: Json): Json => (isObject(read.mcpServers) ? read.mcpServers : read);
 /** The paths under a folder that take one name after another, `*` for any; the one changed last first. */
 async function under(folder: string, ...names: (string | RegExp)[]): Promise<string[]> {
   let all = [folder];
@@ -70,7 +71,7 @@ export async function aisHere({ own }: Places): Promise<SkillAi[]> {
 
 /** Where a connector leads on the net, for two to be known as the same; it never leaves the engine. */
 const hostOf = (server: unknown): string | null => {
-  const url = isObject(server) ? textAt(server, "url") : "";
+  const url = textAt(server, "url");
   return URL.canParse(url) ? new URL(url).hostname : null;
 };
 
@@ -95,8 +96,8 @@ export async function minded({ own }: Places): Promise<Minded> {
 
 /** The connectors of the account as they are known in here: with where each leads, and what it can do. */
 export type Known = Connector & { host: string | null; abilities: Ability[] };
-/** What came together as it is known in here: with the folder it lies in. */
-export type Placed = SkillSet & { folder: string };
+/** What came together as it is known in here: with the folder its files are read from; `root`: where its card and its connectors stand, where that is another one. */
+export type Placed = SkillSet & { folder: string; root?: string };
 
 /** Which connectors stand for a word in a plugin's texts: its `CONNECTORS.md` says what `~~design tool` may be. */
 export function placeholders(table: string, known: readonly string[]): Map<string, string[]> {
@@ -127,7 +128,7 @@ export function wantsIn(
     if (
       !wants.some((group) => group.includes(name)) &&
       new RegExp(
-        `\\b${plain(name)}(?:'s)? (?:MCP|connector)\\b|mcp__(?:\\w+_)?${plain(name)}__`,
+        `\\b${plain(name)}(?:'s)? (?:MCP|connector)\\b|mcp__(?:\\w{1,64}_)?${plain(name)}__`,
         "i",
       ).test(text)
     )
@@ -149,21 +150,20 @@ export async function inPlugin(
   { waits, opened }: Minded,
   account: readonly Known[],
 ): Promise<Inside> {
-  const [own, mcp, table] = await Promise.all([
-    jsonOf(path.join(folder, ".claude-plugin", "plugin.json")),
-    jsonOf(path.join(folder, ".mcp.json")),
+  const [card, mcp, table] = await Promise.all([
+    objectOf(path.join(folder, ".claude-plugin", "plugin.json")),
+    objectOf(path.join(folder, ".mcp.json")),
     readFile(path.join(folder, "CONNECTORS.md"), "utf8").catch(() => ""),
   ]);
-  const card = isObject(own) ? own : {};
-  const servers = isObject(mcp) ? (isObject(mcp.mcpServers) ? mcp.mcpServers : mcp) : {};
-  const connectors = Object.entries(servers).map(([name, server]) => {
+  const connectors = Object.entries(serversIn(mcp)).map(([name, server]) => {
     const host = hostOf(server);
-    const isProgram = isObject(server) && textAt(server, "command") !== "";
+    const isProgram = textAt(server, "command") !== "";
     return {
       name,
       setUp:
         waits.has(`plugin:${called}:${name}`) || (!host && !isProgram) ? false : isProgram || null,
       through: account.find((c) => host && c.host === host)?.name ?? null,
+      calls: null,
     };
   });
   const names = connectors.map((c) => c.name);

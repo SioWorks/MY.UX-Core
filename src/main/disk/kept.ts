@@ -6,17 +6,26 @@ import { readFile } from "node:fs/promises";
 
 const TRIES = [20, 60, 180, 540];
 
-/** What a file of the program's own holds, or null when there is none. */
-export async function readKept(file: string, read = readFile): Promise<unknown> {
+/** The text of a file, asked for again while it is held; null when there is none. */
+export async function readHeld(file: string, read = readFile): Promise<string | null> {
   for (const wait of [...TRIES, null]) {
     try {
-      return JSON.parse(await read(file, "utf8")) as unknown;
+      return await read(file, "utf8");
     } catch (error) {
-      if (error instanceof SyntaxError) return null;
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       if (wait === null) throw error;
       await new Promise((done) => setTimeout(done, wait));
     }
   }
   return null;
+}
+
+/** What a file of the program's own holds, or null when there is none. */
+export async function readKept(file: string, read = readFile): Promise<unknown> {
+  const text = await readHeld(file, read);
+  try {
+    return text === null ? null : (JSON.parse(text) as unknown);
+  } catch {
+    return null;
+  }
 }

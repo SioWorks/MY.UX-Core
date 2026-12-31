@@ -137,16 +137,18 @@ export function Card({
               // where the way ends elsewhere, what is new there is said here
               !forked && original?.fresh ? newThere(original.fresh) : undefined,
               // of somebody else's repository they are somebody else's business
-              about?.isMine && about.requests > 0 && some(about.requests, "request", "requests"),
+              about?.isMine &&
+                about.requests > 0 &&
+                some(about.requests, "pull request", "pull requests"),
             ]}
           />
           {at === "coming" && <Button onClick={onStop}>Stop</Button>}
           {at === "away" && (
             <>
               <Button main disabled={busy} onClick={onFetch}>
-                Fetch it
+                Download
               </Button>
-              <Button onClick={onForget}>Take it off the list</Button>
+              <Button onClick={onForget}>Remove from the list</Button>
             </>
           )}
         </div>
@@ -167,13 +169,13 @@ export function Card({
               ? {
                   state: why
                     ? why === "no-history"
-                      ? "No git repository"
-                      : "Not looked at"
+                      ? "Not a git repository"
+                      : "Couldn't look"
                     : standing && atHome(standing),
                   why: why ? GITHUB_REFUSED[why] : undefined,
                   where,
                 }
-              : { state: at === "coming" ? "On its way" : "Not on this computer" })}
+              : { state: at === "coming" ? "Downloading" : "Not on this computer" })}
           />
           <Point
             sign={original ? "fork" : "github"}
@@ -204,7 +206,7 @@ export function Card({
             data-waits={standing?.toPush ? "" : undefined}
             {...(coming && {
               role: "progressbar",
-              "aria-label": `${name} on its way`,
+              "aria-label": `Downloading ${name}`,
               "aria-valuenow": coming.percent,
               "aria-valuetext": STEP[coming.step](coming.percent),
               "data-step": coming.step,

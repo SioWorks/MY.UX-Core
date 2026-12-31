@@ -1,6 +1,7 @@
 import {
   type FoundationFile,
   type NoteEntry,
+  type PartContext,
   type PartNotes,
   type SharedLook,
   shareLook,
@@ -24,7 +25,7 @@ export type Glance = {
   foundation: FoundationFile[];
 };
 
-async function look(notes: PartNotes, home: string): Promise<Glance | null> {
+async function look(notes: PartNotes, home: PartContext["home"]): Promise<Glance | null> {
   const brains = await notes.brains.list();
   if (!brains.ok) return null;
   const all: NoteEntry[] = [];
@@ -60,7 +61,7 @@ async function look(notes: PartNotes, home: string): Promise<Glance | null> {
 const glances = new WeakMap<PartNotes, SharedLook<Glance>>();
 
 /** The glance of this home, followed while anything shows it. */
-export function glanceOf(notes: PartNotes, home: string): SharedLook<Glance> {
+export function glanceOf(notes: PartNotes, home: PartContext["home"]): SharedLook<Glance> {
   const there = glances.get(notes);
   if (there) return there;
   const shared = shareLook(
@@ -86,5 +87,5 @@ export function glanceOf(notes: PartNotes, home: string): SharedLook<Glance> {
 
 export function useGlance(): Glance | null {
   const { notes, home } = usePart();
-  return useShared(notes ? glanceOf(notes, home.name) : null);
+  return useShared(notes ? glanceOf(notes, home) : null);
 }

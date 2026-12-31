@@ -103,8 +103,9 @@ export type {
 export { HOME_ITSELF, onGitHub, sameRepository } from "../shared/github";
 export { withoutImport } from "../shared/lines";
 export type { Link } from "../shared/links";
-export { linksIn, linkTo, nameOf, relativeLink, resolve } from "../shared/links";
-export { type Piece, piecesBetween, tokensIn } from "../shared/pieces";
+export { linksIn, linkTo, nameOf, normalise, relativeLink, resolve } from "../shared/links";
+export { FIRST_LOOK as DEFAULT_LOOK } from "../shared/look";
+export { type Piece, piecesBetween, type Room, tokensIn } from "../shared/pieces";
 export type {
   Ability,
   Beside,
@@ -129,8 +130,9 @@ export {
   skillNameOf,
 } from "../shared/skills";
 export { daysAgo, when } from "../shared/when";
+export { wordsIn } from "../shared/words";
 export type { Marks, Written, WrittenPlace } from "../shared/written";
-export { linesOf, placeOf, tallyOf, typedIn, wroteIn } from "../shared/written";
+export { linesOf, placeOf, stepsBetween, tallyOf, typedIn, wroteIn } from "../shared/written";
 export { useCopied } from "./copied";
 export { type PartColours, useColoured, useColours } from "./eight";
 export { holdsMod, shortcutLabel, useShortcut } from "./keys";
@@ -143,7 +145,6 @@ export type { Palette, Tokens } from "./palettes";
 export {
   AUTO,
   applyLook,
-  DEFAULT_LOOK,
   hueOfPicture,
   LOOK_LAID,
   onSystemMode,
@@ -202,4 +203,4 @@ export {
 export { type SharedLook, shareLook, useShared } from "./shared";
 export { ownText, type TextOwner } from "./texts";
 export { CorrectedWords, useWriting, Writing, type WritingState } from "./Writing";
-export { AI_REFUSED, GITHUB_REFUSED, REFUSED } from "./words";
+export { AI_REFUSED, GITHUB_REFUSED, PICTURE_REFUSED, REFUSED } from "./words";

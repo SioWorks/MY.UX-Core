@@ -18,7 +18,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { askedOf, choiceOf, openedOf, opensOf } from "../../src/main/ai/opens";
 import { AGENTS } from "../../src/main/notes/foundation";
-import { broughtIn, insideOf, runsIn, runsOf } from "../../src/main/skills/brought";
+import { broughtIn, insideOf, runsIn, runsOf, saidOf } from "../../src/main/skills/brought";
 import {
   accountConnectors,
   accountSets,
@@ -343,9 +343,9 @@ describe("how things hang together", () => {
       const { sets } = await pluginsHere(where, mind, account);
       expect(sets.map((s) => s.name)).toEqual(["Garden tools"]);
       expect(sets[0]?.connectors).toEqual([
-        { name: "shed", setUp: false, through: null },
-        { name: "post", setUp: null, through: "Mail" },
-        { name: "paper", setUp: false, through: null },
+        { name: "shed", setUp: false, through: null, calls: null },
+        { name: "post", setUp: null, through: "Mail", calls: null },
+        { name: "paper", setUp: false, through: null, calls: null },
       ]);
       expect(sets[0]?.skills.map((s) => [s.name, s.opened, s.wants])).toEqual([
         ["oil", 3, []],
@@ -379,19 +379,56 @@ describe("what is in a plugin, and read of it", () => {
     const card = (await jsonOf(path.join(at, ".claude-plugin", "plugin.json"))) as {
       commands: string[];
     };
-    const rake = { name: "rake", line: "Rakes.", words: 3, file: "commands/rake.md" };
+    const rake = { name: "rake", line: "Rakes.", lineWords: 1, words: 2, file: "commands/rake.md" };
     expect(await broughtIn(at, card.commands, "commands")).toEqual([rake]);
     expect((await broughtIn(at, "./commands", "commands")).map((c) => c.name)).toEqual([
       "_how",
       "rake",
     ]);
     expect(await broughtIn(at, undefined, "agents")).toEqual([
-      { name: "gardener", line: "Knows it all.", words: 0, file: "agents/gardener.md" },
+      {
+        name: "gardener",
+        line: "Knows it all.",
+        lineWords: 3,
+        words: 0,
+        file: "agents/gardener.md",
+      },
     ]);
     expect(await broughtIn(at, undefined, "nowhere")).toEqual([]);
     for (const out of ["../a.md", "a/../../b.md", "", "./", ".hidden/a.md"])
       expect(insideOf(out), out).toBeNull();
     expect(insideOf(".\\hooks\\a.mjs")).toBe("hooks/a.mjs");
+  });
+
+  test("a line kept for the person to call by its name is read at no start, in a skill and in a command", async () => {
+    const quiet = (value: string) =>
+      `---\nname: dig\ndescription: Digs it all up.\ndisable-model-invocation: ${value}\n---\n`;
+    const folder = path.join(root, "quiet");
+    mkdirSync(path.join(folder, "commands"), { recursive: true });
+    mkdirSync(path.join(folder, "dig"));
+    writeFileSync(path.join(folder, "commands", "dig.md"), quiet("true"));
+    expect(await broughtIn(folder, undefined, "commands")).toMatchObject([
+      { line: "Digs it all up.", lineWords: 0 },
+    ]);
+    for (const [value, lineWords] of [
+      ["true # by me alone", 0],
+      ["false", 4],
+    ] as const) {
+      writeFileSync(path.join(folder, "dig", "SKILL.md"), quiet(value));
+      expect(await readSkill(path.join(folder, "dig")), value).toMatchObject({
+        line: "Digs it all up.",
+        lineWords,
+      });
+    }
+  });
+
+  test("what is run is told in one line, says when it was cut, and holds no letter that hides or turns it", () => {
+    expect(saidOf("  npx  -y\n\tshed ")).toBe("npx -y shed");
+    const long = saidOf(`npx shed ${"a".repeat(300)} && other`);
+    expect(long).toHaveLength(160);
+    expect(long.endsWith("…")).toBe(true);
+    expect(saidOf(`npx ${"b".repeat(156)}`).endsWith("…")).toBe(false);
+    expect(saidOf("run \u202Egnihton\u202C\u200B now")).toBe("run gnihton now");
   });
 
   test("what it runs by itself, and when: its file where it lies in the plugin, else the words", async () => {

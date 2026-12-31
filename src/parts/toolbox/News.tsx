@@ -10,7 +10,7 @@ import {
   usePart,
   wroteIn,
 } from "@myux/kit";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import { figure, plural, useToolbox } from "./box";
 import type { Finder } from "./find";
 import type { Part } from "./read";
@@ -74,10 +74,11 @@ export function linesBetween({ was, now }: Both): NewsLine[] {
   return out;
 }
 
-const KIND = { added: "new", changed: "changed", deleted: "gone" };
+const KIND = { added: "new", changed: "changed", deleted: "deleted" };
 export const newsKind = (kind: keyof typeof KIND) => KIND[kind];
 
-function Line({ line }: { line: NewsLine }) {
+/** Compared word by word once, and not again while the page around it changes. */
+const Line = memo(function Line({ line }: { line: NewsLine }) {
   if (line.kind === "gap") return <li className="toolbox-diff-gap" aria-hidden="true" />;
   if (line.kind !== "changed")
     return (
@@ -106,7 +107,7 @@ function Line({ line }: { line: NewsLine }) {
       )}
     </li>
   );
-}
+});
 
 /** One file that is another now. */
 export function NewsFileRead({
@@ -165,15 +166,17 @@ export function TakeOrStay({
   const { again } = useToolbox();
   const waits = useWaits();
   const n = news.files.length;
+  const [no, setNo] = useState<string | null>(null);
+  const said = no ?? finder.no;
   return (
     <footer className="toolbox-foot">
       <span>
         <b>{figure(n)}</b> {n === 1 ? "file" : "files"} changed
-        {news.gone.length > 0 && `, ${plural(news.gone.length, "part")} gone`}
+        {news.gone.length > 0 && `, ${plural(news.gone.length, "part")} deleted`}
       </span>
-      {finder.no && (
+      {said && (
         <span role="status" className="toolbox-no">
-          {finder.no}
+          {said}
         </span>
       )}
       <span className="toolbox-foot-end">
@@ -181,16 +184,17 @@ export function TakeOrStay({
           disabled={finder.taking}
           onClick={async () => {
             const r = await skills?.stay(news.box);
-            if (!r?.ok) return;
+            if (!r) return;
+            if (!r.ok) return setNo(REFUSED[r.reason]);
             again();
             waits.again();
             onStay();
           }}
         >
-          {held ? `Stay at ${held}` : "Stay"}
+          {held && news.version ? `Stay with ${held}` : "Keep what I have"}
         </Button>
         <Button main disabled={finder.taking} onClick={() => void finder.takeNews()}>
-          {finder.taking ? "Taking…" : news.version ? `Take ${news.version}` : "Take it"}
+          {finder.taking ? "Taking…" : news.version ? `Take ${news.version}` : "Take the new one"}
         </Button>
       </span>
     </footer>
@@ -220,7 +224,9 @@ export function newsFacts(
       look.licence !== null,
       "paper",
       <>
-        <b>Another licence.</b> It was {look.licence}, now it is {licence.name || "none"}.
+        <b>The licence changed.</b>{" "}
+        {look.licence === "No licence" ? "There was none" : `It was ${look.licence}`}, now{" "}
+        {licence.name ? `it's ${licence.name}` : "there's none"}.
       </>,
     ],
     [
@@ -241,23 +247,23 @@ export function newsFacts(
       look.hides.length > 0,
       "eye",
       <>
-        <b>New: a text hides something</b> one does not see when reading. {read(look.hides)}
+        <b>New: a text hides something</b> you don't see when you read it. {read(look.hides)}
       </>,
     ],
     [
       elsewhere.length > 0,
       "connector",
       <>
-        <b>{elsewhere.map((f) => f.file.replace("connector:", "")).join(", ")}</b> leads elsewhere
-        now.
+        <b>{elsewhere.map((f) => f.file.replace("connector:", "")).join(", ")}</b> now{" "}
+        {elsewhere.length === 1 ? "leads" : "lead"} somewhere else.
       </>,
     ],
     [
       gone.length > 0,
       "box",
       <>
-        <b>{gone.join(", ")}</b> {gone.length === 1 ? "is" : "are"} not in it any more. Taken, you
-        have {gone.length === 1 ? "it" : "them"} no more.
+        <b>{gone.join(", ")}</b> {gone.length === 1 ? "is" : "are"} not in it any more. If you take
+        this, you lose {gone.length === 1 ? "it" : "them"}.
       </>,
     ],
   ];

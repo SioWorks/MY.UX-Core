@@ -6,6 +6,7 @@ import {
   type LookedAt,
   type LookFor,
   type News,
+  partsOf,
   type Review,
 } from "../../shared/borrowed";
 import { CHANNEL } from "../../shared/bridge";
@@ -15,15 +16,18 @@ import { Refused } from "../disk/guard";
 import { NotFetched } from "../github/fetching";
 import type { LastSeen } from "../notes/lastseen";
 import { gitHere } from "../programs/git";
+import { inTurn } from "../programs/programs";
 import {
   begunOf,
   besidesBorrowed,
   borrowedSets,
   boxId,
   clearComing,
+  inUse,
   sameParts,
   stayAt,
   switchBox,
+  switchedFor,
   switchPart,
   takeParts,
   throwOut,
@@ -51,14 +55,14 @@ import {
   hidesIn,
   letGo,
   letGoNow,
-  licenceOf,
+  licenceFor,
   lookInto,
   newestOf,
 } from "../skills/fetched";
 import { findIn, listOfClaude } from "../skills/finding";
 import { bringHome, looseSets, makeOwn } from "../skills/loose";
 import { makeSkill, makeSkillsRoom, mySkills, skillsRoom, switchSkill } from "../skills/mine";
-import { bothOf, isLater, type Newer, newerOf } from "../skills/news";
+import { bothOf, isLater, keepNothingNew, type Newer, newerOf } from "../skills/news";
 import { readMine, readOf } from "../skills/reading";
 import { answer, aside, isText, toBin, withGitHub, withHome } from "./answers";
 
@@ -70,7 +74,7 @@ import { answer, aside, isText, toBin, withGitHub, withHome } from "./answers";
 /** Where an account of Claude keeps its connectors, and beside them its skills and plugins. */
 const ACCOUNT_PAGE = "https://claude.ai/customize/connectors";
 
-/** How long what lies outside the home is not asked for again: a few looks in a row are one. */
+/** How long what lies outside the home is not even asked for its mark: a few looks in a row are one. */
 const HOLDS_MS = 5000;
 
 const places = (): Places => {
@@ -85,19 +89,17 @@ const places = (): Places => {
     : { own: app.getPath("home"), apps: app.getPath("appData") };
 };
 
-/** `seen`: how each note was last seen; one MY.UX made is known from the first. */
-export function answerSkills(seen: LastSeen) {
+/** `seen`: how each note was last seen; one MY.UX made is known from the first. `passed`: the file that says in which states nothing was new. */
+export function answerSkills(seen: LastSeen, passed: string) {
   async function lookOutside(where: Places) {
     const [mind, account] = await Promise.all([minded(where), accountConnectors(where)]);
-    const [noted, here, plugins, sets, own] = await Promise.all([
-      notedAt(where),
+    const [here, plugins, sets, own] = await Promise.all([
       aisHere(where),
       pluginsHere(where, mind, account),
       accountSets(where, mind, account),
       connectorsHere(where, mind),
     ]);
     return {
-      noted,
       here,
       mind,
       program: plugins.program,
@@ -106,22 +108,37 @@ export function answerSkills(seen: LastSeen) {
       account,
     };
   }
-  let outside: { at: number; found: ReturnType<typeof lookOutside> } | null = null;
+  /** The last look, and the mark of what lay there as it began. */
+  let outside: { at: number; mark: string; found: ReturnType<typeof lookOutside> } | null = null;
 
-  /** The mark of what lies outside, as it was asked for last. */
-  let mark: string | null = null;
-
-  /** What lies outside; `holds`: for how long the last look will do. */
-  function found(where = places(), holds = HOLDS_MS): ReturnType<typeof lookOutside> {
-    if (!outside || Date.now() - outside.at > holds)
-      outside = { at: Date.now(), found: lookOutside(where) };
-    return outside.found;
+  /**
+   * What lies outside. A look starts Claude's own program and reads every plugin, its mark a few small
+   * files: so the last look will do for as long as the mark is the same. `holds`: for how long not even
+   * that is asked for.
+   */
+  async function found(where = places(), holds = HOLDS_MS): ReturnType<typeof lookOutside> {
+    const had = outside;
+    if (had && Date.now() - had.at <= holds) return had.found;
+    const mark = await markOf(where);
+    // somebody else looked meanwhile
+    if (outside && outside !== had) return outside.found;
+    if (outside && outside.mark === mark) {
+      outside.at = Date.now();
+      return outside.found;
+    }
+    const now = { at: Date.now(), mark, found: lookOutside(where) };
+    outside = now;
+    // one that failed is no look
+    now.found.catch(() => {
+      if (outside === now) outside = null;
+    });
+    return now.found;
   }
 
   async function look(home: string, anew = false): Promise<Toolbox> {
     const where = places();
     if (anew) outside = null;
-    const { noted, here, mind, program, sets: all, own, account } = await found(where);
+    const { here, mind, program, sets: all, own, account } = await found(where);
     const sets = await besidesBorrowed(home, all);
     const [borrowed, begun] = await Promise.all([
       borrowedSets(home, where.own, mind, account).then((all) => told(home, all)),
@@ -144,9 +161,19 @@ export function answerSkills(seen: LastSeen) {
       wanted: await wantedOf(home, borrowed),
       connectors,
       here,
-      noted,
+      // written anew with the same in it, the app's note is younger all the same
+      noted: await notedAt(where),
       program,
     };
+  }
+
+  /** One of what came together, by its number: only that one is read, where it lies in the home. */
+  async function setAt(home: string, id: string): Promise<Placed | undefined> {
+    const { own } = places();
+    if (id.startsWith(boxId("")))
+      return (await borrowedSets(home, own, NO_MIND, [], id.slice(boxId("").length)))[0];
+    const { sets } = await found(places(), Number.POSITIVE_INFINITY);
+    return [...sets, ...(await looseSets(own, NO_MIND, []))].find((s) => s.id === id);
   }
 
   answer(CHANNEL.skillsRoom, () => withHome(skillsRoom));
@@ -155,8 +182,7 @@ export function answerSkills(seen: LastSeen) {
   answer(CHANNEL.skillsMark, async () => {
     const now = await markOf(places());
     // once something changed, the next look is a new one
-    if (mark !== null && now !== mark) outside = null;
-    mark = now;
+    if (outside && outside.mark !== now) outside = null;
     return now;
   });
   // what is read was looked at just before: that look holds, until something changed or another one is asked for
@@ -164,15 +190,7 @@ export function answerSkills(seen: LastSeen) {
     if (!isText(file) || (from !== null && !isText(from))) return { ok: false, reason: "name" };
     return withHome(async (home) => {
       if (from === null) return readMine(home, file);
-      const { sets, mind, account } = await found(places(), Number.POSITIVE_INFINITY);
-      const set =
-        from === LOOKED
-          ? (looked?.newer?.set ?? looked?.set)
-          : [
-              ...sets,
-              ...(await borrowedSets(home, places().own, mind, account)),
-              ...(await looseSets(places().own, NO_MIND, [])),
-            ].find((s) => s.id === from);
+      const set = from === LOOKED ? (looked?.newer?.set ?? looked?.set) : await setAt(home, from);
       if (!set) throw new Refused("missing");
       return readOf(set, set.folder, file);
     });
@@ -196,16 +214,16 @@ export function answerSkills(seen: LastSeen) {
     if (!isText(folder) || !isSkillAi(ai)) return { ok: false, reason: "name" };
     return withHome(async (home) => {
       await switchSkill(home, places().own, folder, ai, on === true);
-      return look(home);
+      return null;
     });
   });
   answer(CHANNEL.skillsPlugin, (id, on) => {
     if (!isText(id)) return { ok: false, reason: "name" };
-    return withHome(async (home) => {
+    return withHome(async () => {
       const done = await switchPlugin(places(), id, on === true);
       outside = null;
       if (!done) throw new Refused("computer");
-      return look(home);
+      return null;
     });
   });
 
@@ -220,6 +238,7 @@ export function answerSkills(seen: LastSeen) {
 
   /** What is new in what is held, as it was found last: for each, the state held and the newest one, and what lies between them. */
   const known = new Map<string, { held: string; newest: string; news: News | null }>();
+  const nothingNew = keepNothingNew(passed);
   const keyOf = (home: string, box: string) => JSON.stringify([home, box]);
   /** The same sets, each with what is new in it, unless the person stays with what is there. */
   function told(home: string, borrowed: Placed[]): Placed[] {
@@ -241,9 +260,7 @@ export function answerSkills(seen: LastSeen) {
   }
   async function heldAs(home: string, box: string) {
     const { mind, account } = await found(places(), Number.POSITIVE_INFINITY);
-    const set = (await borrowedSets(home, places().own, mind, account)).find(
-      (s) => s.held?.box === box,
-    );
+    const [set] = await borrowedSets(home, places().own, mind, account, box);
     if (!set?.held?.from || !/^[0-9a-f]{40}$/.test(set.held.commit)) throw new Refused("missing");
     return { set, held: { ...set.held, from: set.held.from }, mind, account };
   }
@@ -252,31 +269,57 @@ export function answerSkills(seen: LastSeen) {
     const boxes = (await borrowedSets(home, places().own, NO_MIND, [])).flatMap((s) =>
       s.held?.from && s.held.commit ? s.held.box : [],
     );
-    for (const box of boxes) {
-      const { set, held, mind, account } = await heldAs(home, box);
-      const { link, ref } = await newestFor(held, signal);
-      const key = keyOf(home, box);
-      const last = known.get(key);
-      if (last?.held === held.commit && last.newest === ref) continue;
-      const keep = (news: News | null) => known.set(key, { held: held.commit, newest: ref, news });
-      if (ref === held.commit || ref === held.stay) {
-        keep(null);
-        continue;
-      }
-      const wanted = { link, from: held.from, ref, path: held.path };
-      const fetched = await fetchState(wanted, gitHere, signal);
-      try {
-        const newer = isLater(fetched.made, held.made)
-          ? await newerOf(set, fetched, mind, account)
-          : null;
-        keep(newer?.news ?? null);
-      } catch (error) {
-        // it is not there any more as it was taken: there is nothing to be had of it
-        if (!(error instanceof Refused)) throw error;
-        keep(null);
-      } finally {
-        await letGo(fetched).catch(aside);
-      }
+    const few = inTurn(4);
+    /** Why one of them could not be asked for: said at the end, and the others are asked all the same. */
+    let no: unknown = null;
+    /** The same for all of them, no line or no git: nobody else is asked for. */
+    let isAll = false;
+    const ask = async (box: string) => {
+      if (isAll) return;
+      await askOne(home, box, signal).catch((error) => {
+        // a repository that is gone is one alone
+        const isOne =
+          error instanceof Refused ||
+          (error instanceof NotFetched && !["offline", "no-git"].includes(error.reason));
+        if (!isOne && !isAll) no = error;
+        isAll ||= !isOne;
+        no ??= error;
+      });
+    };
+    await Promise.all(boxes.map((box) => few(() => ask(box))));
+    await nothingNew.keep().catch(aside);
+    if (no) throw no;
+  }
+  async function askOne(home: string, box: string, signal: AbortSignal): Promise<void> {
+    const { set, held, mind, account } = await heldAs(home, box);
+    const { link, ref } = await newestFor(held, signal);
+    const key = keyOf(home, box);
+    const last = known.get(key);
+    if (last?.held === held.commit && last.newest === ref) return;
+    const keep = (news: News | null) => known.set(key, { held: held.commit, newest: ref, news });
+    const parts = partsOf(set).map(inUse).sort();
+    if (
+      ref === held.commit ||
+      ref === held.stay ||
+      (await nothingNew.has(key, [held.commit, ref, parts]))
+    ) {
+      keep(null);
+      return;
+    }
+    const wanted = { link, from: held.from, ref, path: held.path };
+    const fetched = await fetchState(wanted, gitHere, signal);
+    try {
+      const newer = isLater(fetched.made, held.made)
+        ? await newerOf(set, fetched, mind, account)
+        : null;
+      keep(newer?.news ?? null);
+      if (!newer) await nothingNew.say(key, [held.commit, ref, parts]);
+    } catch (error) {
+      // it is not there any more as it was taken: there is nothing to be had of it
+      if (!(error instanceof Refused)) throw error;
+      keep(null);
+    } finally {
+      await letGo(fetched).catch(aside);
     }
   }
   /** GitHub is not asked again within this time, unless the person wants it. */
@@ -369,23 +412,23 @@ export function answerSkills(seen: LastSeen) {
         ?.review ?? null;
     const borrowed = await borrowedSets(home, places().own, mind, account);
     const its = borrowed.find((b) => b.held?.from === fetched.from && b.held.path === at);
-    const { licence } = set
-      ? await licenceOf(fetched, at)
-      : { licence: { kind: "none" as const, name: "" } };
-    const { folder: _, ...shown } = set ?? { folder: "" };
+    const { folder: _, root: __, ...shown } = set ?? { folder: "" };
     return {
       from: fetched.from,
       path: at,
       commit: fetched.commit,
       several,
       set: set && (shown as LookedAt["set"]),
-      licence,
+      licence: set ? await licenceFor(fetched, at, set) : { kind: "none", name: "" },
       review,
       hides: set ? await hidesIn(set) : [],
       atOnce: set ? await atOnceIn(set) : [],
       held: its?.held
         ? { box: its.held.box, parts: whole ? sameParts(its, whole).parts : [] }
         : null,
+      isBlocked: Boolean(
+        set?.called && (await switchedFor(home, places().own, set.called, "claude")) === "taken",
+      ),
       twice: (set && sets.find((s) => s.enabled && isTwice(s, set))?.name) ?? null,
       ...(newer ? { news: newer.news } : {}),
     };
@@ -409,9 +452,7 @@ export function answerSkills(seen: LastSeen) {
       const wanted = (parts as string[] | null) ?? looked.newer?.parts ?? [];
       await clearComing(home);
       const { own } = places();
-      const wasThere = (await borrowedSets(home, own, NO_MIND, [])).some(
-        (b) => b.held?.box === looked?.set?.called,
-      );
+      const wasThere = (await borrowedSets(home, own, NO_MIND, [], looked.set.called)).length > 0;
       const box = await takeParts(home, own, { ...looked, set: looked.set }, wanted, toBin);
       // what is new is looked for again, among the parts that are held now
       known.delete(keyOf(home, box));
@@ -426,21 +467,21 @@ export function answerSkills(seen: LastSeen) {
     if (!isText(box) || !isSkillAi(ai)) return { ok: false, reason: "name" };
     return withHome(async (home) => {
       await switchBox(home, places().own, box, ai, on === true);
-      return look(home);
+      return null;
     });
   });
   answer(CHANNEL.skillsPart, (box, part, on) => {
     if (!isText(box) || !isText(part)) return { ok: false, reason: "name" };
     return withHome(async (home) => {
       await switchPart(home, places().own, box, part, on === true);
-      return look(home);
+      return null;
     });
   });
   answer(CHANNEL.skillsThrowOut, (box) => {
     if (!isText(box)) return { ok: false, reason: "name" };
     return withHome(async (home) => {
       await throwOut(home, places().own, box, toBin);
-      return look(home);
+      return null;
     });
   });
   answer(CHANNEL.skillsNews, (anew) =>
@@ -468,22 +509,21 @@ export function answerSkills(seen: LastSeen) {
     return withHome(async (home) => {
       const last = known.get(keyOf(home, box));
       if (last?.news) await stayAt(home, box, last.newest);
-      return look(home);
+      return null;
     });
   });
   answer(CHANNEL.skillsBring, (ai, folder) => {
     if (!isSkillAi(ai) || !isText(folder)) return { ok: false, reason: "name" };
     return withHome(async (home) => {
       await bringHome(home, places().own, ai, folder, toBin);
-      return look(home, true);
+      outside = null;
+      return null;
     });
   });
   answer(CHANNEL.skillsOwn, (box, part) => {
     if (!isText(box) || !isText(part)) return { ok: false, reason: "name" };
     return withHome(async (home) => {
-      const set = (await borrowedSets(home, places().own, NO_MIND, [])).find(
-        (s) => s.held?.box === box,
-      );
+      const [set] = await borrowedSets(home, places().own, NO_MIND, [], box);
       if (!set) throw new Refused("missing");
       return makeOwn(home, places().own, set, part);
     });
@@ -493,7 +533,7 @@ export function answerSkills(seen: LastSeen) {
       box === null && looked
         ? { from: looked.fetched.from, commit: looked.fetched.commit, path: looked.path }
         : await withHome(async (home) =>
-            (await borrowedSets(home, places().own, NO_MIND, [])).find((s) => s.held?.box === box),
+            isText(box) ? (await borrowedSets(home, places().own, NO_MIND, [], box))[0] : undefined,
           ).then((r) => (r.ok ? r.value?.held : undefined));
     const repository = onGitHub(at?.from ?? "");
     if (at && repository && /^[0-9a-f]{40}$/.test(at.commit)) {

@@ -10,7 +10,8 @@ import { correctIn, putMineBack, read, wasRead } from "./editor/corrected";
 export function useCorrecting(view: EditorView | null, path: string | null) {
   const { ai } = usePart();
   const model = useModel("correct");
-  const [reading, setReading] = useState(false);
+  /** The editor whose words are read; shown while it is the one on screen, for its light goes with it. */
+  const [reading, setReading] = useState<EditorView | null>(null);
   const [count, setCount] = useState(0);
   const [said, setSaid] = useState<{ words: string; no: boolean } | null>(null);
   const now = useRef(view);
@@ -20,7 +21,6 @@ export function useCorrecting(view: EditorView | null, path: string | null) {
   useEffect(() => {
     void path;
     setSaid(null);
-    setReading(false);
   }, [path]);
 
   const correct = useCallback(
@@ -30,21 +30,21 @@ export function useCorrecting(view: EditorView | null, path: string | null) {
       if (!model) return ai.setUp();
       const words = asked.state.doc.sliceString(from, to);
       setSaid(null);
-      setReading(true);
+      setReading(asked);
       busy.current = asked;
       read(asked, from, to);
       const r = await ai.correct(words);
       if (busy.current === asked) busy.current = null;
       // another note, or another tab, opened meanwhile: nothing of this one is written there
+      setReading((r) => (r === asked ? null : r));
       if (now.current !== asked) return;
-      setReading(false);
       const place = wasRead(asked);
       const no = (why: string) => setSaid({ words: why, no: true });
       if (!r.ok) {
         const why = AI_REFUSED[r.why](r.ai ?? model.aiName);
         return no(r.why === "odd" && r.said ? `${why} It said: ${r.said}` : why);
       }
-      if (!place) return no("You went on writing there, so nothing was changed.");
+      if (!place) return no("You kept writing there, so nothing was changed.");
       const pieces = piecesBetween(words, r.value.text);
       if (!pieces.some((p) => p.changed))
         return setSaid({ words: "Nothing to correct", no: false });
@@ -57,7 +57,8 @@ export function useCorrecting(view: EditorView | null, path: string | null) {
     setCount(places);
     if (typed) setSaid(null);
   }, []);
-  return { asks: Boolean(ai), reading, count, said, correct, onCorrected };
+  const isReading = reading !== null && reading === view;
+  return { asks: Boolean(ai), reading: isReading, count, said, correct, onCorrected };
 }
 
 export function CorrectedFoot({

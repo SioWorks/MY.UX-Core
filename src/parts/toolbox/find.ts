@@ -7,10 +7,11 @@ import {
   onGitHub,
   partsOf,
   REFUSED,
+  type Refusal,
   type Toolbox,
   usePart,
 } from "@myux/kit";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { type Shown, useToolbox } from "./box";
 import { useWaits } from "./waits";
 
@@ -34,6 +35,10 @@ const NOTHING: Left = { link: "", words: "", finds: null, looking: { state: "non
 
 /** How it was left, for each home. */
 const left = new Map<string, Left>();
+/** The page that shows it now: an answer may come after the page was left, and reaches the one opened since. */
+let shows: ((now: Left) => void) | null = null;
+/** The look that was asked for last: an older one that comes late is passed over. */
+let last = 0;
 /** How long typing rests before the list is searched. */
 const REST = 140;
 
@@ -49,11 +54,27 @@ export function lookFor(box: Toolbox, shown: Shown): { wanted: LookFor; key: str
   const wanted = { news: shown.box };
   return news ? { wanted, key: `${keyOf(wanted)}:${news.commit}` } : null;
 }
+/** A folder with more in it than one brings into a home. */
+export const TOO_BIG = "It's too big. MY.UX takes up to 30 MB and 2,000 files.";
 /** Why nothing is to be seen there, in words. */
 const whyNot = (reason: GitHubRefusal) =>
-  reason === "missing" ? "There is no skill and no plugin in it." : GITHUB_REFUSED[reason];
+  reason === "missing"
+    ? "There's no skill and no plugin in it."
+    : reason === "too-large"
+      ? TOO_BIG
+      : GITHUB_REFUSED[reason];
+/** Why it was not taken. */
+const whyNotTaken = (reason: Refusal) =>
+  reason === "exists"
+    ? "You already took something else with that name. Remove that first."
+    : reason === "same-name"
+      ? "Two of these have the same name. Take only one of them."
+      : reason === "too-large"
+        ? TOO_BIG
+        : REFUSED[reason];
 
-export function useFinder(onTaken: (id: string) => void) {
+/** `isAdding`: the search stands there. The list is large, and read for nobody else. */
+export function useFinder(onTaken: (id: string) => void, isAdding: boolean) {
   const { home, skills } = usePart();
   const { again: lookAgain } = useToolbox();
   const { again: countAgain } = useWaits();
@@ -64,38 +85,45 @@ export function useFinder(onTaken: (id: string) => void) {
   const [now, setNow] = useState<Left>(() => left.get(home.key) ?? NOTHING);
   const [taking, setTaking] = useState(false);
   const [no, setNo] = useState<string | null>(null);
-  /** The look that was asked for last: an older one that comes late is passed over. */
-  const last = useRef(0);
-  const change = (to: Partial<Left>) =>
-    setNow((was) => {
-      const next = { ...was, ...to };
-      left.set(home.key, next);
-      return next;
-    });
+  useEffect(() => {
+    shows = setNow;
+    return () => {
+      if (shows === setNow) shows = null;
+    };
+  }, []);
+  const change = (to: Partial<Left>) => {
+    const next = { ...(left.get(home.key) ?? NOTHING), ...to };
+    left.set(home.key, next);
+    shows?.(next);
+  };
 
   const { words } = now;
-  // searched once the words changed, and at no other time
+  // searched once it is opened and once the words changed, and at no other time
   useEffect(() => {
+    if (!isAdding) return;
     let isOver = false;
-    const soon = setTimeout(() => {
-      void skills?.find(words).then((r) => {
-        if (!isOver && r.ok) change({ finds: r.value });
-      });
-    }, REST);
+    const soon = setTimeout(
+      () => {
+        void skills?.find(words).then((r) => {
+          if (!isOver && r.ok) change({ finds: r.value });
+        });
+      },
+      words ? REST : 0,
+    );
     return () => {
       isOver = true;
       clearTimeout(soon);
     };
-  }, [words, skills]);
+  }, [words, skills, isAdding]);
 
   const lookAt = async (wanted: LookFor, as = keyOf(wanted)) => {
-    const mine = ++last.current;
+    const mine = ++last;
     // one inside what is looked at is still the same that was asked for
     const key = "inner" in wanted && now.looking.state === "here" ? now.looking.key : as;
     setNo(null);
     change({ looking: { state: "busy", key }, parts: [] });
     const r = await skills?.lookAt(wanted);
-    if (!r || mine !== last.current) return;
+    if (!r || mine !== last) return;
     if (!r.ok) return change({ looking: { state: "no", key, said: whyNot(r.reason) } });
     const at = r.value;
     const all = at.set ? partsOf(at.set) : [];
@@ -114,12 +142,7 @@ export function useFinder(onTaken: (id: string) => void) {
     const r = await skills?.take(parts);
     setTaking(false);
     if (!r) return;
-    if (!r.ok)
-      return setNo(
-        r.reason === "exists"
-          ? "Something else of that name is borrowed already. Take that out first."
-          : REFUSED[r.reason],
-      );
+    if (!r.ok) return setNo(whyNotTaken(r.reason));
     // it was looked at to be taken: the next look is a new one
     change({ looking: { state: "none" }, parts: [] });
     again();
@@ -159,5 +182,7 @@ export type Finder = ReturnType<typeof useFinder>;
 /** What is looked at now, if it is here and it is what is shown. */
 export function lookedOf(box: Toolbox, { looking }: Finder, shown: Shown): LookedAt | null {
   if (looking.state !== "here") return null;
-  return shown.of === "add" || lookFor(box, shown)?.key === looking.key ? looking.at : null;
+  // what is new in one that is held is no thing to be added
+  if (shown.of === "add") return looking.at.news ? null : looking.at;
+  return lookFor(box, shown)?.key === looking.key ? looking.at : null;
 }

@@ -239,6 +239,19 @@ describe("on a made-up GitHub", { timeout: 40_000 }, () => {
     await expect(
       creating.create(home, { ...wanted, name: "other", folder: "other" }),
     ).rejects.toMatchObject({ reason: "elsewhere" });
+    // one that came with programs of its own in git's settings, and one whose git lies elsewhere
+    mkdirSync(at("own"));
+    github.git(at("own"), "init", "-q");
+    github.git(at("own"), "config", "filter.own.clean", "echo");
+    mkdirSync(at("led"));
+    writeFileSync(at("led", ".git"), "gitdir: ../other/.git\n");
+    for (const folder of ["own", "led"]) {
+      await expect(
+        creating.create(home, { ...wanted, name: folder, folder }),
+        folder,
+      ).rejects.toMatchObject({ reason: "own-programs" });
+      rmSync(at(folder), { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+    }
     for (const folder of ["../..", ".hidden", "nowhere"])
       await expect(
         creating.create(home, { ...wanted, name: "x", folder }),

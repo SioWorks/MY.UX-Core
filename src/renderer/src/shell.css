@@ -487,7 +487,8 @@ button.shell-you:hover > span {
   outline: 2px solid var(--mx-ink);
   outline-offset: 6px;
 }
-.shell-you-no {
+/* why what was chosen in a menu was not taken */
+.shell-menu-no {
   margin: 0;
   color: var(--mx-needs);
   font-size: 13px;
@@ -861,6 +862,10 @@ button.shell-you:hover > span {
   margin: 8px 0 0;
   color: var(--mx-dim);
   font-size: 15px;
+}
+/* right on the glass, in the strongest ink: the picture under it may be of any colour */
+:where([data-pictured]) .shell-head p {
+  color: var(--mx-ink);
 }
 .shell-head code {
   font: 400 14px var(--mx-face-label);

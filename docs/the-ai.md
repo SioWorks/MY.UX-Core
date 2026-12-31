@@ -6,8 +6,8 @@
 
 Between the clock and the look (`src/renderer/src/menus/ApiMenu.tsx`):
 
-- **Keys** — one for each AI: Claude, ChatGPT, Gemini. *Add a key* opens a field that hides what is typed, and *Get a key from …* opens the maker's own page in the browser. A key there is shown by its beginning and its last four letters, never whole, with how it did when last used: *Works*, *No credit*, *Not taken*. The **×** removes it from this computer. Where something is to be known before a key is given, it stands there: with a free key, Google may use what is sent.
-- **What uses them** — each use with the model it asks. The models of every AI there is a key for can be chosen; with none chosen, or the chosen one's key gone, it is the first model of the first AI with a key — the cheapest, so a key is all it takes.
+- **Keys** — one for each AI: Claude, ChatGPT, Gemini. *Add a key* opens a field that hides what is typed, and *Get a key from …* opens the maker's own page in the browser. A key there is shown by its beginning and its last four letters, never whole, with how it did when last used: *Works*, *No credit*, *Not accepted*. The **×** removes it from this computer. Where something is to be known before a key is given, it stands there: with a free key, Google may use what is sent.
+- **What they're used for** — each use with the model it asks. The models of every AI there is a key for can be chosen; with none chosen, or the chosen one's key gone, it is the first model of the first AI with a key — the cheapest, so a key is all it takes.
 - **The dot** on the button: green while a key works, red while none does, none without a key.
 
 ## Where a key lies
@@ -26,7 +26,7 @@ Between the clock and the look (`src/renderer/src/menus/ApiMenu.tsx`):
 |---|---|---|---|
 | Claude | `api.anthropic.com/v1/messages`, version `2026-10-21` | `x-api-key` | `output_config.format` |
 | ChatGPT | `api.openai.com/v1/chat/completions` | `authorization` | `response_format` |
-| Gemini | `generativelanguage.googleapis.com/v1beta/…:generateContent` | `x-goog-api-key` | `responseSchema` |
+| Gemini | `generativelanguage.googleapis.com/v1beta/…:generateContent` | `x-goog-api-key` | `responseJsonSchema` |
 
 - **The answer comes in a form** — JSON by a schema — so words around it cannot be taken for it.
 - **As little thinking as a model allows:** none for Haiku 5.5 and GPT-6 Luna, the lowest step for the others.
@@ -44,7 +44,7 @@ Between the clock and the look (`src/renderer/src/menus/ApiMenu.tsx`):
 
 ## Write it for me
 
-`src/main/ai/describe.ts` — one sentence for a commit, in the language and the manner of the commits before it. What it is about is laid out by the engine, never handed over by the window: the files the person ticked, what changes in them, the last commits' words (`docs/the-github.md`). It travels inside marks, and the AI is told that nothing in it is a wish. **What holds something like a key is not sent.** What comes back is one line, or it is refused.
+`src/main/ai/describe.ts` — one sentence for a commit, in the language and the manner of the commits before it. What it is about is laid out by the engine, never handed over by the window: the files the person ticked, what changes in them, the last commits' words (`docs/the-github.md`). It travels inside marks, and the AI is told that nothing in it is a wish. **What holds something like a key is not sent.** What comes back is made one line; empty, or longer than 500 characters, it is refused.
 
 **For a version** (`RELEASE_RULES`) it is a sentence or two and a short list, from the words of the commits since the last one, and in the manner of the last two (`docs/the-github.md`); under the same use, and so by the same model.
 

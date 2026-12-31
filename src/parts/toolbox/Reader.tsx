@@ -113,7 +113,7 @@ function FileRead({
         {drawn && <div className="mx-md">{drawn}</div>}
         {text !== null && !isDrawn && <pre className="toolbox-source">{text}</pre>}
         {read && "cut" in read && read.cut > 0 && (
-          <p className="toolbox-cut">and {figure(read.cut)} letters more</p>
+          <p className="toolbox-cut">and {figure(read.cut)} more letters</p>
         )}
       </div>
       {foot}
@@ -122,9 +122,9 @@ function FileRead({
 }
 
 const FAULT: Record<NonNullable<NonNullable<Found["own"]>["fault"]>, string> = {
-  "no-line": "It has no line that says when it is for, so no AI would ever open it.",
-  name: "Its name at the top is not its folder's, or not one an AI takes: small letters, numbers, and strokes between them.",
-  unread: `Its ${SKILL_FILE} cannot be read.`,
+  "no-line": "It has no line that says when to use it, so no AI would ever open it.",
+  name: "The name at the top has to be the same as the folder's, in small letters and numbers, with hyphens between them.",
+  unread: `Its ${SKILL_FILE} can't be read.`,
 };
 
 /** The way to where the things of a Claude account are switched. */
@@ -162,7 +162,7 @@ function SkillFoot({
         <b>{figure(skill.lineWords)}</b> words at every start
       </span>
       <span>
-        <b>{figure(skill.words)}</b> when it opens
+        <b>{figure(skill.words)}</b> when it's opened
       </span>
       {skill.opened !== null && (
         <span>
@@ -183,7 +183,7 @@ function SkillFoot({
         {more}
         {set?.held && <AskAi box={box} line={askOf.held(set)} />}
         {set?.held && onMade && (
-          <MakeMine key={skill.at} set={set} part={skill.at} onMade={onMade} />
+          <MakeMine key={`${set.id}:${skill.at}`} set={set} part={skill.at} onMade={onMade} />
         )}
         {set?.loose && onMade && (
           <BringHome key={skill.at} set={set} folder={skill.at} onMade={onMade} />
@@ -239,8 +239,8 @@ function SetFile({
               shown && (
                 <Button onClick={() => onShow({ of: "skill", set: set.id, name: skill.name })}>
                   {skill.beside.length === 1
-                    ? "1 file beside it"
-                    : `${figure(skill.beside.length)} files beside it`}
+                    ? "1 file next to it"
+                    : `${figure(skill.beside.length)} files next to it`}
                 </Button>
               )
             }
@@ -267,7 +267,7 @@ function Legend({ box }: { box: Known }) {
     [isOff, <i key="k" className="toolbox-key" data-off="" />, "switched off"],
     [has("ready"), <i key="c" className="toolbox-cap" data-state="ready" />, "a connector, set up"],
     [has("missing"), <i key="c" className="toolbox-cap" data-state="missing" />, "not set up yet"],
-    [has("unknown"), <i key="c" className="toolbox-cap" data-state="unknown" />, "not known"],
+    [has("unknown"), <i key="c" className="toolbox-cap" data-state="unknown" />, "unknown"],
   ];
   return (
     <ul className="toolbox-legend">
@@ -286,17 +286,18 @@ function Legend({ box }: { box: Known }) {
 
 /** Nothing pressed yet but a kind: the whole, before a word was said. */
 function Start({ box }: { box: Known }) {
-  const { rules, lines, said } = startOf(box);
+  const { rules, lines, texts, said } = startOf(box);
   return (
     <div className="toolbox-scroll toolbox-words toolbox-start">
       <h2 className="toolbox-words-name">Before your first word</h2>
       <p className="toolbox-figure">
-        {figure(rules + lines)}
+        {figure(rules + lines + texts)}
         <small>words are read</small>
       </p>
       <div className="toolbox-share" aria-hidden="true">
         {rules > 0 && <i data-kind="rules" style={{ flexGrow: rules }} />}
         {lines > 0 && <i data-kind="skills" style={{ flexGrow: lines }} />}
+        {texts > 0 && <i data-kind="plugins" style={{ flexGrow: texts }} />}
       </div>
       <Said words={said} />
       <Legend box={box} />
@@ -315,7 +316,7 @@ function AbilityRead({ connector, name }: { connector: string; name: string }) {
       <div className="toolbox-scroll toolbox-words">
         {one.looks !== null && (
           <p>
-            <b>{one.looks ? "It only looks." : "It changes something."}</b>
+            <b>{one.looks ? "It only reads." : "It changes something."}</b>
           </p>
         )}
         {one.line && <div className="mx-md">{markdown(one.line)}</div>}
@@ -403,7 +404,7 @@ export function Reader({
     return (
       <div className="toolbox-words">
         <h2 className="toolbox-words-name">None</h2>
-        <p>The AI goes by your rules alone.</p>
+        <p>The AI only goes by your rules.</p>
       </div>
     );
   if (rule)
@@ -512,14 +513,15 @@ export function Reader({
     case "news":
     case "add": {
       const { looking } = finder;
-      if (looking.state === "none" && shown.of === "add") return <Start box={box} />;
+      if (shown.of === "add" && (looking.state === "none" || (looking.state === "here" && !looked)))
+        return <Start box={box} />;
       if (looking.state !== "here" || !looked)
         return (
           <div className="toolbox-words" role="status">
             {looking.state === "no" ? (
               <p className="toolbox-no">{looking.said}</p>
             ) : (
-              <p>GitHub is asked. Nothing of it comes into your home yet.</p>
+              <p>This only asks GitHub. Nothing goes into your home yet.</p>
             )}
           </div>
         );

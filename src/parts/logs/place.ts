@@ -67,8 +67,6 @@ export type Draft = {
   out: readonly string[];
   /** The notes only this session reads first. */
   reads: readonly string[];
-  /** Something was written or chosen in it: it stands until its log is made, or it is let go. */
-  touched: boolean;
   busy: boolean;
   refused: string | null;
 };
@@ -137,7 +135,7 @@ function isShown(of: Draft): boolean {
 export function changeDraft(change: Partial<Draft>): void {
   const was = onPage.get();
   if (!was || was.busy) return;
-  const now = { ...was, ...change, touched: true };
+  const now = { ...was, ...change };
   onPage.set(now);
   keep(keyOf(now.home, now.brain), now);
 }

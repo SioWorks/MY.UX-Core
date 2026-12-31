@@ -1,10 +1,12 @@
 import { type AboutGitHub, type Repository, when } from "@myux/kit";
 import {
   checksInShort,
+  dealtWith,
   endsAtOriginal,
   isNew,
   newThere,
   onTheLine,
+  requestsIn,
   some,
   type Told,
   type Waiting,
@@ -66,9 +68,9 @@ function outOf(about: AboutGitHub): Line["out"] {
   if (live) {
     const since = live.since ? day(live.since) : "";
     if (live.next === "failed")
-      return { name: live.name, since: since && `still the one of ${since}`, kind: "broken" };
+      return { name: live.name, since: since && `still from ${since}`, kind: "broken" };
     if (live.next === "running")
-      return { name: live.name, since: "a newer one comes", kind: "coming" };
+      return { name: live.name, since: "a newer one is coming", kind: "coming" };
     const said = live.newest === null || !since ? "" : live.newest ? "since" : "older, of";
     return { name: live.name, since: said && `${said} ${since}`, kind: "there" };
   }
@@ -76,7 +78,8 @@ function outOf(about: AboutGitHub): Line["out"] {
   return last ? { name: last.name, since: `since ${day(last.when)}`, kind: "there" } : null;
 }
 
-function waitsOf({ standing, about, isNew: isNews }: Each): Wait[] {
+function waitsOf(each: Each): Wait[] {
+  const { standing, about, isNew: isNews } = each;
   const waits: Wait[] = [];
   const add = (
     what: Wait["what"],
@@ -99,19 +102,20 @@ function waitsOf({ standing, about, isNew: isNews }: Each): Wait[] {
   }
   if (standing?.toPush)
     add("push", "now", `${some(standing.toPush, "commit", "commits")} to push`, "", "Push");
-  if (about?.checks?.state === "failed") {
-    const failed = about.checks.all.filter((c) => c.state === "failed").map((c) => c.name);
-    add(
-      "checks",
-      "needs",
-      checksInShort(about.checks),
-      failed.slice(0, FILES).join(", "),
-      "See why",
-    );
+  const checks = dealtWith(each)?.checks;
+  if (checks?.state === "failed") {
+    const failed = checks.all.filter((c) => c.state === "failed").map((c) => c.name);
+    add("checks", "needs", checksInShort(checks), failed.slice(0, FILES).join(", "), "See why");
   }
-  // of somebody else's repository they are somebody else's business
-  if (about?.isMine && about.requests)
-    add("requests", "now", `${some(about.requests, "request", "requests")} to look at`, "", "Look");
+  const requests = requestsIn(each);
+  if (requests)
+    add(
+      "requests",
+      "now",
+      `${some(requests, "pull request", "pull requests")} to look at`,
+      "",
+      "Look",
+    );
   if (standing && isNew(standing)) {
     const fresh = standing.there?.why ? null : standing.there?.fresh;
     add(
@@ -123,7 +127,7 @@ function waitsOf({ standing, about, isNew: isNews }: Each): Wait[] {
     );
   }
   const version = about?.releases[0]?.name;
-  if (isNews && version) add("version", "good", `${version} is out`, "", "What is new");
+  if (isNews && version) add("version", "good", `${version} is out`, "", "What's new");
   return waits;
 }
 
@@ -134,8 +138,9 @@ export function lineOf(each: Each): Line {
   const push = standing?.toPush ?? 0;
   const fresh =
     standing && isNew(standing) ? (!standing.there?.why && standing.there?.fresh) || "some" : 0;
-  const checks = about?.checks ?? null;
-  const requests = waits.some((w) => w.what === "requests") ? (about?.requests ?? 0) : 0;
+  // one only followed has its version there, and no more
+  const checks = (!followed && about?.checks) || null;
+  const requests = requestsIn(each);
   const out = about && !followed ? outOf(about) : null;
   const last = about?.releases[0];
   return {
@@ -168,7 +173,7 @@ export function lineOf(each: Each): Line {
           }
         : null
       : out?.kind === "broken"
-        ? { words: "did not arrive", tone: "needs" }
+        ? { words: "didn't arrive", tone: "needs" }
         : out?.kind === "coming"
           ? { words: "on its way", tone: "now" }
           : checks?.state === "failed"
@@ -205,7 +210,9 @@ export function bundle(all: readonly Each[]): Bundle {
   const lines = all.map(lineOf);
   const sum = (of: (l: Line) => number) => lines.reduce((n, l) => n + of(l), 0);
   const many = (state: Line["hub"]["state"]) => lines.filter((l) => l.hub.state === state).length;
-  const checks = all.flatMap(({ about }) => (about?.checks ? [about.checks.state] : []));
+  const checks = all.flatMap(({ about, followed }) =>
+    about?.checks && !followed ? [about.checks.state] : [],
+  );
   return {
     commit: sum((l) => (typeof l.home === "number" ? l.home : 0)),
     push: sum((l) => l.push),
@@ -214,7 +221,7 @@ export function bundle(all: readonly Each[]): Bundle {
       : sum((l) => (l.fresh === "some" ? 0 : l.fresh)),
     failed: many("failed"),
     running: checks.includes("running"),
-    requests: all.reduce((n, { about }) => n + (about?.isMine ? about.requests : 0), 0),
+    requests: all.reduce((n, each) => n + requestsIn(each), 0),
     versions: all.filter((each) => each.isNew).length,
     live: all.filter(({ about, followed }) => !followed && about?.live).length,
     passed: checks.length > 0 && checks.every((state) => state === "passed"),

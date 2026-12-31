@@ -7,6 +7,7 @@ import {
   skillNameOf,
   TextArea,
   usePart,
+  wordsIn,
 } from "@myux/kit";
 import { useId, useState } from "react";
 import { plural } from "./box";
@@ -28,7 +29,7 @@ export function New({
   const [busy, setBusy] = useState(false);
   const [no, setNo] = useState<string | null>(null);
   const name = skillNameOf(typed);
-  const words = line.match(/\S+/g)?.length ?? 0;
+  const words = wordsIn(line);
   const make = async () => {
     setBusy(true);
     setNo(null);
@@ -61,7 +62,7 @@ export function New({
       </div>
       <div>
         <label className="toolbox-new-head" htmlFor={`${id}-line`}>
-          When it is for
+          When to use it
           {words > 0 && (
             <small className="toolbox-new-end-of">{plural(words, "word")}, every session</small>
           )}

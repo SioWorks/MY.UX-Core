@@ -20,7 +20,7 @@ export function TakeOut({
   const [busy, setBusy] = useState(false);
   const [no, setNo] = useState<GitHubRefusal | null>(null);
   if (!asked) return null;
-  if (!asking) return <Button onClick={() => setAsking(true)}>Take it out of my home</Button>;
+  if (!asking) return <Button onClick={() => setAsking(true)}>Remove it from my home</Button>;
   const alone = [
     standing?.toCommit ? `${some(standing.toCommit, "file", "files")} not committed` : "",
     standing?.toPush ? `${some(standing.toPush, "commit", "commits")} not pushed` : "",
@@ -34,13 +34,14 @@ export function TakeOut({
     setNo(r.reason);
   };
   return (
-    <div className="github-sure" role="alertdialog" aria-label={`Take ${name} out`}>
+    <div className="github-sure" role="alertdialog" aria-label={`Remove ${name}`}>
       <span className="github-sure-said">
-        github/{name} goes into the bin, and off this page. {on} stays on GitHub as it is.
-        {alone.length > 0 && <b> {alone.join(" and ")}: that is nowhere else.</b>}
+        github/{name} goes into the bin and disappears from this page. {on} stays on GitHub as it
+        is.
+        {alone.length > 0 && <b> {alone.join(" and ")}. You have that nowhere else.</b>}
       </span>
       <Button main disabled={busy} onClick={() => void takeOut()}>
-        Into the bin
+        Move to bin
       </Button>
       <Button disabled={busy} onClick={() => setAsking(false)}>
         Keep it

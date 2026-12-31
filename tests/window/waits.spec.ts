@@ -25,7 +25,8 @@ test.afterEach(async () => {
   rmSync(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
 });
 
-const waits = (page: Page) => page.getByRole("list", { name: "What waits" }).getByRole("listitem");
+const waits = (page: Page) =>
+  page.getByRole("list", { name: "What's waiting" }).getByRole("listitem");
 const card = (page: Page, name: string) => page.getByRole("article", { name, exact: true });
 const back = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
 const picture = (name: string) => ({
@@ -89,15 +90,26 @@ test("what waits in all repositories stands on top, and leads there; and the yea
 
 test("a check that failed, a request, a version of what is followed: each once it is news", async () => {
   const check = { name: "test", status: "COMPLETED", conclusion: "FAILURE" };
-  const weather = (tag: string) => answerOf({ isMine: false, releases: [{ tag }], requests: 9 });
+  // nor do its checks concern anybody who only follows it
+  const weather = (tag: string) =>
+    answerOf({
+      isMine: false,
+      releases: [{ tag }],
+      requests: 9,
+      overall: "FAILURE",
+      checks: [check],
+    });
   github.tell("garden/beans", answerOf({ overall: "FAILURE", checks: [check], requests: 2 }));
   github.tell("far/weather", weather("2.4"));
   github.tell("mine", listOf([]));
   github.tell("starred", listOf([{ name: "weather", owner: "far", version: "2.4" }]));
   const { app, page } = await withBeans(root, github);
-  await expect(waits(page)).toHaveText([/^1 checkfailedbeans$/, /^2 requeststo look atbeans$/]);
+  await expect(waits(page)).toHaveText([
+    /^1 checkfailedbeans$/,
+    /^2 pull requeststo look atbeans$/,
+  ]);
   await page.getByRole("button", { name: "+ Add from GitHub" }).click();
-  await page.getByRole("button", { name: "Put weather on the page", exact: true }).click();
+  await page.getByRole("button", { name: "Add weather without files", exact: true }).click();
   await expect(card(page, "weather")).toContainText("2.4");
   await page.keyboard.press("Escape");
   // the version there is when one begins to follow is no news, and others' requests are none either
@@ -110,7 +122,7 @@ test("a check that failed, a request, a version of what is followed: each once i
   );
   await back(page);
   await expect(waits(page)).toHaveCount(3);
-  await expect(waits(page).last()).toHaveText(/^2\.5is new, of what you followweather$/);
+  await expect(waits(page).last()).toHaveText(/^2\.5new from what you followweather$/);
   await sized(app, 1440, 900);
   await settled(page);
   await page.screenshot(picture("waits"));
@@ -124,8 +136,8 @@ test("a check that failed, a request, a version of what is followed: each once i
   await waits(page).last().getByRole("button").click();
   await expect(
     beans(page)
-      .getByRole("group", { name: "What of it is shown" })
-      .getByRole("button", { name: /^Requests/ }),
+      .getByRole("group", { name: "What is shown" })
+      .getByRole("button", { name: /^Pull requests/ }),
   ).toHaveAttribute("aria-pressed", "true");
   await app.close();
 });
@@ -144,17 +156,17 @@ test("taken out of the home: asked first, with what is nowhere else; into the bi
   await back(page);
   await expect(beans(page)).toContainText("1 file to commit");
   await beans(page).getByRole("button", { name: "beans", exact: true }).click();
-  const ask = beans(page).getByRole("button", { name: "Take it out of my home" });
+  const ask = beans(page).getByRole("button", { name: "Remove it from my home" });
   await ask.click();
-  const sure = beans(page).getByRole("alertdialog", { name: "Take beans out" });
+  const sure = beans(page).getByRole("alertdialog", { name: "Remove beans" });
   await expect(sure).toContainText("garden/beans stays on GitHub as it is.");
-  await expect(sure).toContainText("1 file not committed: that is nowhere else.");
+  await expect(sure).toContainText("1 file not committed. You have that nowhere else.");
   await settled(page);
   await page.screenshot(picture("out"));
   await sure.getByRole("button", { name: "Keep it" }).click();
   expect(existsSync(folder)).toBe(true);
   await ask.click();
-  await sure.getByRole("button", { name: "Into the bin" }).click();
+  await sure.getByRole("button", { name: "Move to bin" }).click();
   await expect(beans(page)).toHaveCount(0);
   expect(existsSync(folder)).toBe(false);
   expect(readFileSync(path.join(bin, "beans", "two.md"), "utf8")).toBe("Two\n");

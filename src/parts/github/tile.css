@@ -486,9 +486,11 @@
   font-weight: 600;
   color: var(--mx-ink);
 }
+/* three at once may be wider than the piece: the last then stands beneath, never past the edge */
 .github-deck-state {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 0 8px;
   min-height: 18px;
   margin: 0;
   font-size: 12.5px;

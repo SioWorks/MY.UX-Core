@@ -16,6 +16,7 @@ import {
   type DragEvent,
   type KeyboardEvent,
   type MouseEvent,
+  memo,
   type ReactNode,
   useEffect,
   useMemo,
@@ -57,10 +58,18 @@ const byName = (a: NoteEntry, b: NoteEntry) =>
       : 1
     : shown(a).localeCompare(shown(b), undefined, { numeric: true, sensitivity: "base" });
 
-/** What the Desk says after a move, the mended links counted. */
+/** What the Desk says after a move, the mended links counted, and the notes whose links could not be. */
 function movedWords(word: string, done: Moved): string {
-  if (!done.links) return word;
-  return `${word} ${count(done.links, "link", "links")} in ${count(done.notes.length, "note", "notes")} written anew.`;
+  const said = [word];
+  if (done.links)
+    said.push(
+      `${count(done.links, "link", "links")} in ${count(done.notes.length, "note", "notes")} updated.`,
+    );
+  if (done.left)
+    said.push(
+      `MY.UX couldn't update the links in ${done.left.map((at) => `“${nameOf(at)}”`).join(", ")}. Change them there yourself.`,
+    );
+  return said.join(" ");
 }
 
 export type TreeProps = {
@@ -85,7 +94,8 @@ export type TreeProps = {
   say: (text: string, good?: boolean) => void;
 };
 
-export function Tree(props: TreeProps) {
+/** Drawn again when something it shows changes, and not at every letter written in the note beside it. */
+export const Tree = memo(function Tree(props: TreeProps) {
   const { notes, brain, opened, entries, current, isMarked, written, rowOf, mayChange, say } =
     props;
   const top = `brains/${brain}`;
@@ -97,7 +107,7 @@ export function Tree(props: TreeProps) {
   const [binning, setBinning] = useState<Binning | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [aim, setAim] = useState<Aim | null>(null);
-  /** The row that had the keys when it was moved with them: it has them again where it stands now. */
+  /** The row that had the keys when it was moved or renamed with them, or asked about: it has them again where it stands now. */
   const keyed = useRef<string | null>(null);
   const tree = useRef<HTMLUListElement>(null);
 
@@ -119,15 +129,19 @@ export function Tree(props: TreeProps) {
   }, [entries, order]);
 
   useEffect(() => {
-    void children;
+    void [children, renaming, binning];
     if (!keyed.current) return;
     const row = [...(tree.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])].find(
       (r) => r.dataset.row === keyed.current,
     );
-    row?.focus();
-    row?.scrollIntoView({ block: "nearest" });
+    // under its new name it stands there a moment later
+    if (!row) return;
     keyed.current = null;
-  }, [children]);
+    // gone somewhere else meanwhile, the keys stay there
+    if (document.activeElement !== document.body && document.activeElement !== row) return;
+    row.focus();
+    row.scrollIntoView({ block: "nearest" });
+  }, [children, renaming, binning]);
 
   // a closed folder shows the dot of a marked note inside it, or of one MY.UX wrote in — and says which
   const markedFolders = useMemo(() => {
@@ -155,7 +169,7 @@ export function Tree(props: TreeProps) {
       props.onOpened(next);
     }
     props.onMoved(from, r.value);
-    say(movedWords(word, r.value), true);
+    say(movedWords(word, r.value), !r.value.left);
     return r.value.path;
   }
 
@@ -191,15 +205,17 @@ export function Tree(props: TreeProps) {
     if (now === `${folder}/${name}`) await keepOrder(folder, names, { ...entry, path: now });
   }
 
-  async function rename(entry: NoteEntry, value: string) {
+  async function rename(entry: NoteEntry, value: string | null, byKeys: boolean) {
     setRenaming(null);
-    const name = value.trim().replace(/\.md$/i, "");
+    if (byKeys) keyed.current = entry.path;
+    const name = (value ?? "").trim().replace(/\.md$/i, "");
     if (!name || name === shown(entry) || !mayChange()) return;
-    await move(
+    const now = await move(
       entry.path,
       `${parentOf(entry.path)}/${name}${entry.kind === "note" ? ".md" : ""}`,
       "Renamed.",
     );
+    if (now && byKeys) keyed.current = now;
   }
 
   async function make(parent: string, kind: Kind, value: string) {
@@ -221,12 +237,12 @@ export function Tree(props: TreeProps) {
     if (entry.kind === "note") {
       const r = await notes.pointedFrom(entry.path);
       const n = r.ok ? new Set(r.value.map((p) => p.path)).size : 0;
-      if (n) said = `${count(n, "note points", "notes point")} to it.`;
+      if (n) said = `${count(n, "note links", "notes link")} to it.`;
     } else {
       const n = entries.filter(
         (e) => e.kind === "note" && e.path.startsWith(`${entry.path}/`),
       ).length;
-      if (n) said = `It holds ${count(n, "note", "notes")}.`;
+      if (n) said = `It contains ${count(n, "note", "notes")}.`;
     }
     setBinning({ entry, said });
   }
@@ -374,9 +390,7 @@ export function Tree(props: TreeProps) {
                   <NameField
                     label={`New name for ${name}`}
                     initial={name}
-                    done={(value) =>
-                      value === null ? setRenaming(null) : void rename(entry, value)
-                    }
+                    done={(value, byKeys) => void rename(entry, value, byKeys)}
                   />
                 </div>
               ) : (
@@ -479,7 +493,12 @@ export function Tree(props: TreeProps) {
         </Menu>
       )}
       {binning && (
-        <div className="desk-confirm" role="alertdialog" aria-label="Move to the bin">
+        <div
+          key={binning.entry.path}
+          className="desk-confirm"
+          role="alertdialog"
+          aria-label="Move to the bin"
+        >
           <p>
             Move “{shown(binning.entry)}” to the bin?{binning.said && ` ${binning.said}`}
           </p>
@@ -487,13 +506,22 @@ export function Tree(props: TreeProps) {
             <Button main onClick={() => void bin(binning.entry)}>
               Move to bin
             </Button>
-            <Button onClick={() => setBinning(null)}>Keep</Button>
+            {/* it has the keys, and that brings the question into sight under a long tree */}
+            <Button
+              autoFocus
+              onClick={() => {
+                keyed.current = binning.entry.path;
+                setBinning(null);
+              }}
+            >
+              Keep
+            </Button>
           </div>
         </div>
       )}
     </>
   );
-}
+});
 
 type Act = "note" | "folder" | "rename" | "sort" | "bin";
 
@@ -510,7 +538,7 @@ const actionsOf = (entry: NoteEntry, ordered: boolean): { act: Act; name: string
   { act: "bin", name: "Move to bin" },
 ];
 
-/** A name typed in place: Enter or leaving it keeps it, Esc lets it go — answered once. */
+/** A name typed in place: Enter or leaving it keeps it, Esc lets it go — answered once; `byKeys`, not by leaving it. */
 function NameField({
   label,
   initial,
@@ -518,13 +546,13 @@ function NameField({
 }: {
   label: string;
   initial: string;
-  done: (value: string | null) => void;
+  done: (value: string | null, byKeys: boolean) => void;
 }) {
   const answered = useRef(false);
-  const answer = (value: string | null) => {
+  const answer = (value: string | null, byKeys = true) => {
     if (answered.current) return;
     answered.current = true;
-    done(value);
+    done(value, byKeys);
   };
   return (
     <Field
@@ -533,10 +561,14 @@ function NameField({
       autoFocus
       onFocus={(e) => e.currentTarget.select()}
       onKeyDown={(e) => {
-        if (e.key === "Enter") answer(e.currentTarget.value);
+        if (e.key === "Enter") {
+          // the row has the keys again before this one is let go: it would be opened by it
+          e.preventDefault();
+          answer(e.currentTarget.value);
+        }
         if (e.key === "Escape") answer(null);
       }}
-      onBlur={(e) => answer(e.currentTarget.value)}
+      onBlur={(e) => answer(e.currentTarget.value, false)}
     />
   );
 }

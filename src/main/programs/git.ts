@@ -28,9 +28,16 @@ export const helperOf = (gh: string | null): string[] =>
       ]
     : [];
 
+/** The git found last, for a minute: a page of repositories asks for it with every question. None is not kept, so one put here just now is found. */
+let had: { git: string; until: number } | null = null;
+const KEPT_MS = 60_000;
+
 export async function gitHere(): Promise<string | null> {
+  if (had && Date.now() < had.until) return had.git;
   withGh = helperOf(await programHere("gh"));
-  return findGit();
+  const git = await findGit();
+  had = git ? { git, until: Date.now() + KEPT_MS } : null;
+  return git;
 }
 
 /** Files at the side of a repository: where git notes what goes into a commit, in place of the repository's own; and, for a mere look, where it writes, while it still reads from the repository's store. */

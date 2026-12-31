@@ -41,8 +41,9 @@ export function Push({
   const [busy, setBusy] = useState<"pushing" | "getting" | null>(null);
   const [held, setHeld] = useState<Held | null>(null);
   const [no, setNo] = useState<GitHubRefusal | null>(null);
+  /** Why it could not be looked at. */
+  const [unseen, setUnseen] = useState<GitHubRefusal | null>(null);
   const here = useRef(true);
-  const toPush = standing?.toPush;
 
   useEffect(() => {
     here.current = true;
@@ -50,18 +51,20 @@ export function Push({
       here.current = false;
     };
   }, []);
-  // something committed meanwhile is a reason to look again
+  // whatever is another in the repository is a reason to look again: as many commits may wait on
+  // another branch, or be others
   useEffect(() => {
+    void standing;
     let gone = false;
     void asked?.outgoing(name).then((r) => {
       if (gone) return;
       if (r.ok) setGoes(r.value);
-      else setNo(r.reason);
+      setUnseen(r.ok ? null : r.reason);
     });
     return () => {
       gone = true;
     };
-  }, [asked, name, toPush]);
+  }, [asked, name, standing]);
   if (!asked) return null;
 
   const push = async (seen?: string) => {
@@ -69,12 +72,17 @@ export function Push({
     setBusy("pushing");
     setNo(null);
     setHeld(null);
-    const r = await asked.push(name, goes.upTo, seen);
+    // just what stands here goes, and just there: another branch meanwhile, and it is refused
+    const { to, branch, upTo } = goes;
+    const r = await asked.push(name, { to, branch, upTo }, seen);
     if (!here.current) return;
     setBusy(null);
-    if (!r.ok) setNo(r.reason);
-    else if (r.value.held) setHeld(r.value.held);
-    else onDone(r.value.standing);
+    if (r.ok) return r.value.held ? setHeld(r.value.held) : onDone(r.value.standing);
+    setNo(r.reason);
+    if (r.reason !== "changed") return;
+    // what stands here is not what was shown: shown anew at once, and not at the next round
+    const now = await asked.stand(name);
+    if (now.ok && here.current) onStanding(now.value);
   };
   const newest = async () => {
     setBusy("getting");
@@ -91,6 +99,7 @@ export function Push({
     if (r.ok) onTakenBack(r.value);
     else setNo(r.reason);
   };
+  const said = no ?? unseen;
   const count = goes?.count ?? 0;
   const more = goes ? count - goes.commits.length : 0;
   const live = goes && shownAfter(goes, about, untold);
@@ -104,7 +113,7 @@ export function Push({
               {!goes.first && `, on the branch ${goes.branch}`}
               {!goes.known && ", which is new there"}
             </h3>
-            <ul className="github-commits github-into" aria-label="What goes along">
+            <ul className="github-commits github-into" aria-label="What it takes along">
               {goes.commits.map((c, i) => (
                 <li key={c.id} className="github-commit" data-waits="">
                   <span title={c.words}>{c.words}</span>
@@ -112,10 +121,10 @@ export function Push({
                   {i === 0 && (
                     <Button
                       className="github-quiet"
-                      title="Its files wait again as before, and its words stand ready"
+                      title="Its files are waiting again as before, and its message is ready to use again"
                       onClick={() => void takeBack(c.id)}
                     >
-                      Take it back
+                      Undo this commit
                     </Button>
                   )}
                 </li>
@@ -124,7 +133,7 @@ export function Push({
             </ul>
             {goes.others > 0 && (
               <p className="github-aside">
-                {some(goes.others, "commit waits", "commits wait")} on another branch and
+                {some(goes.others, "commit is", "commits are")} on another branch and
                 {goes.others === 1 ? " stays" : " stay"} here.
               </p>
             )}
@@ -141,9 +150,9 @@ export function Push({
         {held ? (
           <HeldBack
             held={held}
-            said="It is in a commit already, and taking it out of the file does not take it out of there. If it is one, do not push: get a new key where it came from, and ask an AI to take this one out of the commits."
-            out={{ words: "Do not push", go: onClose }}
-            through={{ words: "It is no key, push it", go: () => void push(held.mark) }}
+            said="It's already in a commit, so removing it from the file isn't enough. If it's really a key, don't push. Get a new key where this one came from, and ask an AI to take the old one out of the commits."
+            out={{ words: "Don't push", go: onClose }}
+            through={{ words: "It's not a key, push it", go: () => void push(held.mark) }}
           />
         ) : (
           <div className="github-do">
@@ -154,16 +163,16 @@ export function Push({
             )}
             {no === "behind" && (
               <Button disabled={busy !== null} onClick={() => void newest()}>
-                Get the newest
+                Get the latest
               </Button>
             )}
             <Button onClick={onClose}>Not now</Button>
           </div>
         )}
-        {no && <p role="status">{GITHUB_REFUSED[no]}</p>}
+        {said && <p role="status">{GITHUB_REFUSED[said]}</p>}
         {goes?.checks && (
           <p className="github-aside">
-            This repository has checks of its own at a push. MY.UX does not run them.
+            This repository has its own checks for pushes. MY.UX doesn't run them.
           </p>
         )}
       </div>

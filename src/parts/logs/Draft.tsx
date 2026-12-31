@@ -77,7 +77,8 @@ type Planned = {
   broken: boolean;
 };
 
-function planOf(draft: Draft, { brains, logs: every }: Library, day: Date): Planned {
+function planOf(draft: Draft, library: Library, day: Date): Planned {
+  const { brains, logs: every } = library;
   const { path, logs } = seriesOfDraft(draft, brains);
   const { prompt, model, reads } = draft;
   const taken = takenBy(every);
@@ -86,7 +87,8 @@ function planOf(draft: Draft, { brains, logs: every }: Library, day: Date): Plan
   const own = freeLetters(path.split("/").pop() ?? "", taken);
   const letters = tidied(draft.letters ?? "") || own;
   const named = Boolean(draft.series || draft.name.trim() || draft.letters?.trim());
-  const plan = planLog({ series: path, logs, letters, prompt, model, day, reads });
+  const summaries = library.summaries.get(path);
+  const plan = planLog({ series: path, logs, summaries, letters, prompt, model, day, reads });
   return {
     plan,
     broken: !holdsPrompt(plan.text, prompt),
@@ -138,7 +140,6 @@ export function begin(home: string, library: Library, brain: string, open: strin
       "",
     prompt: "",
     ...NOTHING,
-    touched: false,
     busy: false,
     refused: null,
   });
@@ -214,7 +215,7 @@ export function DraftPage({
     const refuse = (r: Refusal) =>
       tellDraft(draft, {
         busy: false,
-        refused: r === "exists" ? "A log of that name is there already." : REFUSED[r],
+        refused: r === "exists" ? "There's already a log with that name." : REFUSED[r],
       });
     tellDraft(draft, { busy: true, refused: null });
     // planned anew: the page may have stood open past midnight
@@ -228,7 +229,8 @@ export function DraftPage({
       made.set({
         path,
         model: draft.model.trim(),
-        said: list && `What this series reads first could not be changed. ${REFUSED[list]}`,
+        said:
+          list && `The list of what this series reads first couldn't be changed. ${REFUSED[list]}`,
       });
     } catch {
       return refuse("computer");
@@ -238,7 +240,7 @@ export function DraftPage({
   };
   const why =
     planned.no ??
-    (written && planned.broken ? `The log cannot be made yet: ${HIDES}` : null) ??
+    (written && planned.broken ? `You can't make the log yet: ${HIDES}` : null) ??
     draft.refused;
 
   const where = plan.path.split("/").slice(1, -1).join("/");
@@ -256,7 +258,7 @@ export function DraftPage({
                 className="logs-letters"
                 aria-label="The series' letters"
                 aria-invalid={planned.no !== null}
-                title="The series' letters: yours to change until its first log is made"
+                title="The series' letters. You can change them until its first log is made"
                 maxLength={16}
                 spellCheck={false}
                 placeholder={planned.own}

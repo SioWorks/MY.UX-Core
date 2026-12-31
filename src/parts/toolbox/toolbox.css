@@ -617,6 +617,9 @@
 .toolbox-share > [data-kind="skills"] {
   background: var(--skill);
 }
+.toolbox-share > [data-kind="plugins"] {
+  background: var(--plugin);
+}
 .toolbox-words > .toolbox-share {
   flex: none;
   max-width: 520px;
@@ -782,6 +785,14 @@ button.toolbox-run:hover {
   flex: none;
   max-width: 220px;
   color: var(--mx-now);
+}
+/* in a row the name keeps its room; the whole of it stands in the card */
+.toolbox-row > .toolbox-taken {
+  max-width: 45%;
+  overflow: hidden;
+  padding-right: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* a new one */

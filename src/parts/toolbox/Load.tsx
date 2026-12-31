@@ -1,6 +1,17 @@
-import type { FoundationFile, MySkill, Skill } from "@myux/kit";
+import type { Brought, FoundationFile, MySkill, Skill } from "@myux/kit";
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
-import { figure, isKnown, type Known, ruleName, type Shelf, shelvesOf, wordsOf } from "./box";
+import {
+  figure,
+  isFor,
+  type Known,
+  onIn,
+  readerOf,
+  ruleName,
+  type Shelf,
+  shelvesOf,
+  textsIn,
+  wordsOf,
+} from "./box";
 import { type Field, fieldsOf } from "./fields";
 
 // THE LOAD: what an AI reads before the person's first word, by its weight. Every file of the rules is a
@@ -9,26 +20,35 @@ import { type Field, fieldsOf } from "./fields";
 
 export type Pointed =
   | { of: "rule"; file: FoundationFile }
-  | { of: "shelf"; shelf: Shelf }
-  | { of: "skill"; shelf: Shelf; skill: Skill };
+  | { of: "shelf"; shelf: Laid }
+  | { of: "skill"; shelf: Laid; skill: Skill };
+
+/** A shelf as it weighs: with the commands and helpers of its plugin. */
+export type Laid = Shelf & { texts: Brought[] };
+export const weightOf = ({ skills, texts }: Laid) => wordsOf(skills) + wordsOf(texts);
 
 /** What is read at every start: the rules, and of each shelf the skills an AI has now. */
 export function loadOf(box: Known) {
+  const ai = readerOf(box);
   const rules = box.rules.filter((f) => f.words);
   const shelves = shelvesOf(box)
-    .map((shelf) => ({
-      ...shelf,
-      skills: shelf.skills.filter((s) =>
-        shelf.set ? isKnown(shelf, s) : (s as MySkill).on.claude === "on",
-      ),
-    }))
-    .filter((shelf) => wordsOf(shelf.skills) > 0);
+    .filter(({ set }) => !set || isFor(set, ai))
+    .map(
+      (shelf): Laid => ({
+        ...shelf,
+        skills: shelf.set
+          ? onIn(shelf.set)
+          : shelf.skills.filter((s) => (s as MySkill).on[ai] === "on"),
+        // only Claude knows commands and helpers
+        texts: shelf.set && ai === "claude" ? textsIn(shelf.set) : [],
+      }),
+    )
+    .filter((shelf) => weightOf(shelf) > 0);
   return {
     rules,
     shelves,
     skills: shelves.flatMap((s) => s.skills),
-    words:
-      rules.reduce((n, f) => n + (f.words ?? 0), 0) + wordsOf(shelves.flatMap((s) => s.skills)),
+    words: [...rules.map((f) => f.words ?? 0), ...shelves.map(weightOf)].reduce((n, w) => n + w, 0),
   };
 }
 
@@ -67,6 +87,7 @@ const HEAD = 38;
 /** A field no larger than this part of all is left out: it could not be seen. */
 const LEAST = 0.002;
 
+const isOpened = (one: Skill | Brought) => "opened" in one && Boolean(one.opened);
 /** The cells of one shelf, in a room this large; those that were opened stand first. */
 export function Cells({
   shelf,
@@ -77,7 +98,7 @@ export function Cells({
   onPoint,
   onOpen,
 }: {
-  shelf: Shelf;
+  shelf: Laid;
   width: number;
   height: number;
   top?: number;
@@ -87,23 +108,27 @@ export function Cells({
   onOpen: (at: Pointed) => void;
 }) {
   const cells = fieldsOf(
-    shelf.skills
-      .map((skill) => ({ of: skill, weight: skill.lineWords }))
-      .sort((a, b) => Number(!a.of.opened) - Number(!b.of.opened) || b.weight - a.weight),
+    [
+      ...shelf.skills
+        .map((skill) => ({ of: skill as Skill | Brought, weight: skill.lineWords }))
+        .sort((a, b) => Number(!isOpened(a.of)) - Number(!isOpened(b.of)) || b.weight - a.weight),
+      ...shelf.texts.map((text) => ({ of: text, weight: text.lineWords })),
+    ],
     width,
     height,
   );
   return cells.map((cell) => {
-    const at: Pointed = { of: "skill", shelf, skill: cell.of };
-    const name = nameOf(cell.of);
+    const at: Pointed =
+      "at" in cell.of ? { of: "skill", shelf, skill: cell.of } : { of: "shelf", shelf };
+    const name = "at" in cell.of ? nameOf(cell.of) : cell.of.name;
     return (
       <button
-        key={name}
+        key={"at" in cell.of ? cell.of.at : cell.of.file}
         type="button"
         className="toolbox-cell"
         tabIndex={-1}
         aria-label={name}
-        data-opened={cell.of.opened ? "" : undefined}
+        data-opened={isOpened(cell.of) ? "" : undefined}
         style={placed(cell, SEAM, top)}
         onPointerEnter={() => onPoint(at)}
         onClick={() => onOpen(at)}
@@ -139,7 +164,7 @@ export function Load({
     ...rules.map((file) => ({ of: { of: "rule", file } as Pointed, weight: file.words ?? 0 })),
     ...shelves.map((shelf) => ({
       of: { of: "shelf", shelf } as Pointed,
-      weight: wordsOf(shelf.skills),
+      weight: weightOf(shelf),
     })),
   ]
     .filter((t) => t.weight > words * LEAST)
@@ -155,11 +180,7 @@ export function Load({
         const head = isNamed && at.of !== "rule" ? HEAD : 0;
         const name = at.of === "rule" ? nameOfRule(at.file) : at.shelf.name;
         const many =
-          at.of === "rule"
-            ? (at.file.words ?? 0)
-            : at.of === "shelf"
-              ? wordsOf(at.shelf.skills)
-              : 0;
+          at.of === "rule" ? (at.file.words ?? 0) : at.of === "shelf" ? weightOf(at.shelf) : 0;
         return (
           <div
             key={keyOf(at)}
@@ -203,7 +224,7 @@ export function Load({
 
 /** One plugin alone, as large as there is room: its cells, with their names. */
 export function LoadOfOne(props: {
-  shelf: Shelf;
+  shelf: Laid;
   onPoint: (at: Pointed | null) => void;
   onOpen: (at: Pointed) => void;
 }) {

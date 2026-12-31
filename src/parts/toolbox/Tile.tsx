@@ -12,10 +12,20 @@ import {
   type Shown,
   shelvesOf,
   shownOf,
+  textsIn,
   useToolbox,
   wordsOf,
 } from "./box";
-import { Load, LoadOfOne, loadOf, nameOf, nameOfRule, type Pointed } from "./Load";
+import {
+  type Laid,
+  Load,
+  LoadOfOne,
+  loadOf,
+  nameOf,
+  nameOfRule,
+  type Pointed,
+  weightOf,
+} from "./Load";
 import { SkillSwitch } from "./Switch";
 import { Sign } from "./signs";
 import "./tile.css";
@@ -30,7 +40,7 @@ export function useToolboxPieces(): PieceOffer[] | null {
   return useMemo(
     () =>
       box && [
-        { name: "The whole load" },
+        { name: "Everything it reads" },
         { of: MINE, name: "My own skills" },
         // kept in the home by its name: that can be read there, and holds on another computer
         ...[...new Set(box.sets.filter((s) => s.skills.length).map((s) => s.name))].map((name) => ({
@@ -61,14 +71,21 @@ function said(at: Pointed): ReactNode {
   if (at.of === "rule")
     return (
       <>
-        <b>{nameOfRule(at.file)}</b> your rule, read whole, {figure(at.file.words ?? 0)} words
+        <b>{nameOfRule(at.file)}</b> your rule, read in full, {figure(at.file.words ?? 0)} words
       </>
     );
   if (at.of === "shelf")
     return (
       <>
-        <b>{at.shelf.name}</b> {plural(at.shelf.skills.length, "skill")},{" "}
-        {figure(wordsOf(at.shelf.skills))} words
+        <b>{at.shelf.name}</b>{" "}
+        {[
+          at.shelf.skills.length && plural(at.shelf.skills.length, "skill"),
+          at.shelf.texts.length &&
+            plural(at.shelf.texts.length, "command or helper", "commands and helpers"),
+          plural(weightOf(at.shelf), "word"),
+        ]
+          .filter(Boolean)
+          .join(", ")}
       </>
     );
   const { skill } = at;
@@ -126,13 +143,13 @@ function One({
   size,
   onOpen,
 }: {
-  shelf: Shelf;
+  shelf: Laid;
   size: TileSize;
   onOpen: (at: Pointed | null) => void;
 }) {
   const [pointed, setPointed] = useState<Pointed | null>(null);
   const isOff = shelf.set ? !shelf.set.enabled : false;
-  const words = figure(wordsOf(shelf.set ? onIn(shelf.set) : shelf.skills));
+  const words = figure(weightOf(shelf));
   return (
     <div className="toolbox-tile" data-size={size} data-off={isOff || undefined}>
       <header>
@@ -170,7 +187,7 @@ const MOST: Record<TileSize, number> = { s: 3, m: 6, l: 8 };
 /** How a skill of one's own stands, in a few words. */
 const standing = (skill: MySkill) =>
   skill.fault
-    ? "no AI opens it like this"
+    ? "no AI would open it like this"
     : isOn(skill)
       ? ["on", often(skill.opened)].filter(Boolean).join(", ")
       : "off";
@@ -258,6 +275,7 @@ export function ToolboxTile({ size, of }: { size: TileSize; of?: string }) {
   if (of === undefined) return <Whole box={box} size={size} onOpen={go} />;
   if (of === MINE) return <MyOwn box={box} size={size} onShow={show} />;
   const shelf = shelvesOf(box).find((s) => s.set?.name === of && s.skills.length > 0);
-  if (!shelf) return <Title>It is not there any more.</Title>;
-  return <One shelf={shelf} size={size} onOpen={(at) => (at ? go(at) : show(shownOf(shelf)))} />;
+  if (!shelf?.set) return <Title>It isn't there any more.</Title>;
+  const laid = { ...shelf, skills: onIn(shelf.set), texts: textsIn(shelf.set) };
+  return <One shelf={laid} size={size} onOpen={(at) => (at ? go(at) : show(shownOf(shelf)))} />;
 }

@@ -95,6 +95,8 @@ export type LookedAt = {
   atOnce: string[];
   /** The borrowed folder that holds it already, and what of it was taken. */
   held: { box: string; parts: string[] } | null;
+  /** Something else stands where Claude's shortcut to it would: taken, it stays off for Claude. */
+  isBlocked: boolean;
   /** A plugin Claude has on already: of the same name, or with the one skill this is. */
   twice: string | null;
   /** Given for what is new in one that is held: then `set` holds just the parts that were taken. */
@@ -105,7 +107,7 @@ export type LookedAt = {
 export type NewsFile = { file: string; kind: "added" | "changed" | "deleted" };
 /** What is new in one that is held, as far as it touches the parts that were taken. */
 export type News = {
-  /** The folder in `borrowed/`, the state that is newer, and its version. */
+  /** The folder in `borrowed/`, the state that is newer, and its version, where that is another than the one held. */
   box: string;
   commit: string;
   version: string | null;
@@ -147,6 +149,8 @@ export type HeldAt = {
   made?: string;
   /** A newer state the person looked at and does not want: it is not told of again. */
   stay?: string;
+  /** Which parts were taken, by their names there: noted only where another of the same name lies there too. */
+  parts?: string[];
 };
 
 /** A part of a plugin, named for being taken or switched: a skill by its folder, a command or a helper by its file, a connector by its name. */
@@ -165,7 +169,13 @@ export function insideLink(pasted: string): { ref: string; path: string } {
   const [, , ref = "", rest = ""] =
     /github\.com\/[^/]+\/[^/]+\/(tree|blob)\/([^/?#]+)\/?([^?#]*)/i.exec(pasted.trim()) ?? [];
   if (!REF.test(ref)) return none;
-  const names = decodeURIComponent(rest).split("/").filter(Boolean);
+  let names: string[];
+  try {
+    names = decodeURIComponent(rest).split("/").filter(Boolean);
+  } catch {
+    // a percent sign that begins no letter: nobody can say which folder is meant
+    return none;
+  }
   // a link to the text itself means the skill it is of
   if (/\.md$/i.test(names.at(-1) ?? "")) names.pop();
   return { ref, path: names.includes("..") ? "" : names.join("/") };

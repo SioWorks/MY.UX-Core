@@ -108,6 +108,17 @@ test("a menu pours down where the pointer rests, goes on to the next, and leads 
     .getByRole("button", { name: /^Session logs/ })
     .click();
   await expect(page.getByRole("button", { name: "+ Add to home" })).toBeVisible();
+  // and from the modules page itself another one, and the first again
+  const shown = (name: string) => page.getByRole("heading", { level: 1, name, exact: true });
+  await expect(shown("Session logs")).toBeVisible();
+  for (const name of ["GitHub", "Session logs"]) {
+    await away(page);
+    await restOn(page, place(page, /^Modules/));
+    await menu(page, "Modules")
+      .getByRole("button", { name: new RegExp(`^${name}`) })
+      .click();
+    await expect(shown(name)).toBeVisible();
+  }
   await app.close();
 });
 

@@ -99,6 +99,11 @@ export type NotesAddition = {
    * answers, not their lines. Left out, it is told line by line.
    */
   told?(text: string, changed: readonly Changed[]): ToldChange[];
+  /**
+   * What is typed and not saved, laid into the note as somebody else has written it since — `saved`
+   * is the text the typing began on; null, or left out, where the person has to choose.
+   */
+  carry?(saved: string, typed: string, now: string): string | null;
   /** The note, shown its own way. `onText` is typing: the Desk's Save keeps it. `changed`, as told: marked while the note is open. */
   View: ComponentType<{
     path: string;

@@ -1,4 +1,12 @@
-import { applyLook, hueOfPicture, type Look, onSystemMode } from "@myux/kit";
+import {
+  applyLook,
+  hueOfPicture,
+  LOOK_LAID,
+  type Look,
+  onSystemMode,
+  PICTURE_REFUSED,
+  REFUSED,
+} from "@myux/kit";
 import {
   type Dispatch,
   type SetStateAction,
@@ -6,11 +14,14 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { flushSync } from "react-dom";
 import type { Choices } from "../../../shared/bridge";
 import type { Pictured } from "../menus/LookMenu";
 import { myux } from "../myux";
+import { newestOnly } from "./newestOnly";
+import { cameFromDisk } from "./useChoices";
 
 // THE LOOK, laid on the page and kept in the home: the palette, light or dark, the picture behind it
 // all, and the person's own picture in the bar.
@@ -26,6 +37,14 @@ window.addEventListener(
 );
 const washes = () =>
   Boolean(document.startViewTransition) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const hearLaid = (hear: () => void) => {
+  window.addEventListener(LOOK_LAID, hear);
+  return () => window.removeEventListener(LOOK_LAID, hear);
+};
+/** Light or dark, as it is laid now, chosen by the person or by the computer. */
+export const useLaidMode = () =>
+  useSyncExternalStore(hearLaid, () => document.documentElement.dataset.mode);
 
 export function useLook(
   choices: Choices | null,
@@ -47,7 +66,13 @@ export function useLook(
       if (!r.ok || gone) return;
       const image = new Image();
       image.onload = () =>
-        !gone && setPictured({ path: picturePath, url: r.value, hue: hueOfPicture(image) });
+        !gone &&
+        setPictured({
+          path: picturePath,
+          url: r.value,
+          behind: `url("${r.value}")`,
+          hue: hueOfPicture(image),
+        });
       image.src = r.value;
     });
     return () => {
@@ -69,11 +94,14 @@ export function useLook(
       gone = true;
     };
   }, [profile]);
+  /** Shown at once; refused, what is kept stands again. Answers with why it was refused, in words. */
   const chooseYou = useCallback(
-    async (picture: string | null) => {
+    async (picture: string | null): Promise<string | null> => {
       setChoices((c) => (c ? { ...c, profile: picture } : c));
       const r = await myux.choices.setProfile(picture);
-      if (r.ok) setChoices((c) => (c ? { ...c, profile: r.value.profile } : c));
+      const kept = r.ok ? r : await myux.choices.read();
+      if (kept.ok) setChoices((c) => (c ? { ...c, profile: kept.value.profile } : c));
+      return r.ok ? null : PICTURE_REFUSED[r.reason];
     },
     [setChoices],
   );
@@ -87,16 +115,25 @@ export function useLook(
     return look.mode === "system" ? onSystemMode(() => applyLook(look, hue)) : undefined;
   }, [look, hue]);
 
-  // Each choice builds on the one before it, even before that one is saved; only the last answer stands.
+  // Each choice builds on the one before it, even before that one is saved. A slider asks at every
+  // step: one look at a time is written, and then the newest there is.
   const lookNow = useRef<Look | null>(null);
   lookNow.current ??= look ?? null;
-  const asked = useRef(0);
+  // one chosen on another computer, that git brought: the next choice builds on that
+  useEffect(() => {
+    if (look && cameFromDisk.has(look)) lookNow.current = look;
+  }, [look]);
+  const [writing] = useState(() => newestOnly((next: Look) => myux.choices.setLook(next)));
+  useEffect(() => {
+    window.addEventListener("pagehide", writing.hurry);
+    return () => window.removeEventListener("pagehide", writing.hurry);
+  }, [writing]);
+  /** Shown at once; refused, what is kept stands again. Answers with why it was refused, in words. */
   const chooseLook = useCallback(
-    async (change: Partial<Look>) => {
-      if (!lookNow.current) return;
+    async (change: Partial<Look>): Promise<string | null> => {
+      if (!lookNow.current) return null;
       const next = { ...lookNow.current, ...change };
       lookNow.current = next;
-      const mine = ++asked.current;
       const show = () => setChoices((c) => (c ? { ...c, look: next } : c));
       // a new colour, or light and dark, washes across the window from where it was chosen
       if (("palette" in change || "mode" in change) && washes()) {
@@ -112,11 +149,31 @@ export function useLook(
       } else {
         show();
       }
-      const r = await myux.choices.setLook(next);
-      if (r.ok && mine === asked.current) setChoices(r.value);
+      const r = await writing.ask(next);
+      // overtaken: the newer one has the answer
+      if (!r) return null;
+      if (r.ok) {
+        // while it waited an older one may have been read from the disk: the next builds on this
+        lookNow.current = next;
+        setChoices(r.value);
+        return null;
+      }
+      const back = await myux.choices.read();
+      if (back.ok && lookNow.current === next) {
+        const kept = back.value.look;
+        lookNow.current = kept;
+        setChoices((c) => (c ? { ...c, look: kept } : c));
+      }
+      return REFUSED[r.reason];
     },
-    [setChoices],
+    [setChoices, writing],
   );
+  /** Asks for a picture behind, and lays it; answers with why there is none, in words. */
+  const choosePicture = useCallback(async (): Promise<string | null> => {
+    const r = await myux.look.choosePicture();
+    if (!r.ok) return PICTURE_REFUSED[r.reason];
+    return r.value ? chooseLook({ picture: r.value }) : null;
+  }, [chooseLook]);
 
-  return { pictured, chooseLook, you, chooseYou };
+  return { pictured, chooseLook, choosePicture, you, chooseYou };
 }

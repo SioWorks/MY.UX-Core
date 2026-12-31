@@ -1,12 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { type News, type NewsFile, OFF } from "../../shared/borrowed";
 import { Refused } from "../disk/guard";
-import { gather, jsonOf, sameParts, serversIn } from "./borrowed";
-import { inPlugin, type Known, type Minded, type Placed } from "./computer";
-import { atOnceIn, type Fetched, hidesIn, licenceOf, lookInto } from "./fetched";
+import { swapIn } from "../disk/swap";
+import { gather, sameParts } from "./borrowed";
+import { inPlugin, type Known, type Minded, objectOf, type Placed, serversIn } from "./computer";
+import { atOnceIn, type Fetched, hidesIn, licenceOf, lookInto, withCalls } from "./fetched";
 import { readAt } from "./reading";
-import { filesUnder } from "./skill";
+import { filesUnder, PROGRAM } from "./skill";
 
 // WHAT IS NEW in one that is held: the newer state is fetched to a scratch folder, and of it just the
 // parts that were taken are put together there as they would lie in `borrowed/`. Those two folders are
@@ -14,11 +16,10 @@ import { filesUnder } from "./skill";
 
 /** What a plugin says of itself tells nothing of what it does; its licence does. */
 const ABOUT = /^(?:readme|notice|connectors)(?:\.(?:md|txt))?$/i;
-const PROGRAM = /\.(?:sh|bash|zsh|ps1|bat|cmd|[cm]?js|ts|py|rb|pl|php)$/i;
 
 /** The files of a folder as they are called there, those switched off by the same names, and where each lies. */
 async function lying(folder: string): Promise<Map<string, string>> {
-  const all = await filesUnder(folder);
+  const all = await filesUnder(folder, { whole: true });
   return new Map(
     all
       .map(
@@ -41,7 +42,8 @@ export async function between(held: string, now: string): Promise<NewsFile[]> {
       return x.equals(y) ? null : { file, kind: "changed" };
     }),
   );
-  const servers = async (...at: string[]) => serversIn(await jsonOf(path.join(...at, ".mcp.json")));
+  const servers = async (...at: string[]) =>
+    serversIn(await objectOf(path.join(...at, ".mcp.json")));
   const [on, off, new_] = await Promise.all([servers(held), servers(held, OFF), servers(now)]);
   const were = { ...off, ...on };
   const elsewhere = Object.keys(new_).filter(
@@ -80,7 +82,7 @@ export async function newerOf(
   const folder = path.join(fetched.aside, "taken");
   await gather(folder, { fetched, path: inside, set: whole }, parts);
   const now = await inPlugin(folder, box, mind, account);
-  const set: Placed = { ...held, held: undefined, ...now, id: "looked", enabled: true };
+  const set = await withCalls({ ...held, held: undefined, ...now, id: "looked", enabled: true });
   const files = await between(held.folder, folder);
   if (!files.length && !gone.length) return null;
   const only = async (of: (set: Placed) => Promise<string[]>) => {
@@ -95,7 +97,8 @@ export async function newerOf(
   const news: News = {
     box,
     commit: fetched.commit,
-    version: whole.version,
+    // a maker may change one and leave its number: then it tells nobody which is the newer
+    version: whole.version === held.version ? null : whole.version,
     files,
     gone: gone.map(
       (p) =>
@@ -133,6 +136,39 @@ export async function bothOf(
   return {
     was: known.kind === "added" || !had ? null : await text(held, had),
     now: known.kind === "deleted" ? null : await text(folder, file),
+  };
+}
+
+/** What nothing was new in: the state that is held, the newest one, and the parts that were taken. */
+type Same = [held: string, newest: string, parts: string[]];
+/**
+ * Where nothing was new, for each that is held, in a file of the program's own place: without it every
+ * start would fetch those states again to find the same. What is new is not kept there, for it is told of.
+ */
+export function keepNothingNew(file: string) {
+  let read: Promise<Record<string, unknown>> | null = null;
+  let isChanged = false;
+  const all = () => {
+    read ??= objectOf(file);
+    return read;
+  };
+  return {
+    has: async (key: string, same: Same) =>
+      JSON.stringify((await all())[key]) === JSON.stringify(same),
+    async say(key: string, same: Same): Promise<void> {
+      (await all())[key] = same;
+      isChanged = true;
+    },
+    /** Written once all of them were asked for. */
+    async keep(): Promise<void> {
+      if (!isChanged) return;
+      isChanged = false;
+      await swapIn(
+        `${file}.${randomUUID()}.myux-tmp`,
+        file,
+        `${JSON.stringify(await all(), null, 2)}\n`,
+      );
+    },
   };
 }
 

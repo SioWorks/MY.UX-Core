@@ -68,12 +68,15 @@ export function Modules({
   parts,
   choices,
   first,
+  at,
   ...pressed
 }: {
   parts: Part[];
   choices: Choices;
   /** The one it opens at; else the first not added yet. */
   first?: string;
+  /** When that one was asked for: the bar's menu asks for another while the page is open. */
+  at?: number;
 } & Pressed) {
   const fitting = parts.filter((p): p is Fitting => p.fits);
   const builtIn = fitting.filter((p) => !p.definition.module);
@@ -84,6 +87,11 @@ export function Modules({
   const [chosen, setChosen] = useState(
     () => first ?? (offered.find((p) => !isOn(p)) ?? offered[0] ?? builtIn[0])?.card.id,
   );
+  const [asked, setAsked] = useState(at);
+  if (at !== undefined && at !== asked) {
+    setAsked(at);
+    if (first) setChosen(first);
+  }
   const open = fitting.find((p) => p.card.id === chosen);
 
   const row = (p: Fitting) => (
@@ -132,7 +140,7 @@ export function Modules({
               (p) =>
                 !p.fits && (
                   <li key={p.name}>
-                    {p.name} does not fit: {p.why}
+                    {p.name} doesn't fit: {p.why}
                   </li>
                 ),
             )}
@@ -323,7 +331,7 @@ function BrainPage({ part, module, added: chosen, onAdded, onShow }: PageOf<Brai
           sign: FOLDER,
           name: module.brainFor,
           what: there ? (
-            <small>{added ? holder : `${holder}, there already`}</small>
+            <small>{added ? holder : `${holder}, already there`}</small>
           ) : (
             <Field
               aria-label="The brain's name"
@@ -338,7 +346,7 @@ function BrainPage({ part, module, added: chosen, onAdded, onShow }: PageOf<Brai
         {
           sign: NOTE,
           name: module.rules.name,
-          what: <small>{there && !added ? "there already" : module.rules.what}</small>,
+          what: <small>{there && !added ? "already there" : module.rules.what}</small>,
         },
         {
           sign: READ,
@@ -346,7 +354,7 @@ function BrainPage({ part, module, added: chosen, onAdded, onShow }: PageOf<Brai
           what: (
             <>
               <small>
-                {standing.line && !added ? "there already" : "so that any AI knows those rules"}
+                {standing.line && !added ? "already there" : "so any AI knows these rules"}
               </small>
               <Quiet>
                 <Line module={module} rules={rules} />
@@ -362,7 +370,7 @@ function BrainPage({ part, module, added: chosen, onAdded, onShow }: PageOf<Brai
             disabled={busy}
             onClick={() => void act(() => unwriteModule(module, part.card.name), false)}
           >
-            Take it out
+            Remove
           </Button>
           {there && onShow && (
             <Button main onClick={() => onShow(there)}>
@@ -385,7 +393,7 @@ function BrainPage({ part, module, added: chosen, onAdded, onShow }: PageOf<Brai
 
 /** What stands under one thing a room is made of: whether it is there, or what it is for. */
 const saidOf = (added: boolean) => (there: boolean | null, what: string) => (
-  <small>{added && !there ? "not there" : there && !added ? "there already" : what}</small>
+  <small>{added && !there ? "missing" : there && !added ? "already there" : what}</small>
 );
 
 /** The buttons of a module with a room: made, and what is missing of it made again; taken out, all of it stays. */
@@ -413,11 +421,11 @@ function RoomButtons({
   return (
     <>
       <Button disabled={busy} onClick={takeOut}>
-        Take it out
+        Remove
       </Button>
       {!whole && (
         <Button main disabled={busy} onClick={make}>
-          Add what is missing
+          Add what's missing
         </Button>
       )}
       <Button main={whole} onClick={open}>
@@ -448,7 +456,7 @@ function SkillsPage({ part, module, added, onAdded, onOpen }: PageOf<RoomModule>
           name: "A folder for your skills",
           what: (
             <>
-              {said(room.folder, "a folder in it for each")}
+              {said(room.folder, "one folder per skill")}
               <code>{SKILLS}/</code>
             </>
           ),
@@ -458,7 +466,7 @@ function SkillsPage({ part, module, added, onAdded, onOpen }: PageOf<RoomModule>
           name: "One line in AGENTS.md",
           what: (
             <>
-              {said(room.told, "so that any AI knows where they are")}
+              {said(room.told, "so any AI knows where they are")}
               <code>{SKILLS_LINE}</code>
             </>
           ),
@@ -494,17 +502,20 @@ function RoomPage({ part, module, added, onAdded, onOpen }: PageOf<RoomModule>) 
       name: "A folder for your repositories",
       what: (
         <>
-          {said(room.folder, "a folder in it for each, with a git history of its own")}
+          {said(room.folder, "one folder per repository, each with its own git history")}
           <code>{GITHUB}/</code>
         </>
       ),
     },
     {
       sign: NOTE,
-      name: "The list of what you add",
+      name: "The list of your repositories",
       what: (
         <>
-          {said(room.list, "it goes with your home; the repositories can be fetched again from it")}
+          {said(
+            room.list,
+            "it goes wherever your home goes, and your repositories can be downloaded again from it",
+          )}
           <code>{GITHUB_LIST}</code>
         </>
       ),
@@ -514,7 +525,7 @@ function RoomPage({ part, module, added, onAdded, onOpen }: PageOf<RoomModule>) 
       name: "One line in AGENTS.md",
       what: (
         <>
-          {said(room.told, "so that any AI knows that each repository has its own git")}
+          {said(room.told, "so any AI knows that each repository has its own git")}
           <code>{GITHUB_LINE}</code>
         </>
       ),
@@ -527,7 +538,7 @@ function RoomPage({ part, module, added, onAdded, onOpen }: PageOf<RoomModule>) 
       name: "One line in .gitignore",
       what: (
         <>
-          {said(room.apart, "so that your home's own git leaves the repositories to theirs")}
+          {said(room.apart, "so your home's git leaves the repositories alone")}
           <code>{APART_LINE}</code>
         </>
       ),

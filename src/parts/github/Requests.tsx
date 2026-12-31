@@ -27,7 +27,7 @@ const HOLDS: Record<NonNullable<Proposal["holds"]>, string> = {
   draft: GITHUB_REFUSED.draft,
   conflict: GITHUB_REFUSED["not-fitting"],
   rules: GITHUB_REFUSED.rules,
-  unknown: "GitHub is still working out whether it fits.",
+  unknown: "GitHub is still checking whether it fits.",
 };
 
 const TONE = { passed: "good", failed: "needs", running: "now" } as const;
@@ -57,7 +57,12 @@ export function Requests({
   const newest = useNewest();
   const [now, setNow] = useState<Proposals | null>(null);
   const [no, setNo] = useState<GitHubRefusal | null>(null);
+  /** The one being read. It stays, whatever comes before it: a newer one put in its place would be under the hand that accepts. */
   const [chosen, setChosen] = useState<number | null>(null);
+  /** The one dealt with here last: the next takes its place. */
+  const dealt = useRef<number | null>(null);
+  /** What of the one being read was there when it was opened: only that is accepted. */
+  const seen = useRef<{ number: number; upTo: string } | null>(null);
   const [busy, setBusy] = useState<"in" | "down" | null>(null);
   const [done, setDone] = useState<{ what: "in" | "down"; it: Proposal } | null>(null);
   const read = useRef({ at: 0, times: 0 });
@@ -73,8 +78,14 @@ export function Requests({
       read.current.at = Date.now();
       const r = await newest(() => asked.proposals(name));
       if (!r) return;
-      if (r.ok) setNow(r.value);
-      else setNo(r.reason);
+      if (r.ok) {
+        const { all } = r.value;
+        setNow(r.value);
+        setChosen((was) => {
+          const stays = was !== null && was !== dealt.current;
+          return stays || all.some((p) => p.number === was) ? was : (all[0]?.number ?? null);
+        });
+      } else setNo(r.reason);
       for (const say of waits.current.splice(0)) say();
     },
     [asked, name, newest],
@@ -105,7 +116,8 @@ export function Requests({
   }, [none, onNone]);
   if (!asked) return null;
 
-  const at = now?.all.find((p) => p.number === chosen) ?? now?.all[0];
+  const at = now?.all.find((p) => p.number === chosen);
+  if (at && seen.current?.number !== at.number) seen.current = { number: at.number, upTo: at.upTo };
   /** Done on GitHub it is said over the others, and the way hears of it. */
   const act = async (
     what: "in" | "down",
@@ -118,9 +130,14 @@ export function Requests({
     const over = () => {
       if (r.ok) setDone(said);
       else setNo(r.reason);
+      // refused and looked at anew, it is what stands there now that is seen
+      if (!r.ok) seen.current = null;
       setBusy(null);
     };
-    if (r.ok) onNews();
+    if (r.ok) {
+      dealt.current = said?.it.number ?? null;
+      onNews();
+    }
     if (r.ok || r.reason === "went-on") void look(over);
     else over();
   };
@@ -128,7 +145,7 @@ export function Requests({
     act(
       "in",
       async () => {
-        const r = await asked.takeIn(name, it.number);
+        const r = await asked.takeIn(name, it.number, seen.current?.upTo ?? it.upTo);
         if (r.ok) onStanding(r);
         return r;
       },
@@ -142,14 +159,14 @@ export function Requests({
         <div className="github-done" role="status">
           <span className="github-done-said">
             {done.what === "in"
-              ? `“${done.it.title}” is part of ${on} now. Get the newest to have it here too.`
-              : `“${done.it.title}” is turned down. GitHub keeps it.`}
+              ? `“${done.it.title}” is part of ${on} now. Get the latest to have it here too.`
+              : `You turned down “${done.it.title}”. It stays on GitHub.`}
           </span>
           {done.what === "in" ? (
             <Newest name={name} main onStanding={onStanding} onNo={setNo} />
           ) : (
             <Button disabled={busy !== null} onClick={() => void turnDown(done.it, true)}>
-              Take that back
+              Undo that
             </Button>
           )}
           <Button onClick={() => setDone(null)}>Done</Button>
@@ -160,22 +177,25 @@ export function Requests({
           {GITHUB_REFUSED[no]}
         </p>
       )}
-      {now && at && (
+      {now && now.all.length > 0 && (
         <div className="github-history github-requests">
-          <section aria-label="Requests">
-            <ul className="github-into github-past" aria-label="What is proposed">
+          <section aria-label="Pull requests">
+            <ul className="github-into github-past" aria-label="Open pull requests">
               {now.all.map((p) => (
                 <li
                   key={p.number}
                   className="github-request"
-                  data-chosen={p.number === at.number ? "" : undefined}
+                  data-chosen={p.number === chosen ? "" : undefined}
                 >
                   <button
                     type="button"
                     className="github-title-of"
-                    aria-pressed={p.number === at.number}
+                    aria-pressed={p.number === chosen}
                     title={p.title}
-                    onClick={() => setChosen(p.number)}
+                    onClick={() => {
+                      seen.current = null;
+                      setChosen(p.number);
+                    }}
                   >
                     <b>{p.title}</b>
                     <small>
@@ -189,17 +209,26 @@ export function Requests({
               )}
             </ul>
           </section>
-          <One
-            // something added to it is another thing to look at
-            key={`${at.number} ${at.upTo}`}
-            name={name}
-            on={on}
-            proposal={at}
-            about={about}
-            busy={busy}
-            onTakeIn={() => void takeIn(at)}
-            onTurnDown={() => void turnDown(at, false)}
-          />
+          {at ? (
+            <One
+              // something added to it is another thing to look at
+              key={`${at.number} ${at.upTo}`}
+              name={name}
+              on={on}
+              proposal={at}
+              about={about}
+              busy={busy}
+              onTakeIn={() => void takeIn(at)}
+              onTurnDown={() => void turnDown(at, false)}
+            />
+          ) : (
+            <section className="github-did" aria-label="Not on this list any more">
+              <p role="status">
+                The pull request you were reading isn't on this list any more. Somebody accepted it
+                or turned it down on GitHub, or newer ones took its place.
+              </p>
+            </section>
+          )}
         </div>
       )}
     </>
@@ -207,7 +236,7 @@ export function Requests({
 }
 
 const whose = ({ who }: Proposal) =>
-  who === "me" ? "from you" : who ? `from ${who}` : "from somebody who is not there any more";
+  who === "me" ? "from you" : who ? `from ${who}` : "from a deleted account";
 
 /** One of them: what it says, what taking it in does, its files and their lines. */
 function One({
@@ -245,15 +274,15 @@ function One({
           <b className="github-first">{title}</b>
           <small>
             {whose(proposal)}, {when(proposal.when)}, {some(proposal.commits, "commit", "commits")},{" "}
-            {some(count, "file", "files")}, {some(lines.new, "line", "lines")} new,{" "}
-            {lines.gone.toLocaleString()} gone
+            {some(count, "file", "files")}, {some(lines.new, "line", "lines")} added,{" "}
+            {lines.gone.toLocaleString()} deleted
           </small>
           {checks && <Pill tone={TONE[checks.state]}>{checksInShort(checks)}</Pill>}
         </div>
         <div className="github-asks">
           {mayTake && (
             <Button main disabled={busy !== null || holds !== null} onClick={onTakeIn}>
-              {busy === "in" ? "Taking it in" : "Take it in"}
+              {busy === "in" ? "Accepting it" : "Accept it"}
             </Button>
           )}
           {mayTurnDown && (
@@ -261,14 +290,16 @@ function One({
               {busy === "down" ? "Turning it down" : "Turn it down"}
             </Button>
           )}
-          <Button onClick={() => void asked?.showProposal(name, number)}>Open this request</Button>
+          <Button onClick={() => void asked?.showProposal(name, number)}>
+            Open this pull request
+          </Button>
         </div>
       </header>
       {mayTake && (
         <p className="github-then" data-holds={holds ?? undefined}>
           {holds
             ? HOLDS[holds]
-            : `Taken in, it becomes part of ${on}${branch ? `, on the branch ${branch}` : ""}.${live ? ` ${live.words}` : ""}`}
+            : `If you accept it, it becomes part of ${on}${branch ? `, on the branch ${branch}` : ""}.${live ? ` ${live.words}` : ""}`}
         </p>
       )}
       {said && (

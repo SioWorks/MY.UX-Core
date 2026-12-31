@@ -113,7 +113,7 @@ test("why a check failed: opened from the way, its lines, copied for an AI, and 
   await expect(beans(page)).toContainText("test failed at: The tests");
   await expect(beans(page)).toContainText("it ran npm test");
   await expect(
-    beans(page).getByRole("group", { name: "What of it is shown" }).getByRole("button"),
+    beans(page).getByRole("group", { name: "What is shown" }).getByRole("button"),
   ).toHaveText(["About", "History", "Checks1 failed", "Releases"]);
   await settled(page);
   await page.screenshot(picture("failed"));
@@ -123,8 +123,8 @@ test("why a check failed: opened from the way, its lines, copied for an AI, and 
   await expect(beans(page).getByRole("button", { name: "Copied" })).toBeVisible();
   const copied = await page.evaluate(() => (window as unknown as { copied: string }).copied);
   expect(copied).toContain("A check of my repository garden/beans failed on GitHub.");
-  expect(copied).toContain("- Where it lies: github/beans, in my home");
-  expect(copied).toContain("- That ran: npm test");
+  expect(copied).toContain("- The folder: github/beans, in my home");
+  expect(copied).toContain("- It ran: npm test");
   expect(copied).toContain("\n    Expected 12 labels, found 11\n");
   await press(page, "Open this check");
   await expect
@@ -134,10 +134,10 @@ test("why a check failed: opened from the way, its lines, copied for an AI, and 
   // Nothing runs again unless it is pressed; GitHub's no is said, and nothing begins.
   expect(asked().filter((a) => a.startsWith("again"))).toEqual([]);
   await press(page, "Run it again");
-  await expect(beans(page)).toContainText("GitHub is still at work on the checks");
+  await expect(beans(page)).toContainText("GitHub is still running the checks");
   github.untell("again/102");
   await press(page, "Run it again");
-  await expect(all(page).first()).toContainText("begins again");
+  await expect(all(page).first()).toContainText("starting again");
   expect(asked().filter((a) => a.startsWith("again"))).toEqual(["again/102", "again/102"]);
 
   // It begins, with a new number: here, and on the way, which hears of it from here.
@@ -189,7 +189,7 @@ test("a check of another service, and one whose lines are gone, say what is know
   await expect(beans(page).getByRole("list", { name: "What it says" })).toHaveText(
     "src/beans.ts:40: Expected 12 labels, found 11",
   );
-  await expect(beans(page)).toContainText("GitHub has none of the lines this check wrote");
+  await expect(beans(page)).toContainText("GitHub doesn't have the lines this check wrote");
   await expect(beans(page).getByRole("button", { name: "Run it again" })).toBeEnabled();
 
   await all(page).filter({ hasText: "The site" }).getByRole("button").click();

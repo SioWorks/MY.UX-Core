@@ -32,7 +32,7 @@ function Row({
         {read.name}
       </span>
       {read.words === null ? (
-        <small className="logs-reads-words needs">not there</small>
+        <small className="logs-reads-words needs">missing</small>
       ) : (
         <small className="logs-reads-words">{read.words}</small>
       )}
@@ -40,8 +40,8 @@ function Row({
         <button
           type="button"
           className="logs-reads-out"
-          aria-label={`Take ${read.name} out of ${from}`}
-          title={`Take it out of ${from}`}
+          aria-label={`Remove ${read.name} from ${from}`}
+          title={`Remove it from ${from}`}
           onClick={(e) => {
             // the row goes: the keys stay with its list
             const list = e.currentTarget.closest("section");
@@ -190,8 +190,14 @@ export function ReadsFirst({
   onSession: (path: string, there: boolean) => void;
 }) {
   if (!reading) return <div />;
-  const { always, last, own, words } = reading;
-  const every = [...always, ...reading.series, ...(last ? [last] : []), ...own];
+  const { always, list, last, own, words } = reading;
+  const every = [
+    ...always,
+    ...(list ? [list] : []),
+    ...reading.series,
+    ...(last ? [last] : []),
+    ...own,
+  ];
   const place = (read: Read) => every.indexOf(read) + 1;
   const taken = new Set(every.map((r) => r.path));
   const left = reading.notes.filter((p) => !taken.has(p));
@@ -211,6 +217,7 @@ export function ReadsFirst({
         )}
         <Group title={`Every session of ${its}`} colour={series ? tint(series).text : undefined}>
           <ol className="logs-reads-notes">
+            {list && <Row n={place(list)} read={list} from="" />}
             {reading.series.map((r) => (
               <Row
                 key={r.key}

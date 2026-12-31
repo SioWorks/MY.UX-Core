@@ -1,7 +1,7 @@
 {
   "name": "my-ux",
   "productName": "MY.UX",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "A workbench for working with AI. It keeps your notes and the rules your AI reads first in one folder that belongs to you.",
   "homepage": "https://sio.works/my.ux",
   "repository": {

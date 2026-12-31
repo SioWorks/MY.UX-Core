@@ -24,10 +24,14 @@ export type Link = {
   to: number;
 };
 
-/** Its path: in angle brackets, whatever it holds; or with its brackets in pairs, as `Notes_(old).md`; else to the first that closes. */
+/** Its path: in angle brackets, whatever it holds; or with its brackets in pairs, as `Notes_(old).md`; else to the first that closes. No `[` within the words: each would be gone on from to the line's end, and a line of nothing else would take hours. */
 const PATH_LINK =
-  /(!?)\[([^\]\n]*)\]\(([ \t]*<[^<>\n]+>[^)\n]*|(?:[^()\n]|\([^()\n]*\))+|[^)\n]+)\)/g;
-const NAME_LINK = /\[\[([^\]\n|#]+)(?:#[^\]\n|]*)?(?:\|([^\]\n]*))?\]\]/g;
+  /(!?)\[([^[\]\n]*)\]\(([ \t]*<[^<>\n]+>[^)\n]*|(?:[^()\n]|\([^()\n]*\))+|[^)\n]+)\)/g;
+const NAME_LINK = /\[\[([^[\]\n|#]+)(?:#[^[\]\n|]*)?(?:\|([^[\]\n]*))?\]\]/g;
+/** The words shown under the pointer, behind a link's path: `(a.md "why")`. */
+const TITLE = /(?<!\s)\s+"[^"]*"$/;
+/** What ends the sentence an import stands in, and is none of its path. */
+const ENDS = ".,;:!?)]\"'";
 const OUTSIDE = /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i;
 /** An import: `@` after a line's start, a space or a bracket — never inside a word, as in an address — then a path, its spaces written `\ `. A quote or an apostrophe is part of a name, as Claude Code reads it. */
 const IMPORT = /(^|[\s([])@((?:\\ |[^\s`\\])+)/g;
@@ -37,37 +41,77 @@ const ABSOLUTE = /^(?:~|\/|[a-z]:)/i;
 /** The stretches of a text that are code — fenced blocks and inline code — where no link counts. */
 export function codeIn(text: string): [number, number][] {
   const spans: [number, number][] = [];
-  const fence = /^ {0,3}(`{3,}(?!.*`)|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm;
+  const fence = /^ {0,3}(`{3,}(?!`)(?!.*`)|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm;
   for (const m of text.matchAll(fence)) spans.push([m.index, m.index + m[0].length]);
   const inline = /`[^`\n]+`/g;
   for (const m of text.matchAll(inline)) spans.push([m.index, m.index + m[0].length]);
   return spans;
 }
 
-function lineAt(text: string, index: number): number {
+/** Tells whether a place lies in one of these stretches: they are put in order once, then halved until it is found. */
+function inside(spans: readonly [number, number][]): (at: number) => boolean {
+  const whole: [number, number][] = [];
+  for (const [from, to] of [...spans].sort((a, b) => a[0] - b[0])) {
+    const last = whole.at(-1);
+    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+    else whole.push([from, to]);
+  }
+  return (at) => {
+    let [low, high] = [0, whole.length];
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if ((whole[mid]?.[1] ?? 0) <= at) low = mid + 1;
+      else high = mid;
+    }
+    return (whole[low]?.[0] ?? Number.POSITIVE_INFINITY) <= at;
+  };
+}
+
+/** Tells the line a place stands in, from 1. Asked from the front to the back it goes on from the one before, so a long text is gone through once, not once for each link. */
+function lines(text: string): (index: number) => number {
   let line = 1;
-  for (let i = 0; i < index; i++) if (text.charCodeAt(i) === 10) line++;
-  return line;
+  let end = text.indexOf("\n");
+  let last = 0;
+  return (index) => {
+    if (index < last) [line, end] = [1, text.indexOf("\n")];
+    last = index;
+    for (; end !== -1 && end < index; end = text.indexOf("\n", end + 1)) line++;
+    return line;
+  };
+}
+
+/** Every path link of a text, line by line, each line only as far as its last `)`: behind that, none can end. */
+function* pathLinks(text: string): Generator<RegExpExecArray> {
+  for (let at = text.indexOf("]("); at !== -1; ) {
+    const from = text.lastIndexOf("\n", at) + 1;
+    const end = text.indexOf("\n", at);
+    const line = text.slice(from, end === -1 ? undefined : end);
+    for (const m of line.slice(0, line.lastIndexOf(")") + 1).matchAll(PATH_LINK)) {
+      m.index += from;
+      yield m;
+    }
+    at = end === -1 ? -1 : text.indexOf("](", end);
+  }
 }
 
 /** Every link to another note in a text, in order; `imports` for a file of the foundation, where `@` paths count. */
 export function linksIn(text: string, imports = false): Link[] {
-  const code = codeIn(text);
-  const inCode = (i: number) => code.some(([a, b]) => i >= a && i < b);
+  const inCode = inside(codeIn(text));
+  const lineAt = lines(text);
   const found: Link[] = [];
-  for (const m of text.matchAll(PATH_LINK)) {
+  for (const m of pathLinks(text)) {
     const [whole, bang, label, raw] = m;
     if (bang || inCode(m.index)) continue;
     const target = (raw ?? "")
       .trim()
-      .replace(/\s+"[^"]*"$/, "")
+      .replace(TITLE, "")
       .replace(/^<(.*)>$/, "$1");
     if (!target || OUTSIDE.test(target)) continue;
     found.push({
       kind: "path",
       target,
       text: label ?? "",
-      line: lineAt(text, m.index),
+      line: lineAt(m.index),
       from: m.index,
       to: m.index + whole.length,
     });
@@ -80,23 +124,27 @@ export function linksIn(text: string, imports = false): Link[] {
       kind: "name",
       target: name,
       text: (m[2] ?? name).trim(),
-      line: lineAt(text, m.index),
+      line: lineAt(m.index),
       from: m.index,
       to: m.index + m[0].length,
     });
   }
-  if (imports) {
+  // the pattern tries every letter; most notes hold no `@` at all
+  if (imports && text.includes("@")) {
     for (const m of text.matchAll(IMPORT)) {
       const at = m.index + (m[1] ?? "").length;
       if (inCode(at)) continue;
-      const raw = (m[2] ?? "").replace(/[.,;:!?)\]"']+$/, "");
+      let raw = m[2] ?? "";
+      let end = raw.length;
+      while (ENDS.includes(raw[end - 1] ?? " ")) end--;
+      raw = raw.slice(0, end);
       if (!raw) continue;
       const target = raw.replace(/\\ /g, " ");
       found.push({
         kind: "import",
         target,
         text: target,
-        line: lineAt(text, at),
+        line: lineAt(at),
         from: at,
         to: at + 1 + raw.length,
       });
@@ -127,11 +175,39 @@ export function importPath(from: string, target: string): string | null {
   return normalise(`${folderOf(from)}/${target}`) || null;
 }
 
+/** A letter such as ä is written whole, or as its letter and its dots: macOS's own programs name files the second way, everybody else types the first. Held against each other, both are one. */
+const whole = (path: string) => path.normalize("NFC");
+
+/** The notes there are, looked up: by path, each as it is written on disk; and those of one name, in capitals or small. */
+type Known = { at: Map<string, string>; named: Map<string, string[]> };
+const known = new WeakMap<readonly string[], Known>();
+
+/** Worked out once for each list of notes, and kept as long as the list: a list is never changed, another one takes its place. */
+function knownOf(notes: readonly string[]): Known {
+  const had = known.get(notes);
+  if (had) return had;
+  // written alike goes before written otherwise: some disks hold both beside each other
+  const at = new Map(notes.map((path) => [path, path]));
+  const named = new Map<string, string[]>();
+  for (const path of notes) {
+    if (!at.has(whole(path))) at.set(whole(path), path);
+    const name = whole(stem(path)).toLowerCase();
+    const same = named.get(name);
+    if (same) same.push(path);
+    else named.set(name, [path]);
+  }
+  const now = { at, named };
+  known.set(notes, now);
+  return now;
+}
+
 /** The note a link points at, among the notes there are — or null: it leads nowhere. */
 export function resolve(from: string, link: Link, notes: readonly string[]): string | null {
+  const { at, named } = knownOf(notes);
+  const noteAt = (path: string) => at.get(path) ?? at.get(whole(path)) ?? null;
   if (link.kind === "import") {
     const path = importPath(from, link.target);
-    return path !== null && notes.includes(path) ? path : null;
+    return path && noteAt(path);
   }
   if (link.kind === "path") {
     let target = link.target.split("#")[0] ?? "";
@@ -142,15 +218,13 @@ export function resolve(from: string, link: Link, notes: readonly string[]): str
     }
     const path = normalise(`${folderOf(from)}/${target}`);
     if (!path) return null;
-    const candidates = path.toLowerCase().endsWith(".md") ? [path] : [path, `${path}.md`];
-    return notes.find((n) => candidates.includes(n)) ?? null;
+    return noteAt(path) ?? (path.toLowerCase().endsWith(".md") ? null : noteAt(`${path}.md`));
   }
-  const name = link.target.toLowerCase();
+  const name = whole(link.target).toLowerCase();
   const brain = from.split("/").slice(0, 2).join("/");
-  const matches = notes.filter((n) => {
-    if (name.includes("/")) return n.toLowerCase().replace(/\.md$/, "").endsWith(name);
-    return stem(n).toLowerCase() === name;
-  });
+  const matches = name.includes("/")
+    ? notes.filter((n) => whole(n).toLowerCase().replace(/\.md$/, "").endsWith(name))
+    : (named.get(name) ?? []);
   return (
     matches.find((n) => folderOf(n) === folderOf(from)) ??
     matches.find((n) => n.startsWith(`${brain}/`)) ??
@@ -243,9 +317,10 @@ export function mendLinks(
       const anchor = link.target.includes("#")
         ? `#${link.target.split("#").slice(1).join("#")}`
         : "";
+      const title = TITLE.exec(text.slice(link.from, link.to - 1).trimEnd())?.[0] ?? "";
       const shown =
         link.text === nameOf(target) || link.text === wordsFor(target) ? wordsFor(now) : link.text;
-      written = `[${shown}](${relativeLink(to, now)}${anchor})`;
+      written = `[${shown}](${relativeLink(to, now)}${anchor}${title})`;
     } else {
       const raw = text.slice(link.from, link.to);
       const rest = /^\[\[[^\]|#]+((?:#[^\]|]*)?(?:\|[^\]]*)?)\]\]$/.exec(raw)?.[1] ?? "";

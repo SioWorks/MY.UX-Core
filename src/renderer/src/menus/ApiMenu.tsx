@@ -1,4 +1,4 @@
-import { AI_REFUSED, Button, Field, Pill, Select } from "@myux/kit";
+import { AI_REFUSED, Button, Field, Pill, REFUSED, type Result, Select } from "@myux/kit";
 import { type FormEvent, useState } from "react";
 import {
   AIS,
@@ -22,7 +22,7 @@ const WHERE: Record<Exclude<Safe, null>, string> = {
   keyring: "Locked by this computer’s keyring, not in your home",
 };
 
-const TROUBLE: Record<KeyTrouble, string> = { key: "Not taken", credit: "No credit" };
+const TROUBLE: Record<KeyTrouble, string> = { key: "Not accepted", credit: "No credit" };
 
 /** The API's sign in the bar, a key. */
 export const API_SIGN = (
@@ -55,9 +55,15 @@ export function ApiMenu({
   /** The model each use asks now; null while there is no key. */
   models: Partial<Record<AiUse, ModelUsed | null>>;
   onKeys: (keys: AiState) => void;
-  onModel: (use: AiUse, model: string) => void;
+  onModel: (use: AiUse, model: string) => Promise<Result<unknown>>;
 }) {
   const [adding, setAdding] = useState<string | null>(null);
+  const [no, setNo] = useState<string | null>(null);
+  const choose = async (use: AiUse, model: string) => {
+    setNo(null);
+    const r = await onModel(use, model);
+    if (!r.ok) setNo(REFUSED[r.reason]);
+  };
   const withKey = AIS.filter((ai) => keys?.keys[ai.id]);
 
   return (
@@ -125,7 +131,7 @@ export function ApiMenu({
         )}
       </fieldset>
       <fieldset className="shell-drop-section">
-        <legend>What uses them</legend>
+        <legend>What they're used for</legend>
         {USES.map((use) => (
           <div key={use.id} className="shell-api-use">
             <span>
@@ -136,7 +142,7 @@ export function ApiMenu({
               aria-label={`The model for ${use.name}`}
               disabled={!withKey.length}
               value={models[use.id]?.id ?? ""}
-              onChange={(e) => onModel(use.id, e.target.value)}
+              onChange={(e) => void choose(use.id, e.target.value)}
             >
               {!withKey.length && <option value="">Add a key first</option>}
               {withKey.map((ai) => (
@@ -151,6 +157,11 @@ export function ApiMenu({
             </Select>
           </div>
         ))}
+        {no && (
+          <p className="shell-menu-no" role="status">
+            {no}
+          </p>
+        )}
       </fieldset>
     </>
   );
@@ -189,7 +200,7 @@ function AddKey({ ai, onKeys }: { ai: Ai; onKeys: (keys: AiState) => void }) {
         }}
       />
       <Button main type="submit" disabled={trying || !typed.trim()}>
-        {trying ? "Trying" : "Add"}
+        {trying ? "Checking" : "Add"}
       </Button>
       {no && (
         <p className="shell-api-no" role="status">

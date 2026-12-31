@@ -156,7 +156,7 @@ export function NoteCard({
       {open.disk === "gone" && (
         <div role="alert" className="desk-alert">
           <Pill tone="needs">gone</Pill>
-          <p>Gone from disk.</p>
+          <p>No longer on disk.</p>
           <Button main onClick={() => void keepMine()}>
             Keep mine
           </Button>

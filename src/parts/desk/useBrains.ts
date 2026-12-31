@@ -92,7 +92,8 @@ export function useBrains(notes: PartNotes, homeKey: string) {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = notes.onChange((change) => {
-      if (change.path.split("/").length === 2) void loadBrains();
+      // without a path, anything may have changed
+      if (!change.path || change.path.split("/").length === 2) void loadBrains();
       clearTimeout(timer);
       timer = setTimeout(loadTree, 150);
     });

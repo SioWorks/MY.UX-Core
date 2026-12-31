@@ -52,7 +52,7 @@ export function YearOf({ round }: { round: number }) {
   };
   return (
     <Panel className="github-year" aria-label="Your year">
-      <h2 title="Commits, requests and what you looked at, as GitHub counts them, in all your repositories">
+      <h2 title="Commits, pull requests and reviews in all your repositories, the way GitHub counts them">
         <span>
           <b>{some(year.count, "contribution", "contributions")}</b> in the last twelve months
         </span>

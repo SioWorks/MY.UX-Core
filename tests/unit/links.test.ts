@@ -214,3 +214,72 @@ describe("imports, in the foundation", () => {
     );
   });
 });
+
+describe("a letter written in two ways", () => {
+  // macOS's own programs name a file with the letter and its dots; everybody else types the letter whole
+  const onDisk = "brains/Work/Ga\u0308rten.md";
+  const notes = [onDisk, "brains/Work/plan.md"];
+  const from = "brains/Work/plan.md";
+  const leads = (text: string, imports = false) =>
+    linksIn(text, imports).map((link) => resolve(from, link, notes));
+
+  it("is one: the link leads to the note, as it is named on disk", () => {
+    expect(leads("[G](G\u00e4rten.md) [G](G%C3%A4rten.md) [G](Ga\u0308rten)")).toEqual([
+      onDisk,
+      onDisk,
+      onDisk,
+    ]);
+    expect(leads("[[g\u00e4rten]] [[Work/G\u00e4rten]]")).toEqual([onDisk, onDisk]);
+    expect(leads("@G\u00e4rten.md", true)).toEqual([onDisk]);
+  });
+
+  it("where a disk holds both, each link leads to its own", () => {
+    const whole = "brains/Work/G\u00e4rten.md";
+    const both = [onDisk, whole];
+    const [link] = linksIn("[G](G\u00e4rten.md)");
+    expect(link && resolve(from, link, both)).toBe(whole);
+  });
+
+  it("is mended when the note gets another name", () => {
+    const moved = (p: string) => (p === onDisk ? "brains/Work/Beete.md" : p);
+    expect(
+      mendLinks("[G](G\u00e4rten.md), [[G\u00e4rten]]", from, from, notes, notes.map(moved), moved),
+    ).toEqual({ text: "[G](Beete.md), [[Beete]]", mended: 2 });
+  });
+});
+
+describe("a link's title", () => {
+  it("stays when the link is mended", () => {
+    const moved = (p: string) => (p === "brains/Work/today.md" ? "brains/Work/day.md" : p);
+    const after = NOTES.map(moved);
+    const text = '[now](today.md#top "why I keep it") and [x](<today.md> "b")';
+    expect(
+      mendLinks(text, "brains/Work/plan.md", "brains/Work/plan.md", NOTES, after, moved),
+    ).toEqual({
+      text: '[now](day.md#top "why I keep it") and [x](day.md "b")',
+      mended: 2,
+    });
+  });
+});
+
+describe("a text made to hold MY.UX up", () => {
+  // each is read in a moment; gone through anew from every sign on, it would take from half a minute to hours
+  it.each([
+    ["brackets", "["],
+    ["empty links", "[]("],
+    ["links without an end", "[a](("],
+    ["names without an end", "[[a#"],
+    ["names with words, without an end", "[[a|b"],
+    ["marks of code", "`"],
+    ["blanks in a link", "[a](b", " ", "c)"],
+    ["an import's end", "@a", "!", "a"],
+  ])(
+    "a line of nothing but %s is read",
+    (_what, one, again = one, end = "x`") => {
+      const line = one + again.repeat(Math.ceil(200_000 / again.length)) + end;
+      linksIn(`${line}\n[plan](plan.md)\n`, true);
+      expect(linksIn(`${line}\n\n[plan](plan.md)\n`).at(-1)?.target).toBe("plan.md");
+    },
+    60_000,
+  );
+});

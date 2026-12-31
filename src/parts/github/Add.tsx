@@ -17,8 +17,8 @@ export type Stands = "here" | "followed" | "away" | "itself" | null;
 /** What a button does with a repository: brings it, or puts it on the page without its files. */
 type Does = "fetch" | "follow";
 const DOES: Record<Does, { words: string; of: (title: string) => string }> = {
-  fetch: { words: "Fetch it", of: (title) => `Fetch ${title}` },
-  follow: { words: "Put on the page", of: (title) => `Put ${title} on the page` },
+  fetch: { words: "Download", of: (title) => `Download ${title}` },
+  follow: { words: "Add without files", of: (title) => `Add ${title} without files` },
 };
 
 /** What was there to choose from when it was last told, and what was new in the originals: shown at once the next time, while GitHub is asked anew. */
@@ -47,7 +47,7 @@ const about = (offer: Offer, news: number | undefined) => {
       ? [owner && `${owner}/${name}`, version, words]
       : [
           isPrivate && "private",
-          atRest && "at rest",
+          atRest && "archived",
           copyOf && `from ${copyOf}`,
           newThere(news),
           words,
@@ -216,7 +216,7 @@ export function Add({
   const groups = [
     { name: "Mine", kind: "mine" },
     { name: "Forked", kind: "forked" },
-    { name: "Followed", kind: "followed" },
+    { name: "Starred", kind: "followed" },
   ] as const;
 
   return (
@@ -235,9 +235,7 @@ export function Add({
           ref={field}
           autoFocus
           aria-label="The repository's link on GitHub"
-          placeholder={
-            offers ? "Search your GitHub, or paste a link" : "github.com/name/repository"
-          }
+          placeholder={offers ? "Search your GitHub or paste a link" : "github.com/name/repository"}
           value={typed}
           onChange={(e) => {
             setTyped(e.target.value);

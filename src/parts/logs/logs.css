@@ -3,8 +3,7 @@
 
 /* buttons that are rows: no frame of their own */
 .logs-ongoing,
-.logs-ix,
-.logs-tile-log {
+.logs-ix {
   appearance: none;
   display: flex;
   align-items: center;

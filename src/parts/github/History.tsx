@@ -20,7 +20,7 @@ export function History({
   onTakenBack,
 }: {
   name: string;
-  /** How it stands: a commit made, pushed or got meanwhile is a reason to read it anew. */
+  /** How it stands: a commit made, pushed or got meanwhile is a reason to read it anew, whoever did it. */
   standing: Standing | null;
   onTakenBack: (taken: TakenBack) => void;
 }) {
@@ -31,6 +31,7 @@ export function History({
   const [more, setMore] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [no, setNo] = useState<GitHubRefusal | null>(null);
+  const last = standing?.last;
   const toPush = standing?.toPush;
   const fresh = standing?.there && !standing.there.why ? standing.there.fresh : null;
 
@@ -54,10 +55,12 @@ export function History({
     [asked, name, newest],
   );
   useEffect(() => {
+    // made and pushed at once, nothing waits before it and nothing after: only the last one is another
+    void last;
     void toPush;
     void fresh;
     void read();
-  }, [read, toPush, fresh]);
+  }, [read, last, toPush, fresh]);
   if (!asked) return null;
 
   const takeBack = async (id: string) => {
@@ -65,7 +68,7 @@ export function History({
     if (r.ok) onTakenBack(r.value);
     else setNo(r.reason);
   };
-  const [last] = commits ?? [];
+  const [newestOne] = commits ?? [];
   const at = commits?.find((c) => c.id === chosen);
   return (
     <div className="github-history">
@@ -93,7 +96,7 @@ export function History({
         </ul>
         {more && (
           <div className="github-do">
-            <Button onClick={() => void read(from, commits?.length)}>Earlier ones</Button>
+            <Button onClick={() => void read(from, commits?.length)}>Earlier commits</Button>
           </div>
         )}
         {no && <p role="status">{GITHUB_REFUSED[no]}</p>}
@@ -103,7 +106,7 @@ export function History({
           key={at.id}
           name={name}
           commit={at}
-          onTakeBack={at.id === last?.id && at.waits ? () => void takeBack(at.id) : undefined}
+          onTakeBack={at.id === newestOne?.id && at.waits ? () => void takeBack(at.id) : undefined}
         />
       )}
     </div>
@@ -151,10 +154,10 @@ function Chosen({
         </div>
         {onTakeBack && (
           <Button
-            title="Its files wait again as before, and its words stand ready"
+            title="Its files are waiting again as before, and its message is ready to use again"
             onClick={onTakeBack}
           >
-            Take it back
+            Undo this commit
           </Button>
         )}
       </header>

@@ -6,26 +6,37 @@ import { useSyncExternalStore } from "react";
 export type SharedLook<T> = { get(): T | null; subscribe(tell: () => void): () => void };
 
 /**
- * Taken when the first of them asks and again when `follow` says so; the last known stays for the
- * next that asks. `soFar`: what is known already, while the rest is still on its way.
+ * Taken when the first of them asks and again when `follow` says so, one after the other: asked for
+ * while one is still being taken, one more is taken after it, however often it was asked for. Broken off
+ * for each other, looks that take longer than it is until the next would never end. The last known stays
+ * for the next that asks. `soFar`: what is known already, while the rest is still on its way.
  */
 export function shareLook<T>(
   look: (soFar: (value: T) => void) => Promise<T | null>,
-  follow: (again: () => void) => () => void,
+  follow: (again: () => void, soFar: (value: T) => void) => () => void,
 ): SharedLook<T> {
   let value: T | null = null;
   let stop: (() => void) | undefined;
-  /** Looks asked for: an earlier one that ends after a later one is let go. */
-  let asked = 0;
+  let looking = false;
+  let once = false;
   const heard = new Set<() => void>();
+  const take = (next: T | null) => {
+    if (next === null || next === value) return;
+    value = next;
+    for (const tell of heard) tell();
+  };
   const again = async () => {
-    const mine = ++asked;
-    const take = (next: T | null) => {
-      if (next === null || mine !== asked) return;
-      value = next;
-      for (const tell of heard) tell();
-    };
-    take(await look(take));
+    once = true;
+    if (looking) return;
+    looking = true;
+    try {
+      while (once && heard.size) {
+        once = false;
+        take(await look(take));
+      }
+    } finally {
+      looking = false;
+    }
   };
   return {
     get: () => value,
@@ -33,7 +44,7 @@ export function shareLook<T>(
       heard.add(tell);
       if (heard.size === 1) {
         void again();
-        stop = follow(() => void again());
+        stop = follow(() => void again(), take);
       }
       return () => {
         heard.delete(tell);

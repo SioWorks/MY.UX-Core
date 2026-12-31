@@ -179,17 +179,17 @@ test("how a note differs is told for a list, place by place, and nothing counts 
   const plan = "brains/Garden/Plan.md";
   const same = { path: plan, made: false, changed: [] };
   const lines = async (at: string) => {
-    const { made, changed } = await seen.differs(home, at);
-    return [made, ...toldLines(changed).map((c) => `${c.kind} ${c.many}`)];
+    const [one] = await seen.differs(home, [at]);
+    return [one?.made, ...toldLines(one?.changed ?? []).map((c) => `${c.kind} ${c.many}`)];
   };
-  expect(await seen.differs(home, plan)).toEqual(same);
+  expect(await seen.differs(home, [plan])).toEqual([same]);
   write(plan, "Beans by the south wall\nPeas behind them\nLettuce\nWater\n\nOnions\n");
   const now = [false, "changed 1", "deleted 1", "added 3"];
   expect(await lines(plan)).toEqual(now);
   // asked again, it is the same; opened, it is seen
   expect(await lines(plan)).toEqual(now);
   expect((await seen.look(home, plan)).was).toContain("Potatoes");
-  expect(await seen.differs(home, plan)).toEqual(same);
+  expect(await seen.differs(home, [plan])).toEqual([same]);
 
   // one never met is new; one renamed elsewhere is known by its lines, and its copy stays for the look
   write("brains/Garden/Doors.md", "All of them stick\n");
@@ -202,5 +202,21 @@ test("how a note differs is told for a list, place by place, and nothing counts 
   for (const _ of [1, 2])
     expect(await lines("brains/Garden/The plan.md")).toEqual([false, "added 1"]);
   expect((await seen.look(home, "brains/Garden/The plan.md")).was).toContain("Onions");
-  await expect(seen.differs(home, "brains/Garden/Gone.md")).rejects.toThrow();
+  // of several, one that is gone or lies outside is left out, and the others are told
+  const asked = ["brains/Garden/Gone.md", "../out.md", "brains/Garden/Doors.md"];
+  expect(await seen.differs(home, asked)).toEqual([
+    { path: "brains/Garden/Doors.md", made: true, changed: [] },
+  ]);
 });
+
+test("many new notes are held against a large brain in one look, each known again by its lines", async () => {
+  for (let i = 0; i < 300; i++)
+    write(`brains/Garden/Many/${i}.md`, `Note ${i}\nand its line ${i}\n`);
+  const seen = keep();
+  await seen.meet(home);
+  const asked = Array.from({ length: 20 }, (_, i) => `brains/Garden/Many/new ${i}.md`);
+  for (const [i, note] of asked.entries())
+    renameSync(at("brains/Garden/Many", `${i}.md`), at(note));
+  const told = await seen.differs(home, asked);
+  expect(told.map((d) => d.made)).toEqual(asked.map(() => false));
+}, 60_000);

@@ -54,7 +54,7 @@ const picture = (name: string) => ({
 });
 const commits = (page: Page) => beans(page).getByRole("form", { name: "Commit" });
 const waiting = (page: Page) =>
-  commits(page).getByRole("list", { name: "Files that wait" }).getByRole("listitem");
+  commits(page).getByRole("list", { name: "Files waiting" }).getByRole("listitem");
 const lines = (page: Page, file: string) =>
   beans(page).getByRole("list", { name: `The lines of ${file}` });
 const pushes = (page: Page) => beans(page).getByRole("region", { name: "Push" });
@@ -125,10 +125,10 @@ test("a commit from the stop at home, a push from the line: each asked for by it
 
   await beans(page).getByRole("button", { name: "1 to push" }).click();
   await expect(pushes(page)).toContainText("Goes to garden/beans");
-  await expect(pushes(page).getByRole("list", { name: "What goes along" })).toContainText(
+  await expect(pushes(page).getByRole("list", { name: "What it takes along" })).toContainText(
     "The second bed",
   );
-  await expect(pushes(page)).toContainText("beans.example shows it right after.");
+  await expect(pushes(page)).toContainText("beans.example shows it right away.");
   await settled(page);
   await page.screenshot(picture("push"));
   expect(there()).toEqual(["The first"]);
@@ -213,21 +213,48 @@ test("something that looks like a key stops both; left out, or looked at and let
   await beans(page).getByRole("button", { name: "Commit in beans" }).click();
   await words(page).fill("An example of a key");
   await commits(page).getByRole("button", { name: "Commit 1 file" }).click();
-  await held.getByRole("button", { name: "It is no key, commit it" }).click();
+  await held.getByRole("button", { name: "It's not a key, commit it" }).click();
   await expect(beans(page)).toContainText("Nothing to commit");
   expect(here()[0]).toBe("An example of a key");
 
   await beans(page).getByRole("button", { name: "2 to push" }).click();
   await pushes(page).getByRole("button", { name: "Push 2 commits" }).click();
-  await expect(held).toContainText("It is in a commit already");
+  await expect(held).toContainText("It's already in a commit");
   expect(there()).toEqual(["The first"]);
-  await held.getByRole("button", { name: "Do not push" }).click();
+  await held.getByRole("button", { name: "Don't push" }).click();
   await expect(pushes(page)).toHaveCount(0);
   await beans(page).getByRole("button", { name: "2 to push" }).click();
   await pushes(page).getByRole("button", { name: "Push 2 commits" }).click();
-  await held.getByRole("button", { name: "It is no key, push it" }).click();
+  await held.getByRole("button", { name: "It's not a key, push it" }).click();
   await expect(beans(page)).toContainText("nothing to push");
   expect(there()).toHaveLength(3);
+  await app.close();
+});
+
+test("a push goes where the tray says: on another branch meanwhile, nothing goes, and it is shown anew", async () => {
+  const { app, page } = await start();
+  const git = (...args: string[]) => github.git(repository, ...args);
+  git("checkout", "-q", "-b", "a-try");
+  write("two.md", "Two\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "Only a try");
+  await back(page);
+  await beans(page).getByRole("button", { name: "1 to push" }).click();
+  await expect(pushes(page)).toContainText("on the branch a-try, which is new there");
+  // as many commits wait on the other branch, and the same ones
+  git("checkout", "-q", "main");
+  git("merge", "-q", "--ff-only", "a-try");
+  const push = pushes(page).getByRole("button", { name: "Push 1 commit" });
+  await push.click();
+  await expect(pushes(page).getByRole("status")).toContainText(
+    "Something changed here in the meantime",
+  );
+  expect(there()).toEqual(["The first"]);
+  await expect(pushes(page)).not.toContainText("a-try");
+  await expect(pushes(page)).toContainText("beans.example shows it right away.");
+  await push.click();
+  await expect(beans(page)).toContainText("nothing to push");
+  expect(there()).toEqual(["Only a try", "The first"]);
   await app.close();
 });
 
@@ -242,10 +269,10 @@ test("GitHub went on: the push is refused, nothing written over", async () => {
     .getByRole("button", { name: /1 to push/ })
     .click();
   await pushes(page).getByRole("button", { name: "Push 1 commit" }).click();
-  await expect(pushes(page).getByRole("status")).toContainText("a push would write over it");
+  await expect(pushes(page).getByRole("status")).toContainText("a push would overwrite it");
   expect(there()).toEqual(["There", "The first"]);
-  await pushes(page).getByRole("button", { name: "Get the newest" }).click();
-  await expect(pushes(page).getByRole("status")).toContainText("Both sides went on");
+  await pushes(page).getByRole("button", { name: "Get the latest" }).click();
+  await expect(pushes(page).getByRole("status")).toContainText("Both sides have new commits");
   expect(here()).toEqual(["Here", "The first"]);
   await app.close();
 });
@@ -334,7 +361,7 @@ test("a look inside before the commit; a file undone, its words in the bin; and 
   const undo = commits(page).getByRole("button", { name: "Undo this file" });
   const ask = page.getByRole("alertdialog", { name: "Undo README.md" });
   await undo.click();
-  await expect(ask).toContainText("What stands there now goes into the bin.");
+  await expect(ask).toContainText("What's there now goes into the bin.");
   await ask.getByRole("button", { name: "Keep it" }).click();
   expect(readFileSync(path.join(repository, "README.md"), "utf8")).toBe(
     "# Beans, bed by bed\n\nMore\n",
@@ -370,7 +397,7 @@ test("the history: what each commit did; the last one taken back while it waits,
   await past.last().getByRole("button").click();
   await expect(lines(page, "README.md").getByRole("listitem")).toHaveText(["1+# Beans"]);
   // GitHub has that one: it is not taken back
-  const take = beans(page).getByRole("button", { name: "Take it back" });
+  const take = beans(page).getByRole("button", { name: "Undo this commit" });
   await expect(take).toHaveCount(0);
   await past.first().getByRole("button").click();
   await settled(page);
@@ -383,11 +410,17 @@ test("the history: what each commit did; the last one taken back while it waits,
   // the same from the push's own list
   await commits(page).getByRole("button", { name: "Not now" }).click();
   await beans(page).getByRole("button", { name: "1 to push" }).click();
-  await pushes(page).getByRole("button", { name: "Take it back" }).click();
+  await pushes(page).getByRole("button", { name: "Undo this commit" }).click();
   await expect(beans(page)).toContainText("nothing to push");
   // words begun stay: they are not written over
   await expect(words(page)).toHaveValue("The second bed\n\nFerns, for the shade.");
   expect(here()).toEqual(["The first"]);
   expect(readFileSync(path.join(repository, "beds.md"), "utf8")).toBe("One\nTwo\n");
+  // somebody commits and pushes at once: nothing waits before it, nothing after, and it is there
+  github.git(repository, "add", "-A");
+  github.git(repository, "commit", "-q", "-m", "Made and pushed");
+  github.git(repository, "push", "-q", "origin", "main");
+  await back(page);
+  await expect(past.first()).toContainText("Made and pushed");
   await app.close();
 });

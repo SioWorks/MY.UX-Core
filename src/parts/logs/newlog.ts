@@ -27,7 +27,8 @@ const lettersIn = (session: string | null): string => session?.replace(/\.\d+$/,
 
 /** "Garden Notes" → "G.N", "Book" → "B", "LAB" → "LAB", "LAB Log" → "LAB"; the first word with this many letters: "BO". */
 export function initials(name: string, first = 1): string {
-  const own = name.replace(/\s+Logs?$/i, "").trim() || name;
+  const whole = name.normalize("NFC");
+  const own = whole.replace(/\s+Log$/i, "").trim() || whole;
   if (/^\p{Lu}[\p{Lu}\p{N}]+$/u.test(own)) return own;
   return own
     .split(/[\s_-]+/)
@@ -79,26 +80,37 @@ export const tidied = (letters: string): string => letters.trim().replace(/^[.\s
 
 /** Why a new series cannot have these letters, in words; null when it can. */
 export function lettersRefused(letters: string, taken: Taken): string | null {
-  if (!letters) return "The series needs letters of its own.";
-  if (!/^[\p{L}\p{N}]+(?:[.-][\p{L}\p{N}]+)*$/u.test(letters))
-    return "A series' letters are letters and figures, with a dot between them if you like.";
+  if (!letters) return "The series needs its own letters.";
+  if (!/^[\p{L}\p{M}\p{N}]+(?:[.-][\p{L}\p{M}\p{N}]+)*$/u.test(letters))
+    return "Use letters and numbers, with a dot between them if you like.";
   const other = taken.get(letters.toLowerCase());
   return other === undefined
     ? null
-    : `${letters} already stands for the series ${other}. Choose other letters.`;
+    : `${letters} is already taken by the series ${other}. Choose other letters.`;
 }
 
-/** One past the highest number the series has reached; one past how many there are when none says. */
-export function nextNumber(code: string, logs: LogInfo[]): number {
+/** One past the highest number the series has reached, by its logs and by its summaries' names: a log may be gone and its summary still there. One past how many there are when none says. */
+export function nextNumber(
+  code: string,
+  logs: LogInfo[],
+  summaries: readonly string[] = [],
+): number {
   const mine = logs.filter((l) => lettersIn(l.session) === code);
-  const highest = mine.reduce((n, l) => Math.max(n, l.number ?? 0), 0);
+  const told = summaries.map((name) => name.split(" - Summary - ")[0] ?? "");
+  const highest = Math.max(
+    0,
+    ...mine.map((l) => l.number ?? 0),
+    ...told.filter((s) => lettersIn(s) === code).map((s) => Number(/\.(\d+)$/.exec(s)?.[1] ?? 0)),
+  );
   return highest > 0 ? highest + 1 : mine.length + 1;
 }
 
 /** The prompt's first six words, every mark taken out: a name every system can hold. */
 export function provisional(prompt: string): string {
   const words = prompt
-    .replace(/[^\p{L}\p{N}\s'’-]/gu, " ")
+    // a letter's own signs belong to it: without them a word falls apart in many scripts
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{M}\p{N}\s'’-]/gu, " ")
     .split(/\s+/)
     // a word is one with a letter or a figure in it: a list's dash is not
     .filter((w) => /[\p{L}\p{N}]/u.test(w))
@@ -134,6 +146,8 @@ export function planLog(ask: {
   series: string;
   /** The series' logs; none for a new series. */
   logs: LogInfo[];
+  /** The names of the series' summaries. */
+  summaries?: readonly string[];
   /** A new series' letters; its name's initials when none are given. A series with logs keeps its own. */
   letters?: string;
   prompt: string;
@@ -144,7 +158,7 @@ export function planLog(ask: {
 }): LogPlan {
   const folderName = ask.series.split("/").pop() ?? ask.series;
   const code = lettersOf(ask.logs) ?? ask.letters ?? initials(folderName);
-  const session = `${code}.${nextNumber(code, ask.logs)}`;
+  const session = `${code}.${nextNumber(code, ask.logs, ask.summaries)}`;
   const date = dotted(ask.day);
   const title = provisional(ask.prompt);
   const path = `${ask.series}/${LOGS_FOLDER}/${session} - Prompt Log - ${date} -- ${title}.md`;

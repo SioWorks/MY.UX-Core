@@ -37,6 +37,11 @@ describe("the spokes", () => {
     expect(spokes[1]).toMatchObject({ out: 0 });
     expect(spokes[2]).toMatchObject({ in: 0, out: 0 });
   });
+  test("carry their turns' own numbers, where one is missing too", () => {
+    const words: Words[] = [[1, 1], EMPTY, [2, 2]];
+    expect(shapeOf(words).spokes.map((s) => s.n)).toEqual([1, 2, 3]);
+    expect(shapeOf(words, [1, 3, 4]).spokes.map((s) => s.n)).toEqual([1, 3, 4]);
+  });
   test("have room between them, also where the prompts end", () => {
     for (const words of LOGS.slice(0, 3)) {
       const { spokes, wide } = shapeOf(words);

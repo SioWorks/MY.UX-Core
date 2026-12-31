@@ -488,6 +488,14 @@
   color: var(--mx-now);
   font-size: 13px;
 }
+/* the side folded: what is said stands in a row of its own, under the note */
+.desk:has(> .desk-said) {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.desk > .desk-said {
+  grid-column: 2;
+  grid-row: 2;
+}
 .desk-said-undo {
   appearance: none;
   margin-left: 8px;

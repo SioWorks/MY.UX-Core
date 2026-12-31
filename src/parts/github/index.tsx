@@ -22,26 +22,26 @@ export default definePart({
     guide: [
       {
         title: "Choose one, or paste a link",
-        text: "Your own on GitHub, those you forked, those with your star. Or the link of any repository you may see.",
+        text: "Pick one of your own, a fork, or one you starred. Or paste the link of any repository you're allowed to see.",
       },
       {
-        title: "It comes to you",
-        text: "Your computer's own git fetches it into github/, a folder for each. MY.UX runs nothing in it. One you only follow is on the page without files.",
+        title: "It's downloaded",
+        text: "Your computer's own git downloads it into github/, each into its own folder. MY.UX runs nothing in it. One you only follow is listed without its files.",
       },
       {
-        title: "What waits stands on top",
-        text: "Files to commit, commits to push, a check that failed, a change somebody proposes. A press leads to where it is done, and nothing leaves your computer without one.",
+        title: "What's waiting is at the top",
+        text: "Files to commit, commits to push, a failed check, a pull request. One click takes you there, and nothing leaves your computer until you click.",
       },
       {
         title: "Out into the world",
-        text: "Look at every line before it goes. See why a check failed, and hand that to an AI. Publish a version.",
+        text: "Read every line before it goes out. See why a check failed and hand that to an AI. Publish a version.",
       },
       {
         title: "Take your home along",
-        text: "The list goes with it. On another computer one press fetches a repository again.",
+        text: "Your list of repositories goes with it. On another computer, one click downloads a repository again.",
       },
     ],
-    stays: "Take it out again at any time. Your repositories and their list stay in your home.",
+    stays: "You can remove it any time. Your repositories and the list stay in your home.",
     Picture: WayPicture,
   },
   icon: (

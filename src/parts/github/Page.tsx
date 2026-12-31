@@ -14,7 +14,7 @@ import { Card, type Tray } from "./Card";
 import { Followed } from "./Followed";
 import { New } from "./New";
 import type { View } from "./Open";
-import { isUnseen, useRepositories, useSeen } from "./repositories";
+import { inTheirOrder, isUnseen, useRepositories, useSeen } from "./repositories";
 import { Account, SignIn } from "./SignIn";
 import { Waits } from "./Waits";
 import { Way } from "./Way";
@@ -37,6 +37,14 @@ export function GitHubPage() {
   }, [sets]);
   const [opened, setOpened] = useState(lastOpen);
   lastOpen = opened;
+  /** Why one was not taken off the list, until something else is pressed. */
+  const [keeps, setKeeps] = useState<GitHubRefusal | null>(null);
+  useEffect(() => {
+    void opened;
+    void doing;
+    void sets;
+    setKeeps(null);
+  }, [opened, doing, sets]);
   const [view, setView] = useState(lastView);
   lastView = view;
   // GitHub's own program is one for all repositories: whoever is signed in there stands once, over
@@ -44,13 +52,21 @@ export function GitHubPage() {
   const [who, setWho] = useState<string | null>(null);
   const [missing, setMissing] = useState<GitHubRefusal | null>(null);
   const [plain, setPlain] = useState(false);
+  const signedIn = useRef(false);
   const lookWho = useCallback(async () => {
     const r = await asked.who();
     if (!r.ok) return;
+    signedIn.current = r.value.who !== null;
     setWho(r.value.who);
     setMissing(r.value.missing);
   }, [asked]);
-  useEffect(() => void lookWho(), [lookWho]);
+  // while nobody is, asked at every round: it may be mended meanwhile, in a terminal, or by getting gh.
+  // While somebody signs in here, the panel says when it is done, and how gh keeps it
+  const signingIn = doing === "sign-in" && missing === "gh-sign-in";
+  useEffect(() => {
+    void round;
+    if (!signedIn.current && !signingIn) void lookWho();
+  }, [round, signingIn, lookWho]);
   const onAbout = useCallback(
     (why: GitHubRefusal | null) => {
       // another reason is one repository's own, and says nothing of the program
@@ -62,7 +78,12 @@ export function GitHubPage() {
   const [known, setKnown] = useState<Record<string, Pick<Told, "standing" | "about">>>({});
   const onKnown = useCallback(
     (name: string, standing: Told["standing"], about: Told["about"]) =>
-      setKnown((was) => ({ ...was, [name]: { standing, about } })),
+      setKnown((was) => {
+        const had = was[name] ?? { standing: null, about: null };
+        return had.standing === standing && had.about === about
+          ? was
+          : { ...was, [name]: { standing, about } };
+      }),
     [],
   );
   const { seen, see } = useSeen(usePart().home.key);
@@ -116,24 +137,22 @@ export function GitHubPage() {
   if (!now) return null;
 
   const { coming, failed } = now;
-  // those with files first, those only followed under them; the one added last on top of each
-  const added = now.repositories.toReversed();
-  const cards = [...added.filter((p) => !p.followed), ...added.filter((p) => p.followed)];
-  // one that is new comes on top, where it will stand; one on the list already comes in its place
-  if (coming && !cards.some((p) => p.name === coming.name))
-    cards.unshift({ name: coming.name, link: coming.link, here: false, followed: false });
-  // the home itself, where it is on GitHub, before all it holds
-  if (now.home)
-    cards.unshift({ name: HOME_ITSELF, link: now.home.link, here: true, followed: false });
+  const cards = inTheirOrder(now, coming);
   // one that did not arrive opens the field again, whatever was looked at meanwhile
   const open = coming ? null : failed ? "add" : doing;
+  /** Opens one of the panels under the buttons, or shuts it. One that did not arrive is let go of first: its field would stay in front of it. */
+  const press = (what: "new" | "sign-in") => {
+    if (failed) letGo();
+    setDoing(open === what ? null : what);
+  };
 
   const waits = whatWaits(
-    cards.map(({ name, link, followed }) => {
+    cards.map(({ name, title, link, here, followed }) => {
       const its = known[name];
       return {
         name,
-        title: name === HOME_ITSELF ? (now.home?.name ?? name) : name,
+        title,
+        here,
         standing: its?.standing ?? null,
         about: its?.about ?? null,
         isNew: followed && isUnseen(seen, link, its?.about ?? null),
@@ -166,6 +185,12 @@ export function GitHubPage() {
     setDoing(null);
     letGo();
   };
+  /** Takes one off the list. Refused, it still stands there, and why is said. */
+  const forget = async (name: string) => {
+    const r = await asked.forget(name);
+    setKeeps(r.ok ? null : r.reason);
+    await look();
+  };
 
   return (
     <div className="github-page">
@@ -182,7 +207,7 @@ export function GitHubPage() {
           <Button
             aria-expanded={open === "new"}
             disabled={coming !== null}
-            onClick={() => setDoing(open === "new" ? null : "new")}
+            onClick={() => press("new")}
           >
             + New repository
           </Button>
@@ -202,7 +227,8 @@ export function GitHubPage() {
             <Button
               className="github-last"
               aria-expanded={open === "sign-in"}
-              onClick={() => setDoing(open === "sign-in" ? null : "sign-in")}
+              disabled={coming !== null}
+              onClick={() => press("sign-in")}
             >
               Sign in to GitHub
             </Button>
@@ -233,6 +259,11 @@ export function GitHubPage() {
           onClose={() => setDoing(null)}
         />
       )}
+      {keeps && (
+        <p className="github-no" role="status">
+          {GITHUB_REFUSED[keeps]}
+        </p>
+      )}
       {cards.length > 0 ? (
         <div className="github-scroll">
           <Waits all={waits} onGo={(name, what) => goTo(name, what, "smooth")} />
@@ -255,7 +286,7 @@ export function GitHubPage() {
                 open: opened === repository.name,
                 onOpen: () => setOpened(opened === repository.name ? null : repository.name),
                 onFetch: () => void fetch(repository.link),
-                onForget: () => void asked.forget(repository.name).then(look),
+                onForget: () => void forget(repository.name),
                 onAbout,
                 onKnown,
               };
@@ -272,7 +303,7 @@ export function GitHubPage() {
                   ) : (
                     <Card
                       {...its}
-                      home={repository.name === HOME_ITSELF ? now.home?.name : undefined}
+                      home={repository.name === HOME_ITSELF ? repository.title : undefined}
                       coming={comes}
                       view={view}
                       go={go?.name === repository.name ? go : null}

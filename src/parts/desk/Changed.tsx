@@ -40,7 +40,7 @@ export function ChangedBar({
   };
   return (
     <section className="desk-changed" aria-label="Changed outside">
-      <b>{told.length ? "Changed outside" : "Made outside"}</b>
+      <b>{told.length ? "Changed outside" : "Created outside"}</b>
       {tellChanges(told).map(({ kind, words }) => (
         <span key={words} className={`desk-changed-count ${kind}`}>
           {words}

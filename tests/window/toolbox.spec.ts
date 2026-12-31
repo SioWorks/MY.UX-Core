@@ -119,7 +119,7 @@ test("the module: read about, added, a skill made and switched on, and taken out
   await form.getByRole("textbox", { name: "Its name" }).fill("Water the beds");
   await expect(form).toContainText("water-the-beds");
   await form
-    .getByRole("textbox", { name: "When it is for" })
+    .getByRole("textbox", { name: "When to use it" })
     .fill('Waters the beds. Use it when I say "water the beds".');
   await expect(form).toContainText("11 words, every session");
   await form.getByRole("button", { name: "Make it" }).click();
@@ -183,7 +183,7 @@ test("the module: read about, added, a skill made and switched on, and taken out
   await onFor.click();
   await expect(onFor).toBeChecked();
   await toModule(page);
-  await module(page).getByRole("button", { name: "Take it out" }).click();
+  await module(page).getByRole("button", { name: "Remove" }).click();
   await expect(tab(page)).toHaveCount(0);
   expect(rules()).toContain(SKILLS_LINE);
   expect(realpathSync.native(link)).toBe(realpathSync.native(path.dirname(file)));
@@ -211,7 +211,7 @@ test("a sentence tried: the skill it opens, or none, asked of the person's own A
   // The sentence and every line are sent, no more; the skill named is opened.
   await say.fill("Push it.");
   await page.getByRole("button", { name: "Which one opens?" }).click();
-  await expect(words(page)).toContainText("The AI goes by your rules alone.");
+  await expect(words(page)).toContainText("The AI only goes by your rules.");
   await say.fill("It is dry, water everything.");
   await page.keyboard.press("Enter");
   await expect(row(list(page, "Skills"), "water-the-beds")).toHaveAttribute("data-now");
@@ -222,6 +222,25 @@ test("a sentence tried: the skill it opens, or none, asked of the person's own A
   expect(sent).not.toContain("Look at the soil");
   await expect(words(page)).toContainText("Look at the soil");
   expect(sent).not.toContain(HIDDEN_KEY);
+
+  // An answer that comes late takes nobody away from a new one being written: it is said beside the sentence.
+  await app.evaluate(({ net }) => {
+    const ask = net.fetch;
+    net.fetch = async (...asked) => {
+      await new Promise<void>((done) => Object.assign(globalThis, { answerNow: done }));
+      return ask(...asked);
+    };
+  });
+  await say.fill("Water it all.");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "+ Add a skill" }).click();
+  await page.getByRole("button", { name: "+ New skill" }).click();
+  const name = page.getByRole("textbox", { name: "Its name" });
+  await name.fill("Rake the leaves");
+  await expect.poll(() => app.evaluate(() => "answerNow" in globalThis)).toBe(true);
+  await app.evaluate(() => (globalThis as unknown as { answerNow(): void }).answerNow());
+  await expect(page.locator(".toolbox-news")).toHaveText("The AI would open water-the-beds.");
+  await expect(name).toHaveValue("Rake the leaves");
   await app.close();
 });
 
@@ -240,6 +259,9 @@ test("the layers: every kind apart, down to its words; a plugin with all it brin
   ] as const)
     await expect(kind(page, name).locator(".toolbox-kind-many")).toHaveText(many);
   await expect(kind(page, "Connectors")).toContainText("3 set up, 2 not");
+  await expect(words(page)).toContainText(
+    "11 that say when to use a skill, 4 that say what your plugins' commands and helpers do.",
+  );
   await expect(words(page)).toContainText("Of 4 skills 1 was ever opened.");
   await expect(words(page)).toContainText("Of 6 connectors 3 are set up.");
   // what others brought lies in folders, closed until they are opened
@@ -266,10 +288,10 @@ test("the layers: every kind apart, down to its words; a plugin with all it brin
     "It brought 2 skills, 1 command, 1 helper and 3 connectors. It runs 3 programs by itself.",
   );
   await expect(words(page)).toContainText(
-    "1 of the skills could use its connectors. 2 of the 3 are not set up.",
+    "1 of the skills could use its connectors. 2 of the 3 aren't set up.",
   );
   await expect(words(page)).toContainText("leads to the same place as Mail in your Claude account");
-  await expect(words(page)).toContainText("One of its skills was ever opened.");
+  await expect(words(page)).toContainText("One of its skills has been opened.");
   const its = inside(page, "Garden tools");
   await expect(its.getByRole("heading")).toHaveText([
     "Skills2",
@@ -299,7 +321,7 @@ test("the layers: every kind apart, down to its words; a plugin with all it brin
   // One of its skills, read here; with what lies beside it, among the skills.
   await press(its, "oil");
   await expect(words(page)).toContainText("opened 3 times");
-  await words(page).getByRole("button", { name: "1 file beside it" }).click();
+  await words(page).getByRole("button", { name: "1 file next to it" }).click();
   await expect(kind(page, "Skills")).toHaveAttribute("aria-current", "true");
   await press(inside(page, "oil"), "OILS.md");
   await expect(heading(page, "Oils")).toBeVisible();
@@ -322,7 +344,7 @@ test("the layers: every kind apart, down to its words; a plugin with all it brin
   await on.click();
   await expect(on).not.toBeChecked();
   expect(plugins()[0].enabled).toBe(false);
-  await expect(words(page)).toContainText("It is off: an AI reads nothing of it.");
+  await expect(words(page)).toContainText("It's off, so no AI reads any of it.");
   await on.click();
   await expect(on).toBeChecked();
 
@@ -337,17 +359,17 @@ test("the layers: every kind apart, down to its words; a plugin with all it brin
   // A connector: what it can do, and whether that changes something; one of this computer says nothing of it.
   await kind(page, "Connectors").click();
   await press(list(page, "Connectors"), "Mail");
-  await expect(words(page)).toContainText("It can do 3 things: 1 only looks, 1 changes something.");
+  await expect(words(page)).toContainText("It can do 3 things. 1 only reads, 1 changes something.");
   await expect(inside(page, "Mail").getByRole("heading")).toHaveText([
     "Changes something1",
-    "Only looks1",
-    "Does not say1",
+    "Only reads1",
+    "Doesn't say1",
   ]);
   await press(inside(page, "Mail"), "send mail");
   await expect(words(page)).toContainText("It changes something.");
   await expect(words(page)).toContainText("Sends it.");
   await press(list(page, "Connectors"), "weather");
-  await expect(words(page)).toContainText("Set up for Claude on this computer, onto the net.");
+  await expect(words(page)).toContainText("Set up for Claude on this computer. It goes online.");
   await expect(page.locator(".toolbox-inside")).toHaveCount(0);
 
   // The rules, each read right here. With the arrows, from layer to layer.
@@ -445,6 +467,8 @@ test("on the deck: the load by its weight, a plugin alone, and one's own with th
   await expect.poll(async () => (await names()).some((n) => n?.startsWith("AGENTS, "))).toBe(true);
   expect((await names()).some((n) => n?.startsWith("Mine"))).toBe(false);
   await expect(whole).toContainText("words before your first one");
+  // a plugin weighs what is read of it: the lines of its two skills, its command and its helper
+  expect(await names()).toContain("Garden tools, 9 words");
   // a computer's own pointer may come to rest over a field when the page is new, and the foot speaks of that one
   await expect(async () => {
     await page.mouse.move(2, 2);
@@ -462,6 +486,10 @@ test("on the deck: the load by its weight, a plugin alone, and one's own with th
   // What stands under the pointer is said at the foot.
   await whole.getByRole("button", { name: "oil", exact: true }).hover();
   await expect(whole.locator("footer")).toHaveText("oil Garden tools, 3 words, opened 3 times");
+  await whole.getByRole("button", { name: "gardener", exact: true }).hover();
+  await expect(whole.locator("footer")).toHaveText(
+    "Garden tools 2 skills, 2 commands and helpers, 9 words",
+  );
   await page.mouse.move(2, 2);
   await expect(whole.locator("footer")).toHaveText("1 of 4 skills was ever opened");
 
@@ -475,7 +503,7 @@ test("on the deck: the load by its weight, a plugin alone, and one's own with th
   await expect(whole.locator("footer")).toHaveText("1 of 5 skills was ever opened");
 
   // A plugin alone: small, as a figure and its keys; larger, as its cells.
-  await expect(one).toContainText("words in every session");
+  await expect(one.locator(".toolbox-tile-one")).toContainText(/^9 ?words in every session/);
   await expect(one.locator(".toolbox-key")).toHaveCount(2);
   await expect(one.locator(".toolbox-key[data-opened]")).toHaveCount(1);
   await expect(wide.locator(".toolbox-cell")).toHaveText(["sow"]);
@@ -495,7 +523,7 @@ test("what changes outside shows by itself and is said; looked at again by hand,
   await kind(page, "Plugins").click();
   const seeds = row(list(page, "Plugins"), "Seeds");
   await press(list(page, "Plugins"), "Seeds");
-  await expect(words(page)).toContainText("As the Claude app noted it today,");
+  await expect(words(page)).toContainText("The Claude app last noted this today,");
 
   // A plugin taken out in Claude, and noted by the Claude app: nobody presses anything here.
   const note = path.join(places, "apps", "Claude", "plugin-list", "a", "b", "plugins.json");
@@ -508,7 +536,7 @@ test("what changes outside shows by itself and is said; looked at again by hand,
   const again = page.getByRole("button", { name: "Refresh" });
   await again.click();
   await expect(page.locator(".toolbox-news")).toHaveText(
-    /^Nothing new\. The Claude app noted its plugins today, \d\d:\d\d\.$/,
+    /^Nothing new\. The Claude app last noted its plugins today, \d\d:\d\d\.$/,
   );
   await settled(page);
   await page.screenshot(picture("again"));

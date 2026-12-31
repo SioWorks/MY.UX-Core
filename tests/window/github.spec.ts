@@ -131,10 +131,10 @@ test("the module: read about, added, opened, and taken out again", async () => {
   rmSync(path.join(home, "github"), { recursive: true });
   writeFileSync(path.join(home, "AGENTS.md"), mine);
   await toModule(page);
-  await expect(adds.getByText("not there")).toHaveCount(2);
-  await module(page).getByRole("button", { name: "Add what is missing" }).click();
-  await expect(module(page).getByRole("button", { name: "Add what is missing" })).toHaveCount(0);
-  await expect(adds.getByText("not there")).toHaveCount(0);
+  await expect(adds.getByText("missing")).toHaveCount(2);
+  await module(page).getByRole("button", { name: "Add what's missing" }).click();
+  await expect(module(page).getByRole("button", { name: "Add what's missing" })).toHaveCount(0);
+  await expect(adds.getByText("missing")).toHaveCount(0);
   expect(existsSync(path.join(home, "github"))).toBe(true);
   expect(rules()).toContain(GITHUB_LINE);
   // told in the person's own words, it is told
@@ -142,15 +142,15 @@ test("the module: read about, added, opened, and taken out again", async () => {
   await rail(page).getByRole("button", { name: "Deck" }).click();
   await toModule(page);
   await expect(module(page).getByText("Added", { exact: true })).toBeVisible();
-  await expect(adds.getByText("not there")).toHaveCount(0);
+  await expect(adds.getByText("missing")).toHaveCount(0);
   await rail(page).getByRole("button", { name: "Deck" }).click();
 
   // Taken out: its tab goes; what it added stays, and is known again.
   await toModule(page);
-  await module(page).getByRole("button", { name: "Take it out" }).click();
+  await module(page).getByRole("button", { name: "Remove" }).click();
   await expect(module(page).getByRole("button", { name: "+ Add to home" })).toBeVisible();
   await expect(tab(page)).toHaveCount(0);
-  await expect(adds.getByText("there already")).toHaveCount(4);
+  await expect(adds.getByText("already there")).toHaveCount(4);
   expect(rules()).toBe("My repositories are in `github/`.\n");
   expect(mark().added).toEqual([]);
   expect(existsSync(path.join(home, "github"))).toBe(true);
@@ -166,7 +166,7 @@ test("where a file has the folder's name it is said, and the module is not added
   writeFileSync(path.join(home, "github"), "mine");
   await toModule(page);
   await module(page).getByRole("button", { name: "+ Add to home" }).click();
-  await expect(module(page).getByRole("status")).toHaveText("One of that name is already there.");
+  await expect(module(page).getByRole("status")).toHaveText("There's already one with that name.");
   await expect(module(page).getByRole("button", { name: "+ Add to home" })).toBeEnabled();
   await expect(tab(page)).toHaveCount(0);
   expect(readFileSync(path.join(home, "github"), "utf8")).toBe("mine");
@@ -242,18 +242,18 @@ test.describe("a repository fetched from its link", () => {
     await link(page).press("Escape");
     await expect(link(page)).toHaveCount(0);
     await paste(page, "gitlab.com/garden/beans");
-    await expect(page.getByRole("status")).toContainText("not a link to a repository on GitHub");
+    await expect(page.getByRole("status")).toContainText("isn't a link to a repository on GitHub");
     await expect(link(page)).toHaveValue("gitlab.com/garden/beans");
 
     // One GitHub does not show: said, there still when the page is come back to, and let go of.
     await paste(page, "github.com/garden/nowhere");
     await expect(page.getByRole("status")).toContainText(
-      "GitHub shows this computer no such repository",
+      "GitHub doesn't show this repository to your computer",
     );
     await rail(page).getByRole("button", { name: "Deck" }).click();
     await tab(page).click();
     await expect(page.getByRole("status")).toContainText(
-      "GitHub shows this computer no such repository",
+      "GitHub doesn't show this repository to your computer",
     );
     await expect(link(page)).toHaveValue("https://github.com/garden/nowhere");
     await settled(page);
@@ -267,7 +267,7 @@ test.describe("a repository fetched from its link", () => {
     await paste(page, "https://github.com/garden/seed-catalogue");
     await halfway(page);
     await expect(coming(page)).toHaveText(/^\d+ %$/);
-    await expect(card(page, "seed-catalogue")).toContainText("On its way");
+    await expect(card(page, "seed-catalogue")).toContainText("Downloading");
     await expect(add(page)).toBeDisabled();
     await settled(page);
     await page.screenshot(picture("coming"));
@@ -369,7 +369,13 @@ test.describe("a repository fetched from its link", () => {
     await expect(card(page, "beans")).toContainText("Not on this computer");
     await settled(page);
     await page.screenshot(picture("away"));
-    await card(page, "beans").getByRole("button", { name: "Fetch it" }).click();
+    // a folder of its name put there meanwhile: it is not taken off the list, and why is said
+    mkdirSync(path.join(home, "github", "beans"));
+    await card(page, "beans").getByRole("button", { name: "Remove from the list" }).click();
+    await expect(page.getByRole("status")).toContainText("already in your home");
+    thrownAway(path.join(home, "github", "beans"));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await card(page, "beans").getByRole("button", { name: "Download" }).click();
     await expect(card(page, "beans")).toContainText("github/beans");
     expect(inGitHub()).toEqual(["beans"]);
     expect(list().repositories).toHaveLength(1);
@@ -377,7 +383,7 @@ test.describe("a repository fetched from its link", () => {
     // Its folder thrown away by hand: seen when the window is come back to, and off the list with a press.
     thrownAway(path.join(home, "github", "beans"));
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await card(page, "beans").getByRole("button", { name: "Take it off the list" }).click();
+    await card(page, "beans").getByRole("button", { name: "Remove from the list" }).click();
     await expect(card(page, "beans")).toHaveCount(0);
     expect(list().repositories).toEqual([]);
     await app.close();
@@ -422,7 +428,7 @@ test.describe("a repository fetched from its link", () => {
     await expect(commits.first()).toContainText("The first bed");
     await expect(commits.first()).toContainText("to push");
     await expect(commits.last()).not.toContainText("to push");
-    const reads = notes.getByRole("region", { name: "An AI starting here reads" });
+    const reads = notes.getByRole("region", { name: "What an AI reads when it starts here" });
     await expect(reads.getByRole("listitem")).toHaveText([
       /My home's rules.*Claude/,
       /AGENTS\.md.*not Claude/,
@@ -438,8 +444,10 @@ test.describe("a repository fetched from its link", () => {
     await app.evaluate(({ shell }) => {
       const opened: string[] = [];
       Object.assign(globalThis, { opened });
+      shell.showItemInFolder = (at: string) => void opened.push(at);
+      // never: a Mac would start a folder whose name ends in .app
       shell.openPath = async (at: string) => {
-        opened.push(at);
+        opened.push(`started: ${at}`);
         return "";
       };
       shell.openExternal = async (url: string) => void opened.push(url);
@@ -456,15 +464,15 @@ test.describe("a repository fetched from its link", () => {
     // New on GitHub, and one of its files in the way here: said, the file as it was.
     github.git(repository, "push", "-q", "origin", "main");
     github.goOn("garden/notes", { "beds.md": "Three.\n" });
-    await notes.getByRole("button", { name: "Get the newest" }).click();
-    await expect(notes.getByRole("status")).toContainText("would be written over");
+    await notes.getByRole("button", { name: "Get the latest" }).click();
+    await expect(notes.getByRole("status")).toContainText("would overwrite files you changed here");
     await expect(notes).toContainText("1 new there");
     await expect(notes).toContainText("Ahead of this computer");
     expect(readFileSync(path.join(repository, "beds.md"), "utf8")).toBe("One, and two.\n");
     // out of the way, it comes
     rmSync(path.join(repository, "a plan.md"));
     github.git(repository, "checkout", "-q", "--", "beds.md");
-    await notes.getByRole("button", { name: "Get the newest" }).click();
+    await notes.getByRole("button", { name: "Get the latest" }).click();
     await expect(notes).toContainText("The same as here");
     await expect(notes.getByRole("status")).toHaveCount(0);
     await expect(commits).toHaveCount(3);
@@ -561,7 +569,7 @@ test.describe("a repository fetched from its link", () => {
     github.git(repository, "push", "-q", "origin", "main");
     await back();
     await expect(beans).toContainText("1 of 2 checks failed");
-    await expect(beans).toContainText("the newest did not get there");
+    await expect(beans).toContainText("the latest version didn't get there");
     await rail(page).getByRole("button", { name: "Deck" }).click();
     await expect(page.getByRole("article", { name: "GitHub" })).toContainText(
       "1 of 2 checks failed",
@@ -576,7 +584,7 @@ test.describe("a repository fetched from its link", () => {
     await expect(page.getByRole("button", { name: "Sign in to GitHub" })).toBeVisible();
     await expect(page.getByRole("button", { name: "+ New repository" })).toHaveCount(0);
     await add(page).click();
-    await expect(page.getByRole("note")).toContainText("Your repositories to choose from");
+    await expect(page.getByRole("note")).toContainText("MY.UX gets your repositories");
     await expect(page.getByRole("region", { name: "Mine" })).toHaveCount(0);
     await settled(page);
     await page.screenshot(picture("signed-out"));
@@ -603,11 +611,11 @@ test.describe("a repository fetched from its link", () => {
     await expect(itself).toContainText("garden/home");
     await expect(itself).toContainText("The same as here");
     await expect(itself).not.toContainText("on main");
-    await expect(itself.getByRole("button", { name: "Take it off the list" })).toHaveCount(0);
+    await expect(itself.getByRole("button", { name: "Remove from the list" })).toHaveCount(0);
 
     // Its link pasted: said, and nothing fetched.
     await paste(page, "https://github.com/garden/home");
-    await expect(page.getByRole("status")).toContainText("That is your home itself");
+    await expect(page.getByRole("status")).toContainText("That's your home itself");
     await page.getByRole("button", { name: "Cancel" }).click();
     expect(inGitHub()).toEqual([]);
 
@@ -626,7 +634,7 @@ test.describe("a repository fetched from its link", () => {
     ).toEqual(["home", "beans"]);
     await itself.getByRole("button", { name: "home", exact: true }).click();
     await expect(itself.getByRole("list", { name: "Not committed" })).toContainText("AGENTS.md");
-    const reads = itself.getByRole("region", { name: "An AI starting here reads" });
+    const reads = itself.getByRole("region", { name: "What an AI reads when it starts here" });
     await expect(reads.getByRole("listitem")).toHaveText([/^1CLAUDE\.md/, /^2AGENTS\.md/]);
     await settled(page);
     await page.screenshot(picture("home"));
@@ -663,13 +671,13 @@ test.describe("a repository fetched from its link", () => {
     await expect(mine.getByRole("heading")).toHaveText("Mine 33");
     await expect(mine.getByRole("listitem").first()).toContainText("private · Every seed there is");
     await expect(mine.getByRole("listitem").nth(2)).toContainText("the-firm/site");
-    await expect(mine.getByRole("listitem").nth(2)).toContainText("at rest");
+    await expect(mine.getByRole("listitem").nth(2)).toContainText("archived");
     await expect(forked.getByRole("listitem")).toHaveText([/^almanac.*from fields\/almanac/]);
     await settled(page);
     await page.screenshot(picture("choose"));
     // in the smallest window both kinds can still be reached
     await sized(app, 640, 400);
-    const last = forked.getByRole("button", { name: "Fetch almanac" });
+    const last = forked.getByRole("button", { name: "Download almanac" });
     // with the wheel, as a hand would: a script can move what a hand cannot
     await mine.getByRole("heading").hover();
     await expect
@@ -687,7 +695,7 @@ test.describe("a repository fetched from its link", () => {
     expect(list().repositories).toEqual([]);
 
     // Narrowed by words, of its name or of what it says of itself; one left over, Enter fetches it.
-    const go = page.getByRole("button", { name: "Fetch it", exact: true });
+    const go = page.getByRole("button", { name: "Download", exact: true });
     await link(page).fill("plan");
     await expect(mine.getByRole("heading")).toHaveText("Mine 30 of 33");
     await expect(go).toBeDisabled();
@@ -700,8 +708,8 @@ test.describe("a repository fetched from its link", () => {
     // Chosen by its button; what is here is known, and offered no more.
     await add(page).click();
     await expect(mine.getByRole("listitem").first()).toContainText("in your home");
-    await expect(mine.getByRole("button", { name: "Fetch seed-catalogue" })).toHaveCount(0);
-    await mine.getByRole("button", { name: "Fetch beans" }).click();
+    await expect(mine.getByRole("button", { name: "Download seed-catalogue" })).toHaveCount(0);
+    await mine.getByRole("button", { name: "Download beans" }).click();
     await expect(card(page, "beans")).toContainText("github/beans");
     expect(inGitHub()).toEqual(["beans", "seed-catalogue"]);
 
@@ -710,7 +718,7 @@ test.describe("a repository fetched from its link", () => {
     await link(page).fill("github.com/somebody/else");
     await expect(mine.getByRole("listitem")).toHaveCount(33);
     await go.click();
-    await expect(page.getByRole("status")).toContainText("no such repository");
+    await expect(page.getByRole("status")).toContainText("GitHub doesn't show this repository");
     await app.close();
   });
 
@@ -743,7 +751,7 @@ test.describe("a repository fetched from its link", () => {
     await expect(forked.nth(1)).toContainText("from orchard/seeds · 1 new there");
     // one GitHub cannot compare claims nothing
     await expect(forked.nth(2)).not.toContainText("new there");
-    await page.getByRole("button", { name: "Fetch beans" }).click();
+    await page.getByRole("button", { name: "Download beans" }).click();
 
     const beans = card(page, "beans");
     await expect(beans).toContainText("My copy");
@@ -769,7 +777,7 @@ test.describe("a repository fetched from its link", () => {
       Object.assign(globalThis, { opened });
       shell.openExternal = async (url: string) => void opened.push(url);
     });
-    for (const name of ["Open the original", "See what is new there"])
+    for (const name of ["Open the original", "See what's new there"])
       await beans.getByRole("button", { name }).click();
     await expect
       .poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened))
@@ -807,19 +815,21 @@ test.describe("a repository fetched from its link", () => {
     await sized(app, 1440, 960);
     await added(page);
     await add(page).click();
-    const followed = page.getByRole("region", { name: "Followed" });
-    await expect(followed.getByRole("heading")).toHaveText("Followed 2");
+    const followed = page.getByRole("region", { name: "Starred" });
+    await expect(followed.getByRole("heading")).toHaveText("Starred 2");
     await expect(followed.getByRole("listitem").first()).toContainText(
       "orchard/beans · 2.4 · Bed by bed",
     );
     // one after the other, the panel stays; and Enter does the same with the one left over
     const put = (name: string) =>
-      followed.getByRole("button", { name: `Put ${name} on the page`, exact: true });
+      followed.getByRole("button", { name: `Add ${name} without files`, exact: true });
     await put("beans").click();
     await expect(put("beans")).toHaveCount(0);
     await expect(followed.getByRole("listitem").first()).toContainText("on the page");
     await link(page).fill("moss");
-    await expect(page.getByRole("button", { name: "Put on the page", exact: true })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Add without files", exact: true })).toHaveCount(
+      1,
+    );
     await link(page).press("Enter");
     await expect(put("moss")).toHaveCount(0);
     await expect(followed.getByRole("listitem")).toContainText("on the page");
@@ -863,12 +873,12 @@ test.describe("a repository fetched from its link", () => {
       .click();
 
     // Fetched, it is a repository with files; the other goes, and nothing with it.
-    await beans.getByRole("button", { name: "Fetch it" }).click();
+    await beans.getByRole("button", { name: "Download" }).click();
     await expect(beans).toContainText("github/beans");
     await expect(beans).not.toContainText("followed");
     const moss = card(page, "moss");
     await moss.getByRole("button", { name: "moss", exact: true }).click();
-    await moss.getByRole("button", { name: "Take it off the page" }).click();
+    await moss.getByRole("button", { name: "Remove from the page" }).click();
     await expect(moss).toHaveCount(0);
     expect(inGitHub()).toEqual(["beans"]);
     expect(list().repositories).toEqual([
@@ -889,9 +899,9 @@ test.describe("a repository fetched from its link", () => {
     await added(page);
     await late(app, "myux:github:follow");
     await add(page).click();
-    const followed = page.getByRole("region", { name: "Followed" });
+    const followed = page.getByRole("region", { name: "Starred" });
     const put = (name: string) =>
-      followed.getByRole("button", { name: `Put ${name} on the page`, exact: true });
+      followed.getByRole("button", { name: `Add ${name} without files`, exact: true });
     await put("beans").click();
     await link(page).fill("moss");
     await link(page).press("Enter");
@@ -926,9 +936,13 @@ test.describe("a repository fetched from its link", () => {
     await sized(app, 1440, 900);
     await added(page);
     const signIn = page.getByRole("button", { name: "Sign in to GitHub" });
+    // a link GitHub does not show: why it says so leads to signing in, and that opens in its place
+    await paste(page, "garden/nowhere");
+    await expect(page.getByRole("status")).toContainText("GitHub doesn't show this repository");
     await signIn.click();
+    await expect(link(page)).toHaveCount(0);
     const panel = page.getByRole("region", { name: "Sign in to GitHub" });
-    await expect(panel).toContainText("MY.UX sees no password.");
+    await expect(panel).toContainText("MY.UX never sees your password.");
     await panel.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(panel.getByRole("status", { name: "The one-time code" })).toHaveText("AB12-CD34");
     await settled(page);
@@ -937,7 +951,7 @@ test.describe("a repository fetched from its link", () => {
     await panel.getByRole("button", { name: "Copy the code and open GitHub" }).click();
     await expect.poll(opened).toEqual(["AB12-CD34", "https://github.com/login/device"]);
     says("turned-down");
-    await expect(panel).toContainText("the sign-in was turned down");
+    await expect(panel).toContainText("The sign-in was turned down");
     rmSync(path.join(github.answers, "turned-down"));
     // begun again, given up: nobody waits any more
     await panel.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -963,8 +977,8 @@ test.describe("a repository fetched from its link", () => {
     // And out again: asked first, with what else is signed out by it.
     await page.getByRole("button", { name: "Sign out" }).click();
     const sure = page.getByRole("alertdialog", { name: "Sign out" });
-    await expect(sure).toContainText("a terminal on this computer are signed out too");
-    await sure.getByRole("button", { name: "Stay" }).click();
+    await expect(sure).toContainText("This also signs out git and the terminal on this computer.");
+    await sure.getByRole("button", { name: "Stay signed in" }).click();
     await expect(page.getByText("Signed in as garden")).toBeVisible();
     await page.getByRole("button", { name: "Sign out" }).click();
     await sure.getByRole("button", { name: "Sign out" }).click();
@@ -987,9 +1001,9 @@ test.describe("a repository fetched from its link", () => {
     await expect(go).toBeDisabled();
     await its.fill("Winter plan");
     await form.getByRole("textbox", { name: "What it is, in a sentence" }).fill("What to do");
-    await expect(page.getByText("Goes to garden/Winter-plan. Only you see it.")).toBeVisible();
+    await expect(page.getByText("Goes to garden/Winter-plan. Only you can see it.")).toBeVisible();
     await form.getByRole("button", { name: "Public" }).click();
-    await expect(page.getByText("Everybody can see it, and copy it.")).toBeVisible();
+    await expect(page.getByText("Everybody can see it and copy it.")).toBeVisible();
     await form.getByRole("button", { name: "Private" }).click();
     await settled(page);
     await page.screenshot(picture("new"));
@@ -1023,7 +1037,7 @@ test.describe("a repository fetched from its link", () => {
     await make.click();
     await its.fill("my-site");
     await go.click();
-    await expect(page.getByRole("status")).toContainText("a repository of that name");
+    await expect(page.getByRole("status")).toContainText("a repository with that name");
     await expect(its).toHaveValue("my-site");
     await form.getByRole("button", { name: "Cancel" }).click();
 
@@ -1032,7 +1046,7 @@ test.describe("a repository fetched from its link", () => {
     const tray = site.getByRole("form", { name: "Commit" });
     await tray.getByRole("textbox", { name: "What you did, in a sentence" }).fill("My site");
     await tray.getByRole("button", { name: "Commit 1 file" }).click();
-    await expect(tray).toContainText("does not know yet whose commits these are");
+    await expect(tray).toContainText("doesn't know yet who you are");
     await tray.getByRole("button", { name: "Use my name from GitHub" }).click();
     await expect(site).toContainText("1 to push");
     expect(github.git(path.join(home, "github", "my-site"), "log", "--format=%an <%ae>")).toBe(

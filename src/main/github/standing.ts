@@ -15,6 +15,7 @@ import { gitHere } from "../programs/git";
 import { inTurn } from "../programs/programs";
 import { NotFetched, whyNot } from "./fetching";
 import { type Meant, repositoryAt } from "./repository";
+import { changesOf } from "./waiting";
 
 // HOW A REPOSITORY STANDS — what waits in it to be committed and to be pushed, what waits for it on
 // GitHub — and what is in it: its last commits, what an AI reads that starts there, its README.
@@ -22,25 +23,20 @@ import { type Meant, repositoryAt } from "./repository";
 // branch stands. One request alone changes files: to get the newest, and only where nothing of
 // the person's own is in the way.
 
-/** What `git status --porcelain=v2 --branch -z` says. */
+/** What `git status --porcelain=v2 --branch -z --no-renames` says: where it stands, and the files a commit could take, counted as the tray counts them. */
 export function statusOf(said: string) {
-  const now = { born: false, branch: "", upstream: "", changed: 0, files: [] as string[] };
-  const parts = said.split("\0");
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i] ?? "";
+  const now = { on: "", branch: "", upstream: "" };
+  // a file both sides changed waits to be settled: no commit takes it yet, and it waits all the same
+  const unsettled: string[] = [];
+  for (const part of said.split("\0")) {
     const head = /^# branch\.(\S+) (.*)$/s.exec(part);
-    if (head?.[1] === "oid") now.born = head[2] !== "(initial)";
+    if (head?.[1] === "oid" && head[2] !== "(initial)") now.on = head[2] ?? "";
     if (head?.[1] === "head" && head[2] !== "(detached)") now.branch = head[2] ?? "";
     if (head?.[1] === "upstream") now.upstream = head[2] ?? "";
-    // a file, after its state: so many words before its name, by its kind
-    const words = { "1": 8, "2": 9, u: 10, "?": 1 }[part[0] ?? ""];
-    if (!words || part[1] !== " ") continue;
-    now.changed++;
-    if (now.files.length < 6) now.files.push(part.split(" ").slice(words).join(" "));
-    // one renamed names the place it left as well
-    if (part[0] === "2") i++;
+    if (part.startsWith("u ")) unsettled.push(part.split(" ").slice(10).join(" "));
   }
-  return now;
+  const files = [...unsettled, ...changesOf(said).files.flatMap((f) => (f.itsOwn ? [] : [f.path]))];
+  return { ...now, changed: files.length, files: files.slice(0, 6) };
 }
 
 /** The commits asked for by git's log, a line each, and read. */
@@ -128,33 +124,39 @@ export function keepStanding(findGit = gitHere) {
       "--porcelain=v2",
       "--branch",
       "-z",
+      "--no-renames",
       "--untracked-files=all",
     );
     if (words === null) throw new NotFetched("git");
     const now = statusOf(words);
     const [first, toPush] = await Promise.all([
       answer("symbolic-ref", "--short", "refs/remotes/origin/HEAD"),
-      now.born ? count("HEAD", "--branches", "--not", "--remotes=origin") : 0,
+      now.on ? count("HEAD", "--branches", "--not", "--remotes=origin") : 0,
     ]);
     // a repository made here and pushed does not know which branch GitHub shows first: the usual one
     const usual = /^(?:main|master)$/.test(now.branch) ? now.branch : "";
     return { ...now, first: first?.trim().replace(/^origin\//, "") || usual, toPush };
   }
 
-  async function overThere({ folder, count, answer }: Meant): Promise<OverThere | null> {
+  async function overThere(
+    { folder, count, answer }: Meant,
+    on: string,
+  ): Promise<OverThere | null> {
     const last = said.get(folder);
     if (!last || "why" in last) return last ?? null;
     const { at, id } = last;
-    if (!id) return { at, fresh: 0 };
+    if (!id || id === on) return { at, fresh: 0 };
     // a commit this computer has not got: there is something new, and nobody can say how much
     const known = await answer("cat-file", "-e", `${id}^{commit}`);
     return { at, fresh: known === null ? null : await count(id, "--not", "HEAD") };
   }
 
   async function stand(repository: Meant): Promise<Standing> {
-    const [now, there] = await Promise.all([look(repository), overThere(repository)]);
+    const now = await look(repository);
+    const there = await overThere(repository, now.on);
     return {
       branch: now.branch && now.branch !== now.first ? now.branch : null,
+      last: now.on || null,
       toCommit: now.changed,
       files: now.files,
       toPush: now.toPush,
@@ -200,7 +202,11 @@ export function keepStanding(findGit = gitHere) {
     // on a branch GitHub does not know there is nothing to get into the folder
     if (!upstream) return;
     // not stopped any more: what it writes into the folder is whole
-    const done = await repository.ask(["merge", "--ff-only", "--no-autostash", "@{upstream}"]);
+    const done = await repository.ask([
+      ...["merge", "--ff-only", "--no-autostash"],
+      // a file git leaves out is the person's own all the same: one of that name from GitHub does not write over it
+      ...["--no-overwrite-ignore", "@{upstream}"],
+    ]);
     if (done.code === 0) return;
     if (/would be overwritten|not uptodate|local changes/i.test(done.said))
       throw new NotFetched("in-the-way");
@@ -211,9 +217,9 @@ export function keepStanding(findGit = gitHere) {
 
   async function commitsOf({ answer, count }: Meant): Promise<Pick<Inside, "commits" | "count">> {
     const [log, all, waiting] = await Promise.all([
-      answer(...LOG, "--max-count=6"),
+      answer(...LOG, "--max-count=6", "HEAD", "--"),
       count("HEAD"),
-      answer("rev-list", "--max-count=1000", "HEAD", "--not", "--remotes=origin"),
+      answer("rev-list", "--max-count=1000", "HEAD", "--not", "--remotes=origin", "--"),
     ]);
     const waits = new Set(waiting?.split("\n"));
     return { commits: commitsFrom(log ?? "", (id) => waits.has(id)), count: all };

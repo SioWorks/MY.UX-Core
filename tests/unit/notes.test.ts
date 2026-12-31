@@ -1,10 +1,12 @@
 import {
+  chmodSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -12,18 +14,20 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Refused } from "../../src/main/disk/guard";
+import { pointedFrom } from "../../src/main/notes/measure";
 import {
   allNotes,
   listBrains,
   listNotes,
   makeBrain,
-  pointedFrom,
   readNote,
   saveNote,
   searchNotes,
 } from "../../src/main/notes/notes";
 
 let home: string;
+/** Rights are kept so on macOS and Linux alone, and hold nobody who may do everything. */
+const noRights = process.platform === "win32" || process.getuid?.() === 0;
 
 beforeEach(() => {
   home = mkdtempSync(path.join(tmpdir(), "my-ux-notes-"));
@@ -59,6 +63,23 @@ describe("listing", () => {
     // A note carries when it last changed; a folder does not.
     for (const entry of listed) {
       expect(typeof entry.changed).toBe(entry.kind === "note" ? "number" : "undefined");
+    }
+  });
+
+  it.skipIf(noRights)("a folder that may not be read takes nothing from the others", async () => {
+    mkdirSync(path.join(home, "brains", "Closed"));
+    const closed = [path.join(home, "brains", "One", "Inner"), path.join(home, "brains", "Closed")];
+    for (const folder of closed) chmodSync(folder, 0);
+    try {
+      expect((await listNotes(home, "One")).map((e) => e.path)).toEqual([
+        "brains/One/Inner",
+        "brains/One/today.md",
+      ]);
+      expect(await allNotes(home)).toEqual(["brains/One/today.md"]);
+      // asked for itself, a brain that may not be read says so
+      expect(await reasonOf(() => listNotes(home, "Closed"))).toContain("EACCES");
+    } finally {
+      for (const folder of closed) chmodSync(folder, 0o755);
     }
   });
 });
@@ -136,6 +157,16 @@ describe("saving", () => {
     expect(readdirSync(path.dirname(file)).filter((n) => n.includes("myux-tmp"))).toEqual([]);
   });
 
+  it.skipIf(process.platform === "win32")("keeps who may read a note, and write it", async () => {
+    const file = path.join(home, "brains", "One", "today.md");
+    for (const mode of [0o600, 0o664]) {
+      chmodSync(file, mode);
+      const { version } = await readNote(home, "brains/One/today.md");
+      await saveNote(home, "brains/One/today.md", `saved ${mode}`, version);
+      expect(statSync(file).mode & 0o777).toBe(mode);
+    }
+  });
+
   it("keeps the mark some programs put before the first letter", async () => {
     const file = path.join(home, "brains", "One", "bom.md");
     writeFileSync(file, "\ufeffone\n");
@@ -211,6 +242,16 @@ describe("searching, and what points where", () => {
       ["brains/Two/other.md", 1],
     ]);
     expect(await searchNotes(home, "x")).toEqual([]);
+  });
+
+  it("finds a letter such as ä however it is written, on disk and in a text", async () => {
+    // as macOS's own programs name a file: the letter, and its dots after it
+    writeFileSync(path.join(home, "brains", "Two", "Ga\u0308rten.md"), "Die Ba\u0308ume\n");
+    const found = async (words: string) =>
+      (await searchNotes(home, words)).map((h) => [path.basename(h.path).length, h.line]);
+    expect(await found("g\u00e4rten")).toEqual([[10, 0]]);
+    expect(await found("ga\u0308rten")).toEqual([[10, 0]]);
+    expect(await found("B\u00c4UME")).toEqual([[10, 1]]);
   });
 
   it("finds every note that points at one, by path or by name", async () => {

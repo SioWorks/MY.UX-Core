@@ -7,10 +7,12 @@ import {
   type Line,
   type Place,
   piecesBetween,
+  type Room,
   useNewest,
   usePart,
 } from "@myux/kit";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { kept } from "./stood";
 import { size, some } from "./words";
 
 // A LOOK INSIDE: the files something changed in, and the lines of the one chosen — red goes, green
@@ -85,10 +87,13 @@ type Row = { line: Line; at: number; text: ReactNode };
 
 /** So much of the shorter line must stand in the other, or they are two lines and not one written anew. */
 const STILL_THE_SAME = 0.5;
+/** How much is compared word by word in one file: enough for a note's paragraphs, and never so long that the window stands still. A built script or a table of numbers has more, in lines nobody reads. */
+const MOST_COMPARED = 8_000_000;
 
-/** A line that went and the one that came in its place, the words marked that are other. */
-function apart(gone: string, come: string): [ReactNode, ReactNode] {
-  const pieces = piecesBetween(gone, come);
+/** A line that went and the one that came in its place, the words marked that are other, while there is `room` for it. */
+function apart(gone: string, come: string, room: Room): [ReactNode, ReactNode] {
+  if (room.left <= 0) return [gone, come];
+  const pieces = piecesBetween(gone, come, room);
   const stands = pieces.reduce((n, p) => n + (p.changed ? 0 : p.is.length), 0);
   if (stands < Math.min(gone.length, come.length) * STILL_THE_SAME) return [gone, come];
   const side = (of: "was" | "is") =>
@@ -97,7 +102,7 @@ function apart(gone: string, come: string): [ReactNode, ReactNode] {
 }
 
 /** The lines of a place, numbered as the file has them; what went stands before what came. */
-function rowsOf({ was, now, lines }: Place): Row[] {
+function rowsOf({ was, now, lines }: Place, room: Room): Row[] {
   const rows: Row[] = [];
   let before = was;
   let after = now;
@@ -107,7 +112,7 @@ function rowsOf({ was, now, lines }: Place): Row[] {
     // alike at all, and stay as they are; so with the next
     open.gone.forEach((g, i) => {
       const c = open.come[i];
-      if (c) [g.text, c.text] = apart(g.line.text, c.line.text);
+      if (c) [g.text, c.text] = apart(g.line.text, c.line.text, room);
     });
     open = { gone: [], come: [] };
   };
@@ -126,24 +131,24 @@ function rowsOf({ was, now, lines }: Place): Row[] {
 
 const SIGN: Record<Line["kind"], string> = { same: " ", new: "+", gone: "−" };
 
-function Text({ file, said }: { file: string; said: Extract<FileLines, { what: "text" }> }) {
-  const places = useMemo(
-    () =>
-      said.places.map((place, i) => {
-        const last = said.places[i - 1];
-        const from = last
-          ? last.now + last.lines.filter((l) => l.kind !== "gone").length
-          : Math.min(1, place.now);
-        return { rows: rowsOf(place), between: Math.max(0, place.now - from) };
-      }),
-    [said],
-  );
+/** The lines of a file, those written anew with the words marked that are other. */
+export function Text({ file, said }: { file: string; said: Extract<FileLines, { what: "text" }> }) {
+  const places = useMemo(() => {
+    const room = { left: MOST_COMPARED };
+    return said.places.map((place, i) => {
+      const last = said.places[i - 1];
+      const from = last
+        ? last.now + last.lines.filter((l) => l.kind !== "gone").length
+        : Math.min(1, place.now);
+      return { rows: rowsOf(place, room), between: Math.max(0, place.now - from) };
+    });
+  }, [said]);
   return (
     <ol className="github-lines" aria-label={`The lines of ${file}`}>
       {places.flatMap(({ rows, between }, i) => [
         between > 0 && (
           <li key={`${i} between`} className="github-between">
-            {some(between, "line", "lines")} the same
+            {some(between, "line", "lines")} unchanged
           </li>
         ),
         ...rows.map(({ line, at, text }, n) => (
@@ -193,7 +198,9 @@ export function Lines({
       proposed === undefined
         ? asked.lines(name, path, commit)
         : asked.proposedLines(name, proposed, path),
-    ).then((r) => r && setSaid({ of, lines: r.ok ? r.value : r.reason }));
+    ).then((r) => {
+      if (r) setSaid((was) => kept(was, { of, lines: r.ok ? r.value : r.reason }));
+    });
   }, [asked, name, path, commit, proposed, of, round, newest]);
   if (!file) return null;
   const lines = said?.of === of ? said.lines : null;
@@ -208,7 +215,7 @@ export function Lines({
       {typeof lines === "string" && <p role="note">{GITHUB_REFUSED[lines]}</p>}
       {lines && typeof lines !== "string" && lines.what !== "text" && (
         <p role="note">
-          {lines.what === "no-text" ? "Not a text" : "Too large to look through"}
+          {lines.what === "no-text" ? "Not a text file" : "Too large to show"}
           {lines.was !== null && `, ${size(lines.was)}${lines.now === null ? "" : " before"}`}
           {lines.now !== null && `, ${size(lines.now)}${lines.was === null ? "" : " now"}`}
         </p>
@@ -217,7 +224,7 @@ export function Lines({
         <Text file={file.path} said={lines} />
       )}
       {lines && typeof lines !== "string" && lines.what === "text" && !lines.places.length && (
-        <p role="note">{file.kind === "changed" ? "Its text is the same" : "An empty file"}</p>
+        <p role="note">{file.kind === "changed" ? "The text is the same" : "An empty file"}</p>
       )}
     </section>
   );
@@ -225,9 +232,9 @@ export function Lines({
 
 /** What becomes of a file that is undone, by its kind. */
 const UNDONE: Record<FileChange["kind"], string> = {
-  changed: "It goes back to the last commit. What stands there now goes into the bin.",
+  changed: "It goes back to the last commit. What's there now goes into the bin.",
   new: "It goes into the bin.",
-  gone: "It comes back, as the last commit has it.",
+  gone: "It comes back the way it was in the last commit.",
 };
 
 /** Undo, asked first: over the lines of the file it is about. */

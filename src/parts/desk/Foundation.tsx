@@ -90,7 +90,7 @@ export function Foundation({
         type="button"
         className="desk-always"
         aria-expanded={shown}
-        title="Read by an AI at the start of every session, in this order"
+        title="An AI reads these at the start of every session, in this order"
         onClick={onShown}
       >
         <span className="desk-always-name">Always read</span>
@@ -143,7 +143,7 @@ function Read({
   onForget: (file: FoundationFile) => void;
 }) {
   const coloured = useColoured();
-  const by = f.by && `brought in by ${fileName(f.by)}`;
+  const by = f.by && `pulled in by ${fileName(f.by)}`;
   const opens = f.inside && f.there && f.words !== null;
   const inner = (
     <>
@@ -155,7 +155,7 @@ function Read({
       ) : opens ? (
         <small className="desk-found-words">{f.words}</small>
       ) : (
-        <small className="desk-found-words needs">{f.there ? "not a note" : "not there"}</small>
+        <small className="desk-found-words needs">{f.there ? "not a note" : "missing"}</small>
       )}
       {by && <span className="mx-quiet">{by}</span>}
     </>
@@ -181,8 +181,8 @@ function Read({
             <button
               type="button"
               className="desk-found-forget"
-              aria-label={`Take ${fileName(f.path)} out of ${fileName(f.by)}`}
-              title={`Take its line out of ${fileName(f.by)}`}
+              aria-label={`Remove ${fileName(f.path)} from ${fileName(f.by)}`}
+              title={`Remove its line from ${fileName(f.by)}`}
               onClick={() => onForget(f)}
             >
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">

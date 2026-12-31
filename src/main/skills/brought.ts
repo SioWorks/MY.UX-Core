@@ -3,17 +3,18 @@ import path from "node:path";
 import type { Brought, Run } from "../../shared/skills";
 import { isSafeName, NOTE_LIMIT, textOf } from "../disk/guard";
 import { wordsIn } from "../notes/foundation";
-import { filesUnder, frontOf, frontValue } from "./skill";
+import { filesUnder, frontOf, frontValue, lineWordsOf } from "./skill";
 
 // WHAT A PLUGIN BRINGS BESIDE SKILLS AND CONNECTORS: the commands a person calls by their names, the
 // helpers an AI hands work to, and the programs it has run by itself, each with the moment it runs at.
 // Named from its own card and folders; nothing of it is ever started here.
 
-type Json = Record<string, unknown>;
-const isObject = (v: unknown): v is Json =>
+export type Json = Record<string, unknown>;
+export const isObject = (v: unknown): v is Json =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-const listOf = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isObject) : []);
-const textAt = (v: Json, key: string) => (typeof v[key] === "string" ? (v[key] as string) : "");
+export const listOf = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isObject) : []);
+export const textAt = (v: unknown, key: string) =>
+  isObject(v) && typeof v[key] === "string" ? (v[key] as string) : "";
 const texts = (v: unknown): string[] =>
   typeof v === "string"
     ? [v]
@@ -45,9 +46,11 @@ export async function broughtIn(folder: string, named: unknown, usual: string): 
         const full = path.join(folder, ...file.split("/"));
         if ((await stat(full)).size > NOTE_LIMIT) return null;
         const { front, body } = frontOf(textOf(await readFile(full)));
+        const line = frontValue(front, "description") ?? "";
         return {
           name: path.basename(file, ".md"),
-          line: frontValue(front, "description") ?? "",
+          line,
+          lineWords: lineWordsOf(front, line),
           words: wordsIn(body),
           file,
         };
@@ -61,6 +64,17 @@ export async function broughtIn(folder: string, named: unknown, usual: string): 
 
 /** The most that is told of what is run, where it is no file of the plugin's. */
 const MOST_SAID = 160;
+/**
+ * What is run, in one line and no longer than one reads: cut, it says so. Letters that show nothing are
+ * taken out, for some of them turn a line round, and it would read as another one.
+ */
+export function saidOf(run: string): string {
+  const line = run
+    .replace(/\s+/g, " ")
+    .replace(/[\p{Cc}\p{Cf}]/gu, "")
+    .trim();
+  return line.length > MOST_SAID ? `${line.slice(0, MOST_SAID - 1)}…` : line;
+}
 /** A file of the plugin's in what is run: `node "${CLAUDE_PLUGIN_ROOT}/hooks/start.mjs"`. */
 const OWN_FILE = /\$\{?CLAUDE_PLUGIN_ROOT\}?["']?[\\/]([^"'\s]+)/;
 
@@ -79,7 +93,7 @@ export function runsIn(hooks: unknown): Run[] {
         return {
           event,
           only: textAt(group, "matcher"),
-          calls: calls.replace(/\s+/g, " ").trim().slice(0, MOST_SAID),
+          calls: saidOf(calls),
           file: own ? insideOf(own) : null,
         };
       }),
@@ -92,7 +106,7 @@ export const watchersIn = (monitors: unknown): Run[] =>
   listOf(monitors).map((one) => ({
     event: "Monitor",
     only: "",
-    calls: textAt(one, "command").replace(/\s+/g, " ").trim().slice(0, MOST_SAID),
+    calls: saidOf(textAt(one, "command")),
     file: insideOf(OWN_FILE.exec(textAt(one, "command"))?.[1] ?? ""),
   }));
 

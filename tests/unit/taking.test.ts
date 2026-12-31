@@ -149,7 +149,7 @@ describe("asked through gh", () => {
     const taking = keep();
     for (const number of [7, 8, Number.NaN]) {
       for (const work of [
-        () => taking.takeIn(home, "beans", number),
+        () => taking.takeIn(home, "beans", number, HEAD),
         () => taking.turnDown(home, "beans", number, false),
         () => taking.lines(home, "beans", number, "README.md"),
         () => taking.page(home, "beans", number),
@@ -157,8 +157,13 @@ describe("asked through gh", () => {
         await expect(work(), String(number)).rejects.toMatchObject({ reason: "missing" });
       if (number === 7) await taking.proposals(home, "beans");
     }
+    // told of something added since, by whatever question, it is not the one the person was shown
+    for (const upTo of ["d".repeat(40), ""])
+      await expect(taking.takeIn(home, "beans", 7, upTo)).rejects.toMatchObject({
+        reason: "went-on",
+      });
     expect(asked).toEqual(["garden/beans"]);
-    await taking.takeIn(home, "beans", 7);
+    await taking.takeIn(home, "beans", 7, HEAD);
     // only one turned down here is taken back; and it still is when GitHub tells of it no more
     await expect(taking.turnDown(home, "beans", 7, true)).rejects.toMatchObject({
       reason: "missing",
@@ -178,7 +183,9 @@ describe("asked through gh", () => {
     await taking.proposals(home, "beans");
     expect(await taking.page(home, "beans", 7)).toBe("https://github.com/garden/beans/pull/7");
     said = () => ({ code: 1, said: "gh: Head branch was modified. (HTTP 409)" });
-    await expect(taking.takeIn(home, "beans", 7)).rejects.toMatchObject({ reason: "went-on" });
+    await expect(taking.takeIn(home, "beans", 7, HEAD)).rejects.toMatchObject({
+      reason: "went-on",
+    });
   });
 
   test("joined the way the repository allows", async () => {
@@ -189,7 +196,7 @@ describe("asked through gh", () => {
       answer = proposalsOf([{ number: 7, title: "" }], { ways: [...ways] });
       const taking = keep();
       await taking.proposals(home, "beans");
-      await taking.takeIn(home, "beans", 7);
+      await taking.takeIn(home, "beans", 7, HEAD);
       expect(asked.at(-1)).toContain(`merge_method=${how}`);
     }
   });

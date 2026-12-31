@@ -61,14 +61,14 @@ export function Followed({
           {about && <Known about={{ ...about, original: null }} />}
           <div className="github-do">
             <Button disabled={busy} onClick={onFetch}>
-              Fetch it
+              Download
             </Button>
             <Button onClick={() => show("repository")}>Open on GitHub</Button>
             {about && about.releases.length > 0 && (
               <Button onClick={() => show("release")}>Open the release</Button>
             )}
             {about?.live && <Button onClick={() => show("live")}>Open {about.live.name}</Button>}
-            <Button onClick={onForget}>Take it off the page</Button>
+            <Button onClick={onForget}>Remove from the page</Button>
           </div>
         </div>
       )}

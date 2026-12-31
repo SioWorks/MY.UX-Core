@@ -120,7 +120,7 @@ export async function unwriteModule(module: BrainModule, name: string): Promise<
     const changed = await change(
       file,
       (text) => withoutImport(text, file, rules),
-      `${name} taken out`,
+      `${name} removed`,
     );
     if (!changed.ok && changed.reason !== "missing") return changed;
   }

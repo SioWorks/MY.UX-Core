@@ -27,6 +27,7 @@ import type {
   Releases,
   Repositories,
   Sent,
+  Shown,
   SignedIn,
   Standing,
   TakenBack,
@@ -46,11 +47,19 @@ import type { Written, WrittenPlace } from "./written";
 export type HomeState =
   | { state: "none" }
   | { state: "missing"; path: string }
+  /** It is there, but its my.ux.json cannot be read: not whole, or with a conflict of git's in it. */
+  | { state: "unreadable"; path: string }
   /** `shown`: where it is, as a person reads it — `~/Documents/Mine`. */
   | { state: "ready"; path: string; name: string; shown: string };
 
 /** Why making or opening a home did not happen. */
-export type HomeRefusal = "canceled" | "not-empty" | "not-a-home" | "newer";
+export type HomeRefusal =
+  | "canceled"
+  | "not-empty"
+  | "not-a-home"
+  | "newer"
+  | "unreadable" // its my.ux.json is there and cannot be read
+  | "computer"; // the computer refused: no room, no right to write there
 
 export type HomeResult = { ok: true; home: HomeState } | { ok: false; reason: HomeRefusal };
 
@@ -67,6 +76,7 @@ export type Refusal =
   | "same-name" // differs from a neighbour only in capitals
   | "changed" // the note changed since it was read
   | "into-itself" // a folder moved into itself
+  | "unreadable" // the home's my.ux.json is there and cannot be read
   | "too-long" // a path longer than a path inside the home may be
   | "not-a-picture" // a file chosen as a picture that is none
   | "bin" // the computer did not take it into its bin
@@ -92,8 +102,8 @@ export type Measured = { path: string; words: number | null; lost: { line: numbe
 /** A place a search found: a note, and the line — 0 for its name. */
 export type Hit = { path: string; line: number; text: string };
 
-/** A note or folder moved or renamed: where it stands now, and the notes whose links were mended. */
-export type Moved = { path: string; links: number; notes: string[] };
+/** A note or folder moved or renamed: where it stands now, and the notes whose links were mended; `left`, those whose links could not be, and lead to the old place still. */
+export type Moved = { path: string; links: number; notes: string[]; left?: string[] };
 
 /** What a brain's folder holds, all of it: its notes, what MY.UX does not show, and the notes elsewhere that point into it. */
 export type BrainHolds = { notes: number; others: number; git: boolean; pointing: number };
@@ -157,7 +167,10 @@ export type Choices = {
   deck: DeckPiece[];
 };
 
-/** Something in the home's brains was made, changed or removed. */
+/** The file at the top of a home that marks it as one and holds the person's choices. */
+export const MARK = "my.ux.json";
+
+/** Something in the home's brains was made, changed or removed. Without a path, anything may have: the computer did not say what. */
 export type Change = { path: string; exists: boolean };
 
 export interface Bridge {
@@ -271,6 +284,8 @@ export interface Bridge {
     setDeck(pieces: DeckPiece[]): Promise<Result<Choices>>;
     /** A note renamed outside MY.UX and known again: its colours and its place go along, once it is gone from `from` and there at `to`. */
     follow(from: string, to: string): Promise<Result<Choices>>;
+    /** Tells the window that my.ux.json was written, by whomever: MY.UX, git with what another computer chose, a hand. Returns the way to stop. */
+    onChange(listener: () => void): () => void;
   };
   /** The AIs, asked with the person's own keys. A key goes in and never comes back out. */
   ai: {
@@ -305,10 +320,10 @@ export interface Bridge {
     can(connector: string): Promise<Result<Ability[]>>;
     /** Makes a skill with this name and line; answers with where its text stands. */
     make(name: string, line: string): Promise<Result<string>>;
-    /** Switches one of the person's own on or off for an AI: a shortcut in that AI's own folder, and nothing else there. */
-    switch(folder: string, ai: SkillAi, on: boolean): Promise<Result<Toolbox>>;
+    /** Switches one of the person's own on or off for an AI: a shortcut in that AI's own folder, and nothing else there. What came of it `look` tells, here and wherever something is switched. */
+    switch(folder: string, ai: SkillAi, on: boolean): Promise<Result<null>>;
     /** Has Claude's own program switch a plugin of this computer. */
-    plugin(id: string, on: boolean): Promise<Result<Toolbox>>;
+    plugin(id: string, on: boolean): Promise<Result<null>>;
     /** Opens the page of the Claude account where its connectors are switched, in the computer's own browser. */
     account(): Promise<null>;
     /** Searches the list of plugins Claude keeps on this computer; nobody is asked for it. */
@@ -322,19 +337,19 @@ export interface Bridge {
     /** A file that is new in what is looked at, as it was and as it is. */
     both(file: string): Promise<Result<{ was: string | null; now: string | null }>>;
     /** Stays with what is held: that newer state is not told of again. */
-    stay(box: string): Promise<Result<Toolbox>>;
+    stay(box: string): Promise<Result<null>>;
     /** How many wait on the list, and in how many something is new, as far as is known: for a count, GitHub is not asked. */
     waits(): Promise<Result<{ wanted: number; news: number }>>;
     /** Brings a skill home that lies loose in an AI's own folder: into `skills/`, a shortcut in its place, and the one that lay there into the computer's bin. */
-    bring(ai: SkillAi, folder: string): Promise<Result<Toolbox>>;
+    bring(ai: SkillAi, folder: string): Promise<Result<null>>;
     /** Makes a borrowed skill the person's own: a copy in `skills/`, and the borrowed one switched off. Answers with its folder. */
     own(box: string, part: string): Promise<Result<string>>;
     /** Switches a borrowed one on or off for an AI, by its shortcut. */
-    box(box: string, ai: SkillAi, on: boolean): Promise<Result<Toolbox>>;
+    box(box: string, ai: SkillAi, on: boolean): Promise<Result<null>>;
     /** Switches one part of a borrowed one on or off, within its folder. */
-    part(box: string, part: string, on: boolean): Promise<Result<Toolbox>>;
+    part(box: string, part: string, on: boolean): Promise<Result<null>>;
     /** Takes a borrowed one out of the home, into the computer's bin. */
-    throwOut(box: string): Promise<Result<Toolbox>>;
+    throwOut(box: string): Promise<Result<null>>;
     /** Opens what is looked at (null), or a borrowed one, on GitHub, at the state it was taken in. */
     onGitHub(box: string | null): Promise<null>;
   };
@@ -392,8 +407,8 @@ export interface Bridge {
     inCommit(name: string, id: string): Promise<GitHubResult<InCommit>>;
     /** What a push would take along, and where to. */
     outgoing(name: string): Promise<GitHubResult<ToPush>>;
-    /** Pushes what stands up to this commit, never by force. Held back as a commit is. */
-    push(name: string, upTo: string, seen?: string): Promise<GitHubResult<Sent>>;
+    /** Pushes what was shown, to the place and the branch that were shown, never by force. Held back as a commit is. */
+    push(name: string, shown: Shown, seen?: string): Promise<GitHubResult<Sent>>;
     /** Opens its folder in the computer's own file window. */
     showFolder(name: string): Promise<GitHubResult<null>>;
     /**
@@ -415,8 +430,8 @@ export interface Bridge {
     proposals(name: string): Promise<GitHubResult<Proposals>>;
     /** What one of them would change in a file, line by line. */
     proposedLines(name: string, number: number, file: string): Promise<GitHubResult<FileLines>>;
-    /** Takes one in on GitHub, as it was told and nothing added since; answers how the repository stands here then. */
-    takeIn(name: string, number: number): Promise<GitHubResult<Standing>>;
+    /** Takes one in on GitHub, up to the commit that was shown and nothing added since; answers how the repository stands here then. */
+    takeIn(name: string, number: number, upTo: string): Promise<GitHubResult<Standing>>;
     /** Turns one down; with `back`, takes that back. */
     turnDown(name: string, number: number, back?: boolean): Promise<GitHubResult<null>>;
     /** Opens its page on GitHub. */
@@ -455,7 +470,7 @@ export interface Bridge {
     /** Tells the window how they stand, at every step of one on its way. Returns the way to stop. */
     onChange(listener: (now: Repositories) => void): () => void;
   };
-  /** Tells the window of every change in the brains. Returns the way to stop. */
+  /** Tells the window of every change in the brains, and of one nobody can name: then everything is looked at anew. Returns the way to stop. */
   onChange(listener: (change: Change) => void): () => void;
 }
 
@@ -590,4 +605,5 @@ export const CHANNEL = {
   lookProfiles: "myux:look:profiles",
   lookPicture: "myux:look:picture",
   changed: "myux:changed",
+  choicesChanged: "myux:choices:changed",
 } as const;

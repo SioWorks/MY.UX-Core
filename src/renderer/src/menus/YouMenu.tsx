@@ -1,5 +1,5 @@
-import { Button, Heading, REFUSED } from "@myux/kit";
-import { useEffect, useState } from "react";
+import { Button, Heading, PICTURE_REFUSED } from "@myux/kit";
+import { useEffect, useRef, useState } from "react";
 import { MARK } from "../bar/TopBar";
 import { myux } from "../myux";
 
@@ -15,12 +15,15 @@ export function YouMenu({
 }: {
   /** Home-relative; null, MY.UX's own mark. */
   chosen: string | null;
-  onChoose: (picture: string | null) => void;
+  /** Answers with why it was refused, in words. */
+  onChoose: (picture: string | null) => Promise<string | null>;
 }) {
   const [kept, setKept] = useState<{ path: string; url: string }[]>([]);
   const [no, setNo] = useState<string | null>(null);
+  /** Every one there was at the last look: they are read again only for one that is new. */
+  const known = useRef<string[] | null>(null);
   useEffect(() => {
-    void chosen;
+    if (known.current && (chosen === null || known.current.includes(chosen))) return;
     let gone = false;
     void (async () => {
       const all = await myux.look.profiles();
@@ -31,18 +34,24 @@ export function YouMenu({
           return r.ok ? [{ path, url: r.value }] : [];
         }),
       );
-      if (!gone) setKept(read.flat());
+      if (gone) return;
+      known.current = all.value;
+      setKept(read.flat());
     })();
     return () => {
       gone = true;
     };
   }, [chosen]);
 
-  async function choose() {
+  async function choose(picture: string | null) {
+    setNo(null);
+    setNo(await onChoose(picture));
+  }
+  async function chooseNew() {
     setNo(null);
     const r = await myux.look.chooseProfile();
-    if (!r.ok) setNo(REFUSED[r.reason]);
-    else if (r.value) onChoose(r.value);
+    if (!r.ok) setNo(PICTURE_REFUSED[r.reason]);
+    else if (r.value) await choose(r.value);
   }
 
   const one = (path: string | null, name: string, url?: string) => (
@@ -53,14 +62,14 @@ export function YouMenu({
         className="mx-quiet"
         aria-label={name}
         checked={chosen === path}
-        onChange={() => onChoose(path)}
+        onChange={() => void choose(path)}
       />
       {url ? <img src={url} alt="" /> : MARK}
     </label>
   );
   return (
     <>
-      <Heading action={<Button onClick={() => void choose()}>Choose a picture…</Button>}>
+      <Heading action={<Button onClick={() => void chooseNew()}>Choose a picture…</Button>}>
         Your picture
       </Heading>
       <div className="shell-you-kept" role="radiogroup" aria-label="Your picture">
@@ -68,7 +77,7 @@ export function YouMenu({
         {kept.map(({ path, url }) => one(path, path.split("/").pop() ?? path, url))}
       </div>
       {no && (
-        <p className="shell-you-no" role="status">
+        <p className="shell-menu-no" role="status">
           {no}
         </p>
       )}

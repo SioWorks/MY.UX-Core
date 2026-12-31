@@ -27,8 +27,9 @@ export function repositoryAt(findGit = gitHere) {
       const { code, out } = await near(() => ask(args));
       return code === 0 ? out : null;
     };
+    /** How many commits. What is named is a commit, and no file: on some disks a folder called `head` would be taken for HEAD. */
     const count = async (...what: string[]) =>
-      Number((await answer("rev-list", "--count", ...what))?.trim() || 0);
+      Number((await answer("rev-list", "--count", ...what, "--"))?.trim() || 0);
     /** Asks GitHub, from outside the folder: Windows lets nobody move or throw away one a program stands in, and the answer may take long. */
     const askFar = (args: string[], asking: Asking) =>
       askGit(git, ["--git-dir", path.join(folder, ".git"), ...args], asking);

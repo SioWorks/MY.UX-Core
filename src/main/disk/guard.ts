@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { realpath } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Refusal } from "../../shared/bridge";
 
@@ -76,6 +76,13 @@ export async function within(home: string, relative: string): Promise<string> {
   if (!isInside(realHome, real)) throw new Refused("outside");
   return full;
 }
+
+/** Whether something stands at a full path; a shortcut counts for itself, wherever it leads. */
+export const isThere = (full: string): Promise<boolean> =>
+  lstat(full).then(
+    () => true,
+    () => false,
+  );
 
 /** The text of a note's bytes, or a refusal: UTF-8 only, no zero byte, not too large. */
 export function textOf(bytes: Uint8Array): string {

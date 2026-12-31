@@ -18,9 +18,9 @@ import { WroteBar, WroteMark, wroteWords } from "./Wrote";
 // What an update changed in them is marked as in the person's own files, until it is seen.
 
 const WHAT: Record<string, string> = {
-  "README.md": "what it is, and how to start it",
-  "AGENTS.md": "the rules it is built by",
-  "CLAUDE.md": "leads Claude Code to AGENTS",
+  "README.md": "what it is and how to start it",
+  "AGENTS.md": "the rules it's built by",
+  "CLAUDE.md": "points Claude Code to AGENTS",
 };
 
 /** MY.UX's own files; read again when the window comes to the front. Null until first read. */
@@ -93,7 +93,7 @@ export function OwnList({
           );
         })}
       </section>
-      <p className="desk-own-said">Your AI does not read these when it works in your home.</p>
+      <p className="desk-own-said">Your AI doesn't read these when it works in your home.</p>
     </>
   );
 }

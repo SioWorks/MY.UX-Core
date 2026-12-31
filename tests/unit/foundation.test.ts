@@ -10,8 +10,9 @@ import {
   makeFoundation,
   readFoundation,
 } from "../../src/main/notes/foundation";
+import { pointedFrom } from "../../src/main/notes/measure";
 import { moveEntry } from "../../src/main/notes/moves";
-import { allNotes, pointedFrom } from "../../src/main/notes/notes";
+import { allNotes } from "../../src/main/notes/notes";
 
 let home: string;
 const at = (relative: string) => path.join(home, ...relative.split("/"));

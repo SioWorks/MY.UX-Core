@@ -58,11 +58,11 @@ A note is saved. Everything goes this way, and there is no other:
 4. **The guards,** `src/main/disk/guard.ts`, see that the path lies inside the home; `src/main/notes/notes.ts` that the file still says what the person read; `src/main/disk/swap.ts` puts the new one in its place, whole.
 5. **The answer** goes back the same way: done, or why not, in one word that `src/kit/words.ts` turns into a sentence.
 
-**A new request** is a line in each of these places: the list, the preload, the engine's file of its subject, the list in `tests/window/window.spec.ts` — and its row in `docs/the-bridge.md`.
+**A new request** is a line in each of these places: the list, the preload, the engine's file of its subject, its name in the list in `tests/window/window.spec.ts` — and its row in `docs/the-bridge.md`.
 
 ## Beside the code
 
-`palettes/` — the colours, one file for each palette. `tests/unit/` — the rules, checked without a window; `tests/window/` — the real window, pressed like a hand; `tests/parts/` — small parts made only to be checked with (`docs/the-check.md`). `scripts/` — the starter, a copy to work in, the notices of the libraries used.
+`palettes/` — the colours, one file for each palette. `tests/unit/` — the rules, checked without a window; `tests/window/` — the real window, pressed like a hand; `tests/parts/` — small parts made only to be checked with; `tests/github/`, `tests/skills/` — a made-up GitHub, and a made-up computer with Claude on it (`docs/the-check.md`). `scripts/` — the starter, a copy to work in, the notices of the libraries used.
 
 ## How it is checked
 

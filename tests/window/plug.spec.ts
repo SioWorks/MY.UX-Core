@@ -35,7 +35,22 @@ test("parts are found, shown, opened, switched off — and a part that breaks is
   // A part's page opens from the rail; a part that needs nothing is given no notes.
   const rail = page.getByRole("navigation", { name: "MY.UX" });
   await rail.getByRole("button", { name: "Example" }).click();
-  await expect(page.getByText("Example's page. Notes given: no.")).toBeVisible();
+  const shown = page.getByText("Example's page. Notes given: no.");
+  await expect(shown).toBeVisible();
+  // a menu that comes and goes over it is nothing to it: it is not drawn again; light or dark is
+  const drawn = () => shown.getAttribute("data-drawn");
+  const before = await drawn();
+  await page.getByRole("button", { name: "Look", exact: true }).click();
+  const look = page.getByRole("dialog", { name: "The look" });
+  await expect(look).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(look).toHaveCount(0);
+  expect(await drawn()).toBe(before);
+  const other =
+    (await page.locator("html").getAttribute("data-mode")) === "dark" ? "light" : "dark";
+  await page.emulateMedia({ colorScheme: other });
+  await expect.poll(drawn).not.toBe(before);
+  await page.emulateMedia({ colorScheme: null });
 
   // Switched off from its frame: gone at once, and written into my.ux.json once the engine has.
   await rail.getByRole("button", { name: "Deck" }).click();
@@ -47,7 +62,7 @@ test("parts are found, shown, opened, switched off — and a part that breaks is
   // The modules page: every part, its switch; the one that does not fit, and why.
   await rail.getByRole("button", { name: /^Modules/ }).click();
   const list = page.getByRole("region", { name: "Modules" });
-  await expect(list).toContainText("Old does not fit: it fits plug 0; this MY.UX offers plug 1");
+  await expect(list).toContainText("Old doesn't fit: it fits plug 0; this MY.UX offers plug 1");
   const partOf = async (name: string) => {
     await list.getByRole("button", { name }).click();
     return page.getByRole("checkbox", { name });

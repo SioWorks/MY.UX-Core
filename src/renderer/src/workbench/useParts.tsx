@@ -12,10 +12,10 @@ import type { useChoices } from "./useChoices";
 // THE PARTS THAT ARE ON, and what the shell hands each: its context, by its card and nothing more;
 // the part that shows a note when another asks; what the others add there.
 
-/** `id` on the modules page: the module it opens at. */
+/** `id` on the modules page: the module it opens at; `at` tells two asks for the same apart. */
 export type Where =
   | { to: "deck" }
-  | { to: "modules"; id?: string }
+  | { to: "modules"; id?: string; at?: number }
   /** `asked`: the place in the page, in the part's own words. */
   | { to: "part"; id: string; page: string; asked?: Asked };
 export type Fitting = Extract<Part, { fits: true }>;
@@ -69,7 +69,7 @@ function contextOf(
     },
     // asked by a module, the modules page opens at that one
     modules: MODULES
-      ? () => go({ to: "modules", id: part.definition.module && card.id })
+      ? () => go({ to: "modules", id: part.definition.module && card.id, at: Date.now() })
       : undefined,
     leave: () => go({ to: "deck" }),
     // a note shown in the part that shows notes: never offered to that part itself

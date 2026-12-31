@@ -233,6 +233,26 @@ describe("when GitHub is asked", () => {
     expect(asked).toHaveLength(2);
   });
 
+  test("sooner after something was done there: GitHub has not begun with it yet", async () => {
+    const github = keepAbout(here, ask);
+    await github.about(home, "beans");
+    // pushed: the new version is there, and nothing of its checks
+    answer.out = answerOf({});
+    const [pushed] = await Promise.all([
+      github.about(home, "beans", true),
+      github.about(home, "beans"),
+    ]);
+    expect(pushed.checks).toBeNull();
+    answer.out = answerOf({ overall: "FAILURE", checks: [] });
+    later(1);
+    expect((await github.about(home, "beans")).checks?.state).toBe("failed");
+    expect(asked).toHaveLength(3);
+    // that once, and then as seldom as ever
+    later(4);
+    await github.about(home, "beans");
+    expect(asked).toHaveLength(3);
+  });
+
   test("not at all without its program; a no is kept a minute, and then it is asked again", async () => {
     await expect(keepAbout(async () => null, ask).about(home, "beans")).rejects.toMatchObject({
       reason: "no-gh",

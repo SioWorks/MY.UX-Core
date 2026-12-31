@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { toldInLog } from "../../src/parts/logs/changed";
+import { firstInTurns, changedIn as inTurn, toldInLog } from "../../src/parts/logs/changed";
+import { parseLog } from "../../src/parts/logs/read";
 import { changedIn, likeness, tellChanges, toldLines } from "../../src/shared/changed";
 import { typedIn, wroteIn } from "../../src/shared/written";
+import { worked } from "./worked";
 
 // What changed outside since a note was last seen: told apart, line by line, where it stands now;
 // and in a log, told as a log is read.
@@ -95,9 +97,9 @@ describe("a note changed outside", () => {
   test("a very long text is held against another in a moment", () => {
     const was = Array.from({ length: 400 }, (_, i) => `line ${i} says ${i * 7}`).join("\n");
     const now = Array.from({ length: 400 }, (_, i) => `row ${i} tells ${i * 3}`).join("\n");
-    const from = performance.now();
+    const took = worked();
     expect(shown(was, now).length).toBeGreaterThan(0);
-    expect(performance.now() - from).toBeLessThan(3000);
+    expect(took()).toBeLessThan(3000);
   });
 });
 
@@ -141,6 +143,59 @@ describe("a log changed outside", () => {
       ["", ""],
     ]);
     expect(tellChanges(told(was, gone))).toEqual([{ kind: "deleted", words: "1 answer deleted" }]);
+  });
+
+  test("one written anew in other words is changed, though every line of it is new", () => {
+    const other = log([
+      ["Where?", "Under the old apple tree."],
+      ["And then?", ""],
+      ["", ""],
+    ]);
+    expect(tellChanges(told(was, other))).toEqual([{ kind: "changed", words: "1 answer changed" }]);
+  });
+
+  const empty = (from: number, to: number) => {
+    const slots = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+    return slots.map((n) => `\n## Prompt ${n}:\n\n### Answer ${n}:\n`).join("");
+  };
+
+  test("empty slots, added or taken out, say nothing", () => {
+    const longer = `${was}${empty(4, 13)}`;
+    expect(told(was, longer)).toEqual([]);
+    expect(told(longer, was)).toEqual([]);
+  });
+
+  test("a turn written where no slot stood yet: its prompt and its answer; taken out again, other lines", () => {
+    const longer = `${was}\n## Prompt ${4}:\nAnd now?\n\n### Answer ${4}:\nRest.\n${empty(5, 14)}`;
+    const both = told(was, longer);
+    expect(tellChanges(both)).toEqual([
+      { kind: "added", words: "1 prompt added" },
+      { kind: "added", words: "1 answer added" },
+    ]);
+    const lines = longer.split("\n");
+    expect(both.map((t) => lines[t.line - 1])).toEqual([`## Prompt ${4}:`, `### Answer ${4}:`]);
+    const gone = told(longer, was);
+    expect(tellChanges(gone)).toEqual([{ kind: "deleted", words: "2 other lines deleted" }]);
+    // it stood under an empty slot, which is as it was
+    for (const turn of parseLog(was).turns)
+      expect(inTurn(turn, gone)).toEqual({ prompt: undefined, answer: undefined });
+  });
+
+  test("the log opens at the first change in a turn, not at one over them", () => {
+    const now = log(
+      [
+        ["Where?", "By the wall.\n\nIt is warm there."],
+        ["And then?", "Water."],
+        ["", ""],
+      ],
+      "Beans and water",
+    );
+    const line = firstInTurns(parseLog(now).turns, told(was, now));
+    expect(now.split("\n")[(line ?? 0) - 1]).toBe(`### Answer ${2}:`);
+    const titled = was.replace("title: Beans", "title: Beans and water");
+    expect(told(was, titled)).toHaveLength(1);
+    expect(firstInTurns(parseLog(titled).turns, told(was, titled))).toBeNull();
+    expect(firstInTurns([], [])).toBeNull();
   });
 
   test("a whole turn and a new title: a prompt, an answer, and another line", () => {

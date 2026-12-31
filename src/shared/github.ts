@@ -99,6 +99,7 @@ export type GitHubRefusal =
   | "files" // this computer cannot hold some of its files' names
   | "stopped" // by the person
   | "list" // the list is not one this MY.UX can read
+  | "own-programs" // the folder's own git would start programs that came along with it, or leads out of it
   | "no-history" // the folder holds no git repository
   | "apart" // each side has commits the other does not
   | "in-the-way" // files changed here would be written over
@@ -161,6 +162,8 @@ export type OverThere = { at: number } & (
 export type Standing = {
   /** The branch it is on, where it is another than the one GitHub shows first; null otherwise. */
   branch: string | null;
+  /** The last commit there, by its number: another one, and something was done here, whether it waits or not. Null before the first. */
+  last: string | null;
   /** Files changed, new or gone since the last commit; the first of them, by name. */
   toCommit: number;
   files: string[];
@@ -412,6 +415,9 @@ export type ToPush = {
   /** The same as at a commit: checks of its own that MY.UX does not run. */
   checks: boolean;
 };
+
+/** What a push was shown to take along, and where to: it goes just so, or not at all. */
+export type Shown = Pick<ToPush, "to" | "branch" | "upTo">;
 
 /** Something that looks like a key or a password, in a line that is new; `shown` is only how it begins. */
 export type Find = { path: string; line: number | null; what: string; shown: string };

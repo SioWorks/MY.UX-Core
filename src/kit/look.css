@@ -236,6 +236,11 @@ body {
   background-color: var(--mx-card);
   outline: none;
 }
+/* a list has no cursor to show that the keys are on it */
+.mx-select:focus-visible {
+  outline: 2px solid var(--mx-accent-text);
+  outline-offset: 1px;
+}
 
 /* WHERE A TEXT IS WRITTEN, with Correct: the field, and what is drawn over it word for word — the
    marks, the drop, the gauge that measures both. They take the field's letters and edges from it. */

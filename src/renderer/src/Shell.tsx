@@ -17,6 +17,13 @@ export function Shell() {
     void myux.own.workshop().then(setWorkshop);
   }, []);
 
+  // its my.ux.json could not be read: written again, the home opens by itself
+  const waits = home?.state === "unreadable";
+  useEffect(() => {
+    if (!waits) return;
+    return myux.choices.onChange(() => void myux.home.current().then(setHome));
+  }, [waits]);
+
   useEffect(() => {
     const name = workshop ? "MY.UX Workshop" : "MY.UX";
     document.title = home?.state === "ready" ? `${name} — ${home.name}` : name;

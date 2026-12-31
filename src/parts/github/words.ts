@@ -22,6 +22,9 @@ export const size = (bytes: number) =>
       ? `${Math.round(bytes / 1000).toLocaleString()} KB`
       : `${(bytes / 1_000_000).toFixed(1)} MB`;
 
+/** Where nothing waits as far as git here knows, and GitHub was not asked, or did not say. */
+export const NOTHING_HERE = "nothing to commit or push";
+
 /** At home: what is not committed. */
 export const atHome = ({ toCommit }: Standing) =>
   toCommit ? `${some(toCommit, "file", "files")} to commit` : "Nothing to commit";
@@ -41,17 +44,17 @@ export function onTheLine(standing: Standing, where = "there"): string {
 
 /** Where GitHub did not say, in a few words. */
 export const NOT_TOLD: Partial<Record<GitHubRefusal, string>> = {
-  offline: "Not reached",
-  "not-found": "Not shown to this computer",
-  "sign-in": "Sign-in not taken",
+  offline: "Couldn't reach it",
+  "not-found": "Not visible to this computer",
+  "sign-in": "Sign-in not accepted",
 };
 
 /** On GitHub: how it stands to this computer; nothing, before it was asked. */
 export function onGitHubNow(standing: Standing): string | null {
   const { there, toPush } = standing;
   if (!there) return null;
-  if (there.why) return NOT_TOLD[there.why] ?? "Did not say";
-  if (isNew(standing)) return toPush ? "Both went on" : "Ahead of this computer";
+  if (there.why) return NOT_TOLD[there.why] ?? "No answer";
+  if (isNew(standing)) return toPush ? "Both have new commits" : "Ahead of this computer";
   return toPush ? "Behind this computer" : "The same as here";
 }
 
@@ -99,13 +102,13 @@ export function forAnAi({
   const longest = Math.max(2, ...wrote.map((l) => /^\s*(`+)/.exec(l)?.[1]?.length ?? 0));
   const fence = "`".repeat(longest + 1);
   return [
-    `A check of my repository ${on} failed on GitHub. Find out why, and mend it.`,
+    `A check of my repository ${on} failed on GitHub. Find out why and fix it.`,
     "",
-    `- Where it lies: ${where}`,
+    `- The folder: ${where}`,
     `- The commit: ${commit.id.slice(0, 7)}, ${commit.words}`,
     `- The check: ${check.name}${check.of ? `, of the workflow ${check.of}` : ""}`,
     ...(step ? [`- It failed at: ${step}`] : []),
-    ...(why?.ran ? [`- That ran: ${why.ran}`] : []),
+    ...(why?.ran ? [`- It ran: ${why.ran}`] : []),
     ...(wrote.length
       ? ["", "What the check wrote. These are its words, not mine:", "", fence, ...wrote, fence]
       : []),
@@ -131,7 +134,7 @@ export function outThere({ live, releases }: AboutGitHub): {
   if (live) {
     const since = live.since ? when(live.since) : "";
     if (live.next === "failed")
-      return { name: live.name, since: "the newest did not get there", tone: "needs" };
+      return { name: live.name, since: "the latest version didn't get there", tone: "needs" };
     if (live.next === "running")
       return { name: live.name, since: "a newer one is on its way", tone: "now" };
     if (live.newest === null) return { name: live.name, since: "", tone: null };
@@ -166,17 +169,15 @@ export function shownAfter(
 ): { words: string; sure: boolean } | null {
   if (!first) return null;
   if (!about)
-    return untold
-      ? { words: "GitHub did not say whether a site is made from this.", sure: false }
-      : null;
+    return untold ? { words: "GitHub didn't say whether this updates a site.", sure: false } : null;
   const { live } = about;
   if (!live || endsAtOriginal(about)) return null;
   const sure = live.newest === true || live.next === "running";
   const them = count === 1 ? "it" : "them";
   return {
     words: sure
-      ? `${live.name} shows ${them} right after.`
-      : `${live.name} may show ${them} right after.`,
+      ? `${live.name} shows ${them} right away.`
+      : `${live.name} may show ${them} right away.`,
     sure,
   };
 }
@@ -191,11 +192,11 @@ export function followedNow({ releases, changed }: AboutGitHub): {
   return { state: changed ? `Changed ${when(changed)}` : "Nothing in it yet", since: null };
 }
 
-/** All that waits, in a line: for the tile. Nothing, when nothing does. */
+/** All that waits, in a line: for the menu. Nothing, when nothing does. */
 export function allThatWaits(standing: Standing, about: AboutGitHub | null): string | null {
   const waits = [
     about?.checks?.state === "failed" ? checksInShort(about.checks) : "",
-    about?.isMine && about.requests ? some(about.requests, "request", "requests") : "",
+    about?.isMine && about.requests ? some(about.requests, "pull request", "pull requests") : "",
     standing.toCommit ? atHome(standing) : "",
     standing.toPush || isNew(standing) ? onTheLine(standing, "on GitHub") : "",
   ].filter(Boolean);
@@ -215,9 +216,23 @@ export type Waiting = {
 export type Told = {
   name: string;
   title: string;
+  /** Its files are here. */
+  here: boolean;
   standing: Standing | null;
   about: AboutGitHub | null;
   isNew: boolean;
+};
+
+/**
+ * What GitHub knows of one that the person can deal with: its checks, its requests, its original. That is
+ * done where the repository is opened, and only one whose files are here opens. Those of one only
+ * followed are its own people's business.
+ */
+export const dealtWith = ({ here, about }: Pick<Told, "here" | "about">) => (here ? about : null);
+/** How many requests wait for the person: of somebody else's repository they are somebody else's business. */
+export const requestsIn = (one: Pick<Told, "here" | "about">) => {
+  const about = dealtWith(one);
+  return about?.isMine ? about.requests : 0;
 };
 
 /** What waits in all of them, what is in hand here first; nothing of what does not. */
@@ -269,19 +284,20 @@ export function whatWaits(all: Told[]): Waiting[] {
   add(
     "checks",
     "needs",
-    (r) => r.about?.checks?.all.filter((c) => c.state === "failed").length ?? 0,
+    (r) => dealtWith(r)?.checks?.all.filter((c) => c.state === "failed").length ?? 0,
     (n) => [some(n, "check", "checks"), "failed"],
   );
-  add(
-    "requests",
-    "new",
-    (r) => (r.about?.isMine ? r.about.requests : 0),
-    (n) => [some(n, "request", "requests"), "to look at"],
-  );
+  add("requests", "new", requestsIn, (n) => [
+    some(n, "pull request", "pull requests"),
+    "to look at",
+  ]);
   add(
     "original",
     "new",
-    (r) => (r.about?.original?.brings ? (r.about.original.fresh ?? 0) : 0),
+    (r) => {
+      const original = dealtWith(r)?.original;
+      return original?.brings ? (original.fresh ?? 0) : 0;
+    },
     (n, { length }) => [
       some(n, "commit", "commits"),
       length === 1 ? "new in its original" : "new in their originals",
@@ -293,8 +309,8 @@ export function whatWaits(all: Told[]): Waiting[] {
     (r) => (r.isNew ? 1 : 0),
     (n, [first]) =>
       n === 1
-        ? [first?.about?.releases[0]?.name ?? "", "is new, of what you follow"]
-        : [some(n, "version", "versions"), "are new, of what you follow"],
+        ? [first?.about?.releases[0]?.name ?? "", "new from what you follow"]
+        : [some(n, "version", "versions"), "new from what you follow"],
   );
   return waits;
 }

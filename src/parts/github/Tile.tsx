@@ -292,7 +292,7 @@ function Lines({ size, all, of }: { size: TileSize; all: Each[]; of: string | un
           and {rest.length} more
           {rest.some((l) => l.waits.length) && (
             <span className="now">
-              something waits in {rest.filter((l) => l.waits.length).length} of them
+              something is waiting in {rest.filter((l) => l.waits.length).length} of them
             </span>
           )}
         </button>
@@ -302,7 +302,7 @@ function Lines({ size, all, of }: { size: TileSize; all: Each[]; of: string | un
           <Foot line={said} wait={wait} />
         ) : (
           // said only once it was looked at
-          <p className="github-deck-foot good">{isLookedAt(all) && "Nothing waits."}</p>
+          <p className="github-deck-foot good">{isLookedAt(all) && "Nothing is waiting."}</p>
         ))}
       {size === "l" && few && of === undefined && (
         <Button className="github-deck-add" onClick={() => open(undefined, "add")}>
@@ -312,6 +312,13 @@ function Lines({ size, all, of }: { size: TileSize; all: Each[]; of: string | un
     </div>
   );
 }
+
+/** The name of GitHub's stop for a screen reader, by what a press on it leads to. */
+const LEADS_TO = {
+  checks: "A check failed",
+  requests: "Pull requests to look at",
+  version: "A new version of what you follow",
+};
 
 /** One repository, or all of them as one, with what waits at each place and between. */
 function Small({ all, of }: { all: Each[]; of: string | undefined }) {
@@ -323,13 +330,12 @@ function Small({ all, of }: { all: Each[]; of: string | undefined }) {
   if (!one) return null;
   const alone = of !== undefined;
   /** The first of them where that waits. */
-  const go = (...what: Wait["what"][]) => {
-    for (const w of what) {
-      const line = lines.find((l) => waitOf(l, w));
-      if (line) return () => lead(line.name, w);
-    }
-    return undefined;
+  const go = (what: Wait["what"]) => {
+    const line = lines.find((l) => waitOf(l, what));
+    return line && (() => lead(line.name, what));
   };
+  /** What a press on GitHub's stop leads to, the most pressing first. */
+  const hub = (["checks", "requests", "version"] as const).find(go);
   const stop = (
     className: string,
     words: string,
@@ -372,8 +378,8 @@ function Small({ all, of }: { all: Each[]; of: string | undefined }) {
         </span>
         {stop(
           sum.failed ? "failed" : sum.requests ? "waits" : sum.passed ? "passed" : "",
-          sum.failed ? "A check failed" : "Requests to look at",
-          go("checks", "requests", "version"),
+          hub ? LEADS_TO[hub] : "",
+          hub && go(hub),
           sum.failed ? (
             <Mark d={BANG} />
           ) : sum.requests ? (
@@ -440,7 +446,7 @@ function Small({ all, of }: { all: Each[]; of: string | undefined }) {
         )}
         {sum.requests > 0 && (
           <span className="now">
-            {sum.requests} {sum.requests === 1 ? "request" : "requests"}
+            {sum.requests} {sum.requests === 1 ? "pull request" : "pull requests"}
           </span>
         )}
         {sum.versions > 0 && !alone && (

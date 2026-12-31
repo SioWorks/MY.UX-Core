@@ -141,11 +141,11 @@ test("one my AI put on the list, with what it found; taken; what is new in it re
   await expect(says).toContainText("24.03.2027, version 1.0.0");
   await expect(says).toContainText("Worth having for the old trees.");
   await expect(says).not.toContainText("Not worth it yet");
-  await expect(words(page)).toContainText("Nobody reviewed it");
+  await expect(words(page)).toContainText("nobody reviewed it.");
   await words(page).getByRole("button", { name: "Ask my AI" }).click();
   await expect(words(page)).toContainText("Copied, now paste it");
   expect(await copied(page)).toEqual([
-    `Look after ${LINK} and tell me whether I should take it. How you go about it stands in skills/care-for-my-skills/SKILL.md in my home.`,
+    `Look after ${LINK} and tell me whether I should take it. You'll find how to do it in skills/care-for-my-skills/SKILL.md in my home.`,
   ]);
   await settled(page);
   await page.screenshot(picture("waiting"));
@@ -182,11 +182,11 @@ test("one my AI put on the list, with what it found; taken; what is new in it re
       .replace("Water it.", "Water it.\n\nThen look at it every week."),
   });
   await refresh(page);
-  await expect(page.locator(".toolbox-news")).toContainText("something new in Nursery");
+  await expect(page.locator(".toolbox-news")).toContainText("something new on GitHub in Nursery");
   await expect(tab(page).locator(".mx-count")).toHaveText("1");
-  await press(list(page), "What is new");
+  await press(list(page), "What's new");
   await expect(inside(page).getByRole("region", { name: "New in 1.1.0" })).toContainText("changed");
-  await expect(inside(page).getByRole("region", { name: "The same" })).toContainText("prune");
+  await expect(inside(page).getByRole("region", { name: "Unchanged" })).toContainText("prune");
   await press(inside(page), "graft/SKILL.md");
   const lines = words(page).locator(".toolbox-diff > li:not(.toolbox-diff-gap)");
   await expect(lines.filter({ hasText: "before the buds" }).locator("del")).toHaveText("March");
@@ -198,9 +198,22 @@ test("one my AI put on the list, with what it found; taken; what is new in it re
   await settled(page);
   await page.screenshot(picture("new"));
 
+  // Where that can't be written down it is said, and nothing is taken for done.
+  const noted = readFileSync(at("parts/toolbox/borrowed.json"), "utf8");
+  write("parts/toolbox/borrowed.json", noted.replace('"format": 1', '"format": 2'));
+  await words(page).getByRole("button", { name: "Stay with 1.0.0" }).click();
+  await expect(words(page).getByRole("status")).toContainText("It changed on disk");
+  write("parts/toolbox/borrowed.json", noted);
+
   // Left: told of no more. The next one is told, and taken; what was off stays off.
-  await words(page).getByRole("button", { name: "Stay at 1.0.0" }).click();
+  await words(page).getByRole("button", { name: "Stay with 1.0.0" }).click();
   await expect(tab(page).locator(".mx-count")).toHaveCount(0);
+  // where another is added nothing of it stands either
+  await list(page).getByRole("button", { name: "+ Add a plugin" }).click();
+  await expect(page.getByRole("textbox", { name: "Paste its link" })).toBeVisible();
+  await expect(inside(page)).toHaveCount(0);
+  await list(page).getByRole("button", { name: "Add a plugin" }).click();
+  await press(list(page), "Nursery");
   await refresh(page);
   await expect(page.locator(".toolbox-news")).toContainText("Nothing new.");
   github.goOn("someone/nursery", {
@@ -209,7 +222,7 @@ test("one my AI put on the list, with what it found; taken; what is new in it re
   });
   await refresh(page);
   await words(page).getByRole("button", { name: "See what is new" }).click();
-  await expect(words(page)).toContainText("Another licence. It was MIT, now it is GPL.");
+  await expect(words(page)).toContainText("The licence changed. It was MIT, now it's GPL.");
   await words(page).getByRole("button", { name: "Ask my AI" }).click();
   expect((await copied(page)).at(-1)).toContain("Something is new in Nursery");
   await words(page).getByRole("button", { name: "Take 1.2.0" }).click();
@@ -255,11 +268,20 @@ test("one that lies loose in Claude's folder, brought home; and one made my own,
   await inside(page).getByRole("button", { name: "Take it" }).click();
   await expect(words(page)).toContainText("borrowed/nursery/skills/graft");
   await words(page).getByRole("button", { name: "Make it mine" }).click();
+  const sure = words(page).getByRole("alertdialog", { name: "Make graft mine" });
+  await expect(sure).toContainText("MY.UX copies it to skills/my-graft");
+  await sure.getByRole("button", { name: "Leave it as it is" }).click();
+  await expect(sure).toHaveCount(0);
+  expect(existsSync(at("skills/my-graft"))).toBe(false);
+  await words(page).getByRole("button", { name: "Make it mine" }).click();
+  await settled(page);
+  await page.screenshot(picture("sure"));
+  await sure.getByRole("button", { name: "Copy it" }).click();
   await expect(words(page)).toContainText("skills/my-graft");
   await expect(words(page).getByRole("button", { name: "Open in the Desk" })).toBeVisible();
   expect(readFileSync(at("skills/my-graft/SKILL.md"), "utf8")).toContain("name: my-graft");
   expect(readdirSync(claude()).sort()).toEqual(["hoe", "my-graft"]);
-  await expect(inside(page).getByRole("region", { name: "Began as" })).toContainText("Nursery");
+  await expect(inside(page).getByRole("region", { name: "Started as" })).toContainText("Nursery");
   await settled(page);
   await page.screenshot(picture("mine"));
 
@@ -267,10 +289,13 @@ test("one that lies loose in Claude's folder, brought home; and one made my own,
     "skills/graft/SKILL.md": NURSERY["skills/graft/SKILL.md"].replace("In March", "In May"),
   });
   await refresh(page);
-  await expect(inside(page).getByRole("region", { name: "Began as" })).toContainText("new");
+  await expect(inside(page).getByRole("region", { name: "Started as" })).toContainText("new");
   await press(inside(page), "Nursery");
   await press(inside(page), "graft/SKILL.md");
   await expect(words(page).locator(".toolbox-diff ins")).toHaveText("May");
+  // its number is the one I have: that tells neither which is mine nor which is the new one
+  await expect(words(page).getByRole("button", { name: "Keep what I have" })).toBeVisible();
+  await expect(words(page).getByRole("button", { name: "Take the new one" })).toBeVisible();
   // mine stays as it is
   expect(readFileSync(at("skills/my-graft/SKILL.md"), "utf8")).toContain("In March");
   await app.close();

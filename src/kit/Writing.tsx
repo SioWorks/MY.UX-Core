@@ -77,6 +77,9 @@ export function useWriting({
   const falling = useRef<Drop | null>(null);
   const now = useRef(value);
   now.current = value;
+  // an answer comes later than it was asked for: by then the page may lay the words into another text
+  const change = useRef(onChange);
+  change.current = onChange;
   const here = useRef(true);
   const area = () => box.current?.querySelector("textarea") ?? null;
 
@@ -128,7 +131,7 @@ export function useWriting({
       return setNo(r.why === "odd" && r.said ? `${words} It said: ${r.said}` : words);
     }
     if (now.current !== sent)
-      return setNo("You went on writing meanwhile, so nothing was changed. Press Correct again.");
+      return setNo("You kept writing, so nothing was changed. Click Correct again.");
     const stands = (words: string): Piece[] =>
       tokensIn(words).map((t) => ({ was: t, is: t, changed: false }));
     const pieces = [
@@ -144,7 +147,7 @@ export function useWriting({
       flushSync(() => {
         setSeen(next.text);
         setCorrected(next);
-        onChange(next.text);
+        change.current(next.text);
       }),
     );
     if (!falling.current) return;

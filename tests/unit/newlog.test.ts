@@ -46,6 +46,10 @@ describe("a series' letters and its next number", () => {
     expect(initials("LAB Log")).toBe("LAB");
     expect(initials("ÄÖ2")).toBe("ÄÖ2");
     expect(initials("Seeds and Tools")).toBe("S.A.T");
+    // "Log" alone is not counted, as the rules say
+    expect(initials("Garden Logs")).toBe("G.L");
+    // a letter and its sign written apart are one letter
+    expect(initials("U\u0308ber Nacht")).toBe("\u00dc.N");
     // letters and figures only: a sign before a word is none of its letters
     expect(initials("\u{1F331} Garden (new)")).toBe("G.N");
     expect(initials("")).toBe("");
@@ -79,8 +83,9 @@ describe("a series' letters and its next number", () => {
     expect(lettersRefused("BOOKS", taken)).toBeNull();
     expect(lettersRefused("My-Book.2", taken)).toBeNull();
     expect(lettersRefused("Ä", taken)).toBeNull();
+    expect(lettersRefused("\u092e\u0947", taken)).toBeNull();
     expect(lettersRefused("B", taken)).toBe(
-      "B already stands for the series Book. Choose other letters.",
+      "B is already taken by the series Book. Choose other letters.",
     );
     expect(lettersRefused("b", taken)).toContain("the series Book");
     expect(lettersRefused("g.n", taken)).toContain("the series Garden Notes");
@@ -108,6 +113,25 @@ describe("a series' letters and its next number", () => {
     expect(nextNumber("Book", [log("Book", null), log("Book", null)])).toBe(3);
     expect(nextNumber("Book", [])).toBe(1);
   });
+
+  test("a number whose log is gone and whose summary is there is not given again", () => {
+    const summaries = [
+      "Book.8 - Summary - 03.01.2027 -- The end.md",
+      "B.40 - Summary - 03.01.2027 -- Of other letters.md",
+      "Notes.md",
+    ];
+    expect(nextNumber("Book", [log("Book.7", 7)], summaries)).toBe(9);
+    expect(nextNumber("Book", [log("Book.12", 12)], summaries)).toBe(13);
+    const plan = planLog({
+      series: "brains/Sessions/Book",
+      logs: [log("Book.7", 7)],
+      summaries,
+      prompt: "Go on.",
+      model: "An AI",
+      day: new Date(2027, 0, 4),
+    });
+    expect(plan.session).toBe("Book.9");
+  });
 });
 
 describe("its name and its day", () => {
@@ -117,6 +141,13 @@ describe("its name and its day", () => {
       "One two three four five six",
     );
     expect(provisional("  ")).toBe("Untitled");
+  });
+
+  test("a word keeps the signs that belong to its letters", () => {
+    const hindi = "\u092e\u0947\u0930\u0940 \u0915\u093f\u0924\u093e\u092c";
+    expect(provisional(`${hindi}!`)).toBe(hindi);
+    // written apart, as names copied from a Mac are
+    expect(provisional("fu\u0308r u\u0308ber O\u0308l")).toBe("f\u00fcr \u00fcber \u00d6l");
   });
 
   test("never longer than a file's name can hold", () => {

@@ -31,33 +31,37 @@ function Line({ spoke, side, wide }: { spoke: Spoke; side: "in" | "out"; wide: n
 
 export function Dial({
   words,
+  numbers,
   at,
   onAt,
   onGo,
 }: {
   words: Words[];
+  /** The number of each slot's turn. */
+  numbers: readonly number[];
   /** The turn pointed at. */
   at: number | null;
   onAt: (n: number | null) => void;
   onGo?: (n: number) => void;
 }) {
-  const { spokes, wide } = useMemo(() => shapeOf(words), [words]);
+  const { spokes, wide } = useMemo(() => shapeOf(words, numbers), [words, numbers]);
   const sum = (side: 0 | 1) => words.reduce((n, w) => n + w[side], 0);
-  const [prompt, answer] = (at !== null && words[at - 1]) || [sum(0), sum(1)];
+  const [prompt, answer] = (at !== null && words[numbers.indexOf(at)]) || [sum(0), sum(1)];
   if (!sum(0) && !sum(1)) return null;
 
   /** The written turn under the pointer. */
   const under = (e: MouseEvent) => {
     const box = e.currentTarget.getBoundingClientRect();
-    const n = slotAt(
+    const slot = slotAt(
       ((e.clientX - box.left) / box.width) * SIDE - HALF,
       ((e.clientY - box.top) / box.height) * SIDE - HALF,
       words.length,
     );
-    const said = n !== null && words[n - 1];
-    return said && (said[0] || said[1]) ? n : null;
+    if (slot === null) return null;
+    const [asked, answered] = words[slot - 1] ?? [0, 0];
+    return asked || answered ? (numbers[slot - 1] ?? null) : null;
   };
-  const said = words.flatMap(([a, b], i) => (a || b ? [i + 1] : []));
+  const said = words.flatMap(([a, b], i) => (a || b ? [numbers[i] ?? i + 1] : []));
   const last = said.at(-1) ?? 1;
   const keys = (e: KeyboardEvent) => {
     const from = at === null ? said.length - 1 : said.indexOf(at);

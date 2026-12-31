@@ -176,6 +176,11 @@
 .toolbox-fact:first-child {
   border-top: 0;
 }
+/* a long command is broken, and pushes nothing out of the page */
+.toolbox-fact > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .toolbox-fact > .toolbox-svg {
   margin-top: 1px;
   color: var(--mx-dim);
@@ -220,7 +225,7 @@
   background: var(--mx-tint-needs);
 }
 .toolbox-sure > span {
-  flex: 1 1 260px;
+  flex: 1 1 100%;
   font: 400 14px / 1.45 var(--mx-face-text);
 }
 .toolbox-take > .mx-button:last-child {

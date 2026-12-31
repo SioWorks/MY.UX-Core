@@ -134,6 +134,13 @@ test("checked, shown and taken: MY.UX closes for its starter, and what was typed
     .getByRole("button", { name: /^Desk/ })
     .click();
   await expect(page.getByRole("textbox", { name: "The note" })).toHaveText("Beans, not saved");
+  // told once: another window says nothing by itself, and still has it in the menu
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Deck" })).toBeVisible();
+  await settled(page);
+  await expect(menu(page)).toHaveCount(0);
+  await name(page).click();
+  await expect(menu(page)).toContainText("The bar is one frame.");
   await app.close();
 });
 
@@ -143,12 +150,12 @@ test("what stands in the way is said, and nothing offered that cannot be done", 
   // an update that did not come to it: the old version says so by itself
   let { app, page } = await open({ MYUX_TOLD: '{"failed":"broken","wanted":"0.3.1"}' });
   await expect(menu(page).getByRole("status")).toHaveText(
-    "0.3.1 was not put in place. It could not be built.",
+    "0.3.1 wasn't installed. It couldn't be built.",
   );
   // GitHub out of reach
   github.now.answer = 503;
   await check(page).click();
-  await expect(menu(page).getByRole("status")).toContainText("GitHub did not answer.");
+  await expect(menu(page).getByRole("status")).toContainText("GitHub didn't answer.");
   github.now.answer = 0;
   await check(page).click();
   await expect(update(page)).toBeVisible();
@@ -170,6 +177,6 @@ test("what stands in the way is said, and nothing offered that cannot be done", 
   await check(page).click();
   await expect(menu(page).getByRole("status")).toContainText("downloaded without git");
   await expect(update(page)).toHaveCount(0);
-  await expect(menu(page).getByRole("button", { name: "Its page on GitHub" })).toBeVisible();
+  await expect(menu(page).getByRole("button", { name: "MY.UX on GitHub" })).toBeVisible();
   await app.close();
 });

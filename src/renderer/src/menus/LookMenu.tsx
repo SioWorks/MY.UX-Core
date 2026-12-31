@@ -1,5 +1,5 @@
 import { AUTO, type Look, type Mode, PALETTES, shownMode, tokensOf } from "@myux/kit";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 // THE LOOK'S MENU, at the top: light, dark, or as the computer is; the
 // colour — Auto, from the picture, or one of the five palettes; and the
@@ -33,7 +33,7 @@ const MODES: { mode: Mode; name: string; icon: ReactNode }[] = [
   },
   {
     mode: "system",
-    name: "As the computer",
+    name: "Same as the computer",
     icon: (
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="12" cy="12" r="8" {...stroke} />
@@ -54,8 +54,8 @@ export function LookSign({ look, hue }: { look: Look; hue: number | null }) {
   );
 }
 
-/** The picture behind as the window shows it: its data, and the colour Auto takes from it. */
-export type Pictured = { path: string; url: string; hue: number | null };
+/** The picture behind as the window shows it: its data, the same as a style names it — made once, for it is long — and the colour Auto takes from it. */
+export type Pictured = { path: string; url: string; behind: string; hue: number | null };
 
 export function LookMenu({
   look,
@@ -65,9 +65,15 @@ export function LookMenu({
 }: {
   look: Look;
   pictured: Pictured | null;
-  onLook: (change: Partial<Look>) => void;
-  onChoosePicture: () => void;
+  /** Both answer with why it was refused, in words. */
+  onLook: (change: Partial<Look>) => Promise<string | null>;
+  onChoosePicture: () => Promise<string | null>;
 }) {
+  const [no, setNo] = useState<string | null>(null);
+  const choose = (asked: Promise<string | null>) => {
+    setNo(null);
+    void asked.then(setNo);
+  };
   const mode = shownMode(look.mode);
   const shown = tokensOf(look, mode, pictured?.hue ?? null);
 
@@ -83,7 +89,7 @@ export function LookMenu({
                 name="mode"
                 className="mx-quiet"
                 checked={look.mode === m.mode}
-                onChange={() => onLook({ mode: m.mode })}
+                onChange={() => choose(onLook({ mode: m.mode }))}
               />
               {m.icon}
               {m.name}
@@ -94,13 +100,13 @@ export function LookMenu({
       <fieldset className="shell-drop-section">
         <legend>Colour</legend>
         <div className="shell-look-swatches">
-          <label className="shell-look-swatch auto" title="Auto — from the picture">
+          <label className="shell-look-swatch auto" title="Auto, from your picture">
             <input
               type="radio"
               name="palette"
               className="mx-quiet"
               checked={look.palette === AUTO}
-              onChange={() => onLook({ palette: AUTO })}
+              onChange={() => choose(onLook({ palette: AUTO }))}
             />
             <i />
             Auto
@@ -112,7 +118,7 @@ export function LookMenu({
                 name="palette"
                 className="mx-quiet"
                 checked={look.palette === p.id}
-                onChange={() => onLook({ palette: p.id })}
+                onChange={() => choose(onLook({ palette: p.id }))}
               />
               <i
                 style={{
@@ -132,21 +138,25 @@ export function LookMenu({
                 <span className="shell-look-chip" style={{ background: shown.accent2 }} />
               </>
             ) : (
-              "Auto needs a picture with colour; until then, Iris."
+              "Auto needs a picture with some colour in it. Until then you get Iris."
             )}
           </p>
         )}
       </fieldset>
       <fieldset className="shell-drop-section">
-        <legend>Picture behind</legend>
+        <legend>Background picture</legend>
         <div className="shell-look-picture">
           {pictured && <img src={pictured.url} alt="" />}
           <div className="shell-look-buttons">
-            <button type="button" className="mx-button" onClick={onChoosePicture}>
+            <button type="button" className="mx-button" onClick={() => choose(onChoosePicture())}>
               {pictured ? "Choose another…" : "Choose a picture…"}
             </button>
             {pictured && (
-              <button type="button" className="mx-button" onClick={() => onLook({ picture: null })}>
+              <button
+                type="button"
+                className="mx-button"
+                onClick={() => choose(onLook({ picture: null }))}
+              >
                 Remove
               </button>
             )}
@@ -162,7 +172,7 @@ export function LookMenu({
                 max={1}
                 step={0.01}
                 value={look.soft}
-                onChange={(e) => onLook({ soft: Number(e.target.value) })}
+                onChange={(e) => choose(onLook({ soft: Number(e.target.value) }))}
               />
               <small>{look.soft.toFixed(2).slice(1)}</small>
             </label>
@@ -174,13 +184,18 @@ export function LookMenu({
                 max={1}
                 step={0.01}
                 value={look.quiet}
-                onChange={(e) => onLook({ quiet: Number(e.target.value) })}
+                onChange={(e) => choose(onLook({ quiet: Number(e.target.value) }))}
               />
               <small>{look.quiet.toFixed(2).slice(1)}</small>
             </label>
           </>
         )}
       </fieldset>
+      {no && (
+        <p className="shell-menu-no" role="status">
+          {no}
+        </p>
+      )}
     </>
   );
 }

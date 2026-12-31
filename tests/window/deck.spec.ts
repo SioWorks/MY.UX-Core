@@ -109,7 +109,7 @@ test("the dial: every note a spoke, named when pointed at, opened when pressed",
 
   // back on the deck: the note open last, a press away
   await place(page, /^Deck/).click();
-  const last = tile(page).getByRole("button", { name: /^Last open/ });
+  const last = tile(page).getByRole("button", { name: /^Last opened/ });
   await expect(last).toContainText("Beans");
   await last.click();
   await expect(page.locator(".desk-where")).toContainText("120 words");
@@ -159,7 +159,7 @@ test("a brain opened wide; a note changed outside, told line by line; a link to 
   await expect(said(page)).toContainText("7notes");
 
   // the link that leads nowhere: named, and its line opened
-  const lost = tile(page).getByRole("button", { name: "1 link to nowhere" });
+  const lost = tile(page).getByRole("button", { name: "1 link that leads nowhere" });
   await lost.click();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText("Peas");
@@ -169,7 +169,7 @@ test("a brain opened wide; a note changed outside, told line by line; a link to 
   // what it leads to is made: none is lost any more
   writeFileSync(at("Garden", "The shed.md"), "Tools\n");
   await place(page, /^Deck/).click();
-  await expect(tile(page).getByRole("button", { name: /to nowhere/ })).toHaveCount(0);
+  await expect(tile(page).getByRole("button", { name: /nowhere/ })).toHaveCount(0);
 
   // what an AI always reads, and the way there
   const read = tile(page).getByRole("button", { name: /^Always read/ });
@@ -297,7 +297,9 @@ test("arranged with the mouse: out of the tray, moved, back into it; kept with t
   await carry(piece(page, "desk/Kitchen"), edge.cx, edge.cy);
   await expect(spare(page, /^Kitchen/)).toBeVisible();
   await page.mouse.up();
-  await piece(page, "example").getByRole("button", { name: "Take Example off" }).click();
+  await piece(page, "example")
+    .getByRole("button", { name: "Remove Example from the deck" })
+    .click();
   await expect.poll(() => standing(page)).toEqual(["desk:l", "desk/Garden:s"]);
   await expect(spare(page, /^Example/)).toBeVisible();
   await expect.poll(kept).toEqual([
@@ -365,7 +367,7 @@ test("three sizes, chosen while arranged and kept with the home", async () => {
   let { app, page } = await start();
   const size = (name: string) =>
     tile(page)
-      .getByRole("group", { name: "The size of Desk" })
+      .getByRole("group", { name: "Size of Desk" })
       .getByRole("button", { name, exact: true });
   const box = async () => {
     const b = await tile(page).boundingBox();

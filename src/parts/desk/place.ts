@@ -23,8 +23,35 @@ function write(key: string, value: unknown): void {
   }
 }
 
+/** The keys looked at already, since MY.UX opened. */
+const underKey = new Set<string>();
+/**
+ * What was kept under a home's name goes under the home's key, once: two homes of one name each keep
+ * their own. Gives the key it is kept under from now on.
+ */
+export function keptUnder(name: string, key: string): string {
+  if (underKey.has(key)) return key;
+  underKey.add(key);
+  try {
+    const had = localStorage.getItem(name);
+    if (had !== null && name !== key) {
+      localStorage.removeItem(name);
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, had);
+    }
+  } catch {
+    // no room for it on this computer: it begins anew
+  }
+  return key;
+}
+
 const opened = new Map<string, ReadonlySet<string>>();
 const hearing = new Set<() => void>();
+
+/** Where a brain's open folders are kept. */
+export const foldersKeyOf = (home: { name: string; key: string }, brain: string): string => {
+  const at = (of: string) => `myux.desk.folders:${of}:${brain}`;
+  return keptUnder(at(home.name), at(home.key));
+};
 
 /** The folders open in a brain, by the key they are kept under. */
 export function foldersOpen(key: string): ReadonlySet<string> {

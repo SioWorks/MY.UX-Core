@@ -33,8 +33,8 @@ export function HomeMenu({
       {asks ? (
         <>
           <p className="shell-home-ask">
-            MY.UX goes back to its start and forgets where this home is.{" "}
-            <strong>The folder and every file in it stay.</strong>
+            MY.UX goes back to the first screen and forgets where this home is.{" "}
+            <strong>The folder and all its files stay.</strong>
           </p>
           <div className="shell-home-answers">
             <Button

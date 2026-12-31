@@ -17,6 +17,7 @@ const AIR = 1.6;
 const THIN = 1.2;
 
 export type Spoke = {
+  /** Its turn's number. */
   n: number;
   /** Where it stands on the ring, in radians, 0 at three o'clock. */
   at: number;
@@ -28,7 +29,8 @@ export type Shape = { spokes: Spoke[]; wide: { out: number; in: number } };
 
 const turnOf = (slots: number) => (2 * Math.PI - GAP) / Math.max(1, slots);
 
-export function shapeOf(words: readonly Words[]): Shape {
+/** `numbers`: each slot's turn, where they are not simply counted on from 1 — a turn may be missing. */
+export function shapeOf(words: readonly Words[], numbers?: readonly number[]): Shape {
   const step = turnOf(words.length);
   // one scale for both sides, as large as either side has room for
   const longest = (side: 0 | 1) => Math.sqrt(Math.max(1, ...words.map((w) => w[side])));
@@ -43,7 +45,7 @@ export function shapeOf(words: readonly Words[]): Shape {
   return {
     wide,
     spokes: words.map(([prompt, answer], i) => ({
-      n: i + 1,
+      n: numbers?.[i] ?? i + 1,
       at: GAP / 2 + (i + 0.5) * step - Math.PI / 2,
       // never shorter than it is wide: a word is a dot, not nothing
       out: answer ? Math.max(wide.out, reach(answer)) : 0,

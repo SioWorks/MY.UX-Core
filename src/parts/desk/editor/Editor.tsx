@@ -5,7 +5,6 @@ import {
   type CompletionResult,
 } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { markdown } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { Annotation, Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
@@ -21,12 +20,14 @@ import {
   placeOf,
   resolve,
   type WrittenPlace,
+  wordsIn,
 } from "@myux/kit";
 import { type CSSProperties, useEffect, useRef } from "react";
 import { correctedIn, correctionsOf, leave } from "./corrected";
 import { wrap } from "./format";
-import { type LinkContext, linkContext, liveView } from "./live";
+import { type LinkContext, linkContext, liveView, noteLanguage } from "./live";
 import { marks, showMarks } from "./marks";
+import { replacing } from "./replaced";
 
 // THE EDITOR: CodeMirror, which keeps the text exactly as written — an AI and
 // git write the same files, and an editor that rewrote a note's marks would
@@ -70,6 +71,7 @@ const looks = HighlightStyle.define([
   { tag: [tags.heading4, tags.heading5, tags.heading6], fontWeight: "600", color: "var(--mx-ink)" },
   { tag: tags.strong, fontWeight: "600", color: "var(--mx-ink)" },
   { tag: tags.emphasis, fontStyle: "italic" },
+  { tag: tags.strikethrough, textDecoration: "line-through" },
   { tag: tags.link, color: "var(--mx-accent-text)" },
   { tag: tags.url, color: "var(--mx-faint)" },
   { tag: tags.monospace, fontFamily: "var(--mx-face-label)", color: "var(--mx-ink)" },
@@ -120,8 +122,6 @@ const asIn = (file: string, text: string) => {
   return windows > file.split("\n").length - 1 - windows ? text.replace(/\n/g, "\r\n") : text;
 };
 
-const words = (text: string) => text.match(/\S+/g)?.length ?? 0;
-
 export function Editor({
   text,
   onText,
@@ -151,6 +151,8 @@ export function Editor({
   // made once: text, mode and links reach it through the effects below
   useEffect(() => {
     if (!host.current) return;
+    /** The note's words, counted when they change and not wherever the cursor goes. */
+    let counted = wordsIn(text);
     const v = new EditorView({
       parent: host.current,
       state: EditorState.create({
@@ -176,7 +178,7 @@ export function Editor({
             ...defaultKeymap.filter((k) => k.key !== "Mod-[" && k.key !== "Mod-]"),
             ...historyKeymap,
           ]),
-          markdown(),
+          noteLanguage,
           syntaxHighlighting(looks),
           EditorView.lineWrapping,
           known.current.of(linkContext.of(context)),
@@ -200,10 +202,12 @@ export function Editor({
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !u.transactions.some((t) => t.annotation(fromFile)))
               handlers.current.onText(asIn(file.current, u.state.doc.toString()));
-            if (u.docChanged || u.selectionSet) {
-              const line = u.state.doc.lineAt(u.state.selection.main.head).number;
-              handlers.current.onCursor?.(line, words(u.state.doc.toString()));
-            }
+            if (u.docChanged) counted = wordsIn(u.state.doc.toString());
+            if (u.docChanged || u.selectionSet)
+              handlers.current.onCursor?.(
+                u.state.doc.lineAt(u.state.selection.main.head).number,
+                counted,
+              );
             if (u.docChanged || correctedIn(u.state) !== correctedIn(u.startState))
               handlers.current.onCorrected?.(correctedIn(u.state), u.docChanged);
           }),
@@ -211,7 +215,7 @@ export function Editor({
       }),
     });
     view.current = v;
-    handlers.current.onCursor?.(1, words(text));
+    handlers.current.onCursor?.(1, counted);
     handlers.current.onView?.(v);
     handlers.current.onCorrected?.(correctedIn(v.state), false);
     const disown = ownText(v.dom, {
@@ -263,10 +267,12 @@ export function Editor({
     v.dispatch({ effects: showMarks.of({ wrote, changed }) });
     if ((!wrote.length && !changed.length) || shownFirst.current || jump) return;
     shownFirst.current = true;
-    const text = v.state.doc.toString();
+    const shown = v.state.doc.toString();
+    // come while the note is open: the reader's place stands
+    if (shown !== flat(text)) return;
     const at = [
-      ...wrote.slice(0, 1).map((place) => (placeOf(linesOf(text), place) ?? -1) + 1),
-      ...changedIn(text, changed).map((place) => Math.max(1, place.line)),
+      ...wrote.slice(0, 1).map((place) => (placeOf(linesOf(shown), place) ?? -1) + 1),
+      ...changedIn(shown, changed).map((place) => Math.max(1, place.line)),
     ].filter((line) => line > 0);
     if (at.length)
       v.dispatch({
@@ -274,16 +280,15 @@ export function Editor({
       });
   }, [wrote, changed]);
 
-  // a text from outside — read from disk, taken in — replaces what is shown
+  // a text from outside — read from disk, taken in — is laid over what is shown, where it differs
   useEffect(() => {
     const v = view.current;
-    const insert = flat(text);
-    if (!v || v.state.doc.toString() === insert) return;
-    const head = Math.min(v.state.selection.main.head, insert.length);
+    if (!v) return;
+    const [shown, now] = [v.state.doc.toString(), flat(text)];
+    if (shown === now) return;
     v.dispatch({
       annotations: fromFile.of(true),
-      changes: { from: 0, to: v.state.doc.length, insert },
-      selection: { anchor: head },
+      changes: replacing(shown, now),
       effects: showMarks.of(marked.current),
     });
   }, [text]);

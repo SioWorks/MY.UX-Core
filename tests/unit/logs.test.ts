@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { markdown } from "../../src/kit/markdown";
 import {
   figure,
+  finishedNow,
   infoOf,
   lastWritten,
   logEntries,
@@ -12,9 +13,10 @@ import {
   sameLog,
   shelve,
   summariesOf,
-  wordsIn,
 } from "../../src/parts/logs/read";
 import type { NoteEntry } from "../../src/shared/bridge";
+import { wordsIn } from "../../src/shared/words";
+import { worked } from "./worked";
 
 // THE LOGS' READER: a log read as a home's rules write it — its front matter, its turns, a heading
 // in a code fence that is no turn; where logs lie, which are finished, how they are ordered;
@@ -80,6 +82,21 @@ describe("a log, read", () => {
     expect(turns[0]?.answer).toContain(prompt(9));
     expect(turns[0]?.answer.endsWith("And that is all.")).toBe(true);
     expect(turns[0]?.answer).not.toContain("\r");
+  });
+
+  test("a return alone ends no line: a program's progress, pasted, moves no heading", () => {
+    const text = [prompt(1), "Load it.", answer(1), "10%\r50%\r100%", prompt(2), ""].join("\n");
+    const { turns } = parseLog(text);
+    expect(turns[0]?.answer).toBe("10%\r50%\r100%");
+    expect(text.split("\n")[(turns[1]?.promptLine ?? 0) - 1]).toBe(prompt(2));
+  });
+
+  test("one text is read once, however many ask for it; another one anew", () => {
+    const text = log("session: Book.5", [["One.", "Answered."]], 3);
+    const read = parseLog(text);
+    expect(parseLog(`${text}`)).toBe(read);
+    expect(parseLog(text.replace("One.", "Two.")).turns[0]?.prompt).toBe("Two.");
+    expect(parseLog(text)).toBe(read);
   });
 
   test("code in three backticks on one line hides nothing after it", () => {
@@ -217,6 +234,15 @@ describe("where logs lie, and their state", () => {
     expect(infoOf(second, parseLog("---\nstate: finished\n---\n"), book1).finished).toBe(true);
   });
 
+  test("not known before its series' summaries were looked at, unless the log says it itself", () => {
+    const [first, second] = infos;
+    if (!first || !second) throw new Error("no logs");
+    expect(finishedNow(first, undefined)).toBeNull();
+    expect(finishedNow(first, summaries)).toBe(true);
+    expect(finishedNow(second, summaries)).toBe(false);
+    expect(finishedNow({ ...second, stated: true, finished: true }, undefined)).toBe(true);
+  });
+
   test("shelved by brain and series, the archived last, the newest first; ongoing by day", () => {
     const shelf = shelve(infos);
     expect(shelf.map((b) => b.brain)).toEqual(["Sessions", "Work"]);
@@ -288,5 +314,9 @@ test("words are counted, not the marks between them", () => {
   expect(wordsIn("**Written.** It begins at the harbour.\n\n- the boat\n- the rope")).toBe(10);
   expect(wordsIn("# 3 things — über 4.5 : 1\n\n---\n\n> `a_b`")).toBe(6);
   expect(wordsIn(" \n - \n ")).toBe(0);
+  // a terminal's long line is one look, not one from each of its dashes
+  const took = worked();
+  expect(wordsIn(`a ${"─".repeat(20_000)} b`)).toBe(2);
+  expect(took()).toBeLessThan(1000);
   expect([figure(12), figure(1568)]).toEqual(["12", "1,568"]);
 });

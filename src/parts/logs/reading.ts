@@ -1,4 +1,4 @@
-import { linksIn, linkTo, nameOf, resolve } from "@myux/kit";
+import { linksIn, linkTo, nameOf, normalise, resolve } from "@myux/kit";
 import { SUMMARIES_FOLDER } from "./read";
 
 // WHAT A SESSION READS FIRST, beyond what every session reads: the notes its series names — in
@@ -24,6 +24,28 @@ export function notesNamed(text: string, from: string, notes: readonly string[])
   }
   return [...found.values()];
 }
+
+/** The file of the home a link's path leads to, whether MY.UX lists it or not: a repository's, or a skill's, is no note of a brain and is read all the same. Null for a name, and for a path out of the home. */
+export function fileAt(from: string, target: string): string | null {
+  let path = target.split("#")[0] ?? "";
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // a path that is not percent-encoded is taken as it is
+  }
+  return /\.md$/i.test(path)
+    ? normalise(`${from.split("/").slice(0, -1).join("/")}/${path}`) || null
+    : null;
+}
+
+/** The words of these files together, each counted once: what the foundation brings in, a series may name too. */
+export const wordsTogether = (
+  reads: readonly { key: string; path: string | null; words: number | null }[],
+): number =>
+  [...new Map(reads.map((r) => [r.path ?? r.key, r.words ?? 0])).values()].reduce(
+    (sum, words) => sum + words,
+    0,
+  );
 
 /** A line of a list: its indent, its number or its dash, and the space after. */
 const ITEM = /^(\s*)(?:(\d+)([.)])|[-*+])(\s+)/;

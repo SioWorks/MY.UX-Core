@@ -4,6 +4,7 @@ import graphite from "../../palettes/graphite.json";
 import iris from "../../palettes/iris.json";
 import rose from "../../palettes/rose.json";
 import type { Look, Mode } from "../shared/bridge";
+import { FIRST_LOOK } from "../shared/look";
 import { eightIn } from "./eight";
 import { paletteFrom } from "./ladder";
 
@@ -34,14 +35,6 @@ export const PALETTES: Palette[] = Object.entries(FILES)
   .map(([id, file]) => ({ id, ...file }))
   .sort((a, b) => a.order - b.order);
 
-export const DEFAULT_LOOK: Look = {
-  palette: "iris",
-  mode: "system",
-  picture: null,
-  soft: 0.25,
-  quiet: 0.45,
-};
-
 /** Auto: the palette built from the picture's colour. */
 export const AUTO = "auto";
 
@@ -65,7 +58,7 @@ export function tokensOf(look: Look, mode: "light" | "dark", autoHue: number | n
 }
 
 /** The look last laid, and the hue Auto took: a part may show a page in either mode of it. */
-let laid: { look: Look; hue: number | null } = { look: DEFAULT_LOOK, hue: null };
+let laid: { look: Look; hue: number | null } = { look: FIRST_LOOK, hue: null };
 
 /** The colours of the look as laid now, in light or in dark — whatever the window shows. */
 export function tokensNow(mode: "light" | "dark"): Tokens {

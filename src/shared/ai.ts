@@ -53,7 +53,7 @@ export const AIS: readonly Ai[] = [
     sign: "✦",
     maker: "Google",
     keysPage: "https://aistudio.google.com/apikey",
-    note: "With a free key Google may use what is sent to better its products. With a paid one it does not.",
+    note: "With a free key, Google may use what you send to improve its products. With a paid one, it doesn't.",
     begins: ["AIza"],
     models: [
       { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite" },

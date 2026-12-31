@@ -73,8 +73,14 @@ export function Spine({
   onMake: (name: string) => Promise<string | null>;
 }) {
   const [making, setMaking] = useState(false);
+  const spine = useRef<HTMLElement>(null);
+  /** Without a brain the side asks for the first one's name itself: the + leads there, and opens no second field. */
+  const isAsked = brain === null && !folded && !own?.shown;
+  if (isAsked && making) setMaking(false);
+  const toField = () =>
+    spine.current?.parentElement?.querySelector<HTMLElement>(".desk-new-brain input")?.focus();
   return (
-    <nav className="desk-spine" aria-label="Brains">
+    <nav className="desk-spine" ref={spine} aria-label="Brains">
       <button
         type="button"
         className="desk-spine-always"
@@ -124,8 +130,8 @@ export function Spine({
           className="desk-spine-add"
           aria-label="Make a brain"
           title="Make a brain"
-          aria-expanded={making}
-          onClick={() => setMaking((m) => !m)}
+          aria-expanded={isAsked ? undefined : making}
+          onClick={() => (isAsked ? toField() : setMaking((m) => !m))}
         >
           {PLUS}
         </button>

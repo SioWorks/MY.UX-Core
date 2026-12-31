@@ -13,20 +13,25 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { isOffAt } from "../../shared/borrowed";
-import { isSkillName, SKILL_AIS, SKILL_FILE, SKILLS, type SkillAi } from "../../shared/skills";
+import {
+  isSkillName,
+  SKILL_AIS,
+  SKILL_FILE,
+  SKILLS,
+  type SkillAi,
+  skillNameOf,
+} from "../../shared/skills";
 import { clashes, isSafeName, Refused, within } from "../disk/guard";
 import { moveHeld } from "../disk/swap";
 import { noteBegun, switchBox, switchPart } from "./borrowed";
 import { type Minded, type Placed, wantsIn } from "./computer";
-import { makeSkillsRoom, switchSkill } from "./mine";
-import { skillsIn } from "./skill";
+import { licenceOf } from "./fetched";
+import { makeSkillsRoom, placeOf, switchSkill } from "./mine";
+import { frontOf, MOST_FILES, skillsIn } from "./skill";
 
 // INTO ONE'S OWN SKILLS: one that lies loose in an AI's own folder, put there by an AI, by another program
 // or by hand, is brought home; and one that was borrowed is copied and made one's own. Either way it lies in
 // `skills/` from then on, in the open, and the AI is led to it by a shortcut.
-
-const placeOf = (own: string, ai: SkillAi) =>
-  path.join(own, ...(SKILL_AIS.find((a) => a.id === ai)?.place ?? "").split("/"));
 
 /** The skills that lie in an AI's folder themselves, as no shortcut. */
 export async function looseSets(own: string, { opened }: Minded, known: readonly string[]) {
@@ -40,11 +45,13 @@ export async function looseSets(own: string, { opened }: Minded, known: readonly
         wants: (text) => wantsIn(text, known),
         opened: (called) => opened?.(called) ?? null,
       });
-      const its = skills.filter((s) => real.has(s.at));
+      // called by its folder: two copies of one bear the same name inside
+      const its = skills.filter((s) => real.has(s.at)).map((s) => ({ ...s, name: s.at }));
       if (!its.length) return null;
       return {
         folder,
-        id: `loose:${id}`,
+        // no colon: the window names a place in its page by such numbers, with colons between
+        id: `loose/${id}`,
         name: `Loose for ${name}`,
         called: "",
         where: "computer",
@@ -65,13 +72,13 @@ export async function looseSets(own: string, { opened }: Minded, known: readonly
 }
 
 const MOST_BYTES = 30 * 1024 * 1024;
-const MOST_FILES = 2000;
-/** Every file of a folder into another, hidden ones too; what is a shortcut stays behind, for nobody knows where it leads. */
+/** Every file of a folder into another, hidden ones too. What is a shortcut stays behind, for nobody knows where it leads; and git's own store, or the home's git would keep nothing of the folder but a number. */
 async function copyWhole(from: string, to: string): Promise<void> {
   let [bytes, files] = [0, 0];
   const walk = async (dir: string, into: string): Promise<void> => {
     await mkdir(into);
     for (const e of await readdir(dir, { withFileTypes: true })) {
+      if (e.name === ".git") continue;
       const full = path.join(dir, e.name);
       if (e.isDirectory()) await walk(full, path.join(into, e.name));
       else if (e.isFile()) {
@@ -145,10 +152,15 @@ export async function bringHome(
 }
 
 /** The skill's name at the front of its text, another one: an AI goes by it, and it has to be its folder's. */
-const renamed = (text: string, name: string) =>
-  /^---[ \t]*\r?\n[\s\S]*?^name:/m.test(text)
-    ? text.replace(/^name:.*$/m, `name: ${name}`)
-    : text.replace(/^(---[ \t]*\r?\n)/, `$1name: ${name}\n`);
+function renamed(text: string, name: string): string {
+  const { body } = frontOf(text);
+  const front = text.slice(0, text.length - body.length);
+  // what stands under the front is the skill's own text, an example of a name in it too
+  const its = /^name:.*(?:\r?\n[ \t]+\S.*)*/m;
+  return its.test(front)
+    ? front.replace(its, `name: ${name}`) + body
+    : front.replace(/^(\uFEFF?---[ \t]*(\r?\n))/, `$1name: ${name}$2`) + body;
+}
 
 /**
  * Makes a borrowed skill one's own: a copy in `skills/`, under a name of its own, with the licence it came
@@ -164,15 +176,15 @@ export async function makeOwn(
   const skill = set.skills.find((s) => s.at === part);
   if (!held || !skill) throw new Refused("missing");
   const folder = part.split("/").pop() ?? "";
-  const name = `my-${folder}`;
+  // with a capital or a line under it in its name, no AI would open one of the person's own
+  const name = skillNameOf(`my-${folder}`);
   const from = await within(home, `borrowed/${held.box}/${part}`);
-  const licence = set.about.find((f) => /^licen[cs]e/i.test(f));
+  const { file: licence } = await licenceOf({ folder: set.folder }, "");
   await intoSkills(home, name, from, async (aside) => {
     const text = path.join(aside, SKILL_FILE);
     await writeFile(text, renamed(await readFile(text, "utf8"), name));
-    const own = path.join(aside, licence ?? "");
-    if (licence && !(await lstat(own).catch(() => null)))
-      await copyFile(path.join(set.folder, licence), own);
+    const own = path.join(aside, path.basename(licence ?? ""));
+    if (licence && !(await lstat(own).catch(() => null))) await copyFile(licence, own);
   });
   await noteBegun(home, name, held.box);
   const wasOn = SKILL_AIS.filter(({ id }) => held.on[id] === "on" && !isOffAt(part));

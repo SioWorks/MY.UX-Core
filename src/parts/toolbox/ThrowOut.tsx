@@ -11,11 +11,11 @@ export function ThrowOut({ set }: { set: SkillSet }) {
   const [no, setNo] = useState<string | null>(null);
   const { held } = set;
   if (!held) return null;
-  if (!asking) return <Button onClick={() => setAsking(true)}>Take it out of my home</Button>;
+  if (!asking) return <Button onClick={() => setAsking(true)}>Remove it from my home</Button>;
   return (
-    <div className="toolbox-sure" role="alertdialog" aria-label={`Take ${set.name} out`}>
+    <div className="toolbox-sure" role="alertdialog" aria-label={`Remove ${set.name}`}>
       <span>
-        borrowed/{held.box} goes into the bin, and its shortcut goes.
+        borrowed/{held.box} goes into the bin, and its shortcut is removed.
         {held.from && ` ${held.from} stays on GitHub as it is.`}
       </span>
       <Button
@@ -29,7 +29,7 @@ export function ThrowOut({ set }: { set: SkillSet }) {
           again();
         }}
       >
-        Into the bin
+        Move to bin
       </Button>
       <Button disabled={busy} onClick={() => setAsking(false)}>
         Keep it

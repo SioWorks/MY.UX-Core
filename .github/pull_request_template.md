@@ -6,5 +6,5 @@
 
 - [ ] `npm run check` passes on my computer
 - [ ] There's a test for it
-- [ ] The note in `docs/` says what's true now
-- [ ] Nothing private is in it: no names, no folders of mine, no keys
+- [ ] I updated the note in `docs/` if it wasn't true any more
+- [ ] There are no private names, folders or keys in it
