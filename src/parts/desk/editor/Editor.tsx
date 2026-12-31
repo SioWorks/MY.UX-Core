@@ -286,10 +286,12 @@ export function Editor({
     if (!v) return;
     const [shown, now] = [v.state.doc.toString(), flat(text)];
     if (shown === now) return;
+    const changes = v.state.changes(replacing(shown, now));
     v.dispatch({
       annotations: fromFile.of(true),
-      changes: replacing(shown, now),
-      effects: showMarks.of(marked.current),
+      changes,
+      // the line at the top of the view stays there: the editor alone sees to it only when its own height changes too
+      effects: [showMarks.of(marked.current), v.scrollSnapshot().map(changes)].filter((e) => !!e),
     });
   }, [text]);
 

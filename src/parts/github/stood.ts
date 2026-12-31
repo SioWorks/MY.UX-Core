@@ -39,9 +39,12 @@ function put(key: string, look: Look): void {
   if (look.told && inShort(was) !== inShort(look.told)) for (const hear of hearing) hear();
 }
 
-/** How one stands, told by something else than a look: a commit just made. */
-export function tell(home: string, name: string, told: GitHubResult<Standing>): void {
-  put(keyOf(home, name), { asked: Date.now(), said: Promise.resolve(told), told });
+/**
+ * How one stands, told by something else than a look: a commit just made. When the folder was seen for it
+ * is not known, so it will do for nobody who asks later; `asked`, where it is.
+ */
+export function tell(home: string, name: string, told: GitHubResult<Standing>, asked = 0): void {
+  put(keyOf(home, name), { asked, said: Promise.resolve(told), told });
 }
 
 /** Looks at one; or gives what was answered to somebody who asked `since` then. */
@@ -77,9 +80,10 @@ export async function askAt(
 ): Promise<GitHubResult<Standing>> {
   const key = keyOf(home, name);
   const before = looks.get(key);
+  const asked = Date.now();
   const told = await github.ask(name);
   if (looks.get(key) !== before) return lookAt(github, home, name, Number.POSITIVE_INFINITY);
-  tell(home, name, told);
+  tell(home, name, told, asked);
   return told;
 }
 

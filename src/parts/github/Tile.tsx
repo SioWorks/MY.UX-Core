@@ -254,7 +254,8 @@ function Lines({ size, all, of }: { size: TileSize; all: Each[]; of: string | un
   const wait = said?.waits.find((w) => pointed && w.what === at?.what) ?? said?.waits[0];
   const few = shown.length <= FEW;
   return (
-    <div className={`github-deck ${size}`}>
+    // the words under the lines stay while the pointer is on its way to their button
+    <div className={`github-deck ${size}`} onPointerLeave={() => setAt(null)}>
       <div className="github-deck-field">
         <div className="github-deck-head" aria-hidden="true">
           <span />
@@ -275,7 +276,7 @@ function Lines({ size, all, of }: { size: TileSize; all: Each[]; of: string | un
         </div>
         <i className="github-deck-bar" aria-hidden="true" />
         <i className="github-deck-bar hub" aria-hidden="true" />
-        <ul aria-label="Repositories" onPointerLeave={() => setAt(null)}>
+        <ul aria-label="Repositories">
           {shown.map((line, i) => (
             <OneLine
               key={line.name}

@@ -137,6 +137,35 @@ describe("one look for all who want to know", () => {
     expect(inAll(at, ["beans"])).toMatchObject({ where: 1, files: 1 });
   });
 
+  test("GitHub's answer comes right after the person is back, before anybody has looked: it is older than that, and one looks", async () => {
+    const at = `home ${home}`;
+    let files = 0;
+    let answer = () => {};
+    const github = {
+      stand: async () => ({ ok: true, value: stands({ toCommit: files }) }),
+      ask: () => {
+        const value = stands({ toCommit: files, there: { at: 1, fresh: 0 } });
+        return new Promise((done) => (answer = () => done({ ok: true, value })));
+      },
+    } as unknown as PartGitHub;
+    const wait = () => new Promise((done) => setTimeout(done, 5));
+    const asked = askAt(github, at, "beans");
+    await wait();
+    files = 1;
+    const back = Date.now();
+    await wait();
+    answer();
+    await asked;
+    await lookAt(github, at, "beans", back);
+    expect(inAll(at, ["beans"])).toMatchObject({ where: 1, files: 1 });
+
+    // and what a commit was answered with is known, but nobody can say from when
+    tell(at, "beans", { ok: true, value: stands({ toPush: 1 }) });
+    expect(inAll(at, ["beans"])).toMatchObject({ files: 0, commits: 1 });
+    await lookAt(github, at, "beans", back);
+    expect(inAll(at, ["beans"])).toMatchObject({ files: 1, commits: 0 });
+  });
+
   test("the same answer, asked at another hour, is the one that stood", () => {
     const was = stands({ there: { at: 1, fresh: 2 } });
     expect(kept(was, stands({ there: { at: 2, fresh: 2 } }))).toBe(was);

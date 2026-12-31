@@ -148,8 +148,11 @@ test("every repository a line: what waits stands where it waits, and leads there
   // one where nothing waits leaves the words as they are
   await expect(lines(page).filter({ hasText: "planner" })).toContainText("checks running");
 
-  // Pressed, each leads to where it is done with.
+  // Pressed, each leads to where it is done with. On the way from a line to its button the words stay.
   await lines(page).filter({ hasText: "notes" }).hover();
+  await foot.getByRole("button", { name: "Commit" }).hover();
+  await settled(page);
+  await expect(foot).toContainText("notes3 files to commit");
   await foot.getByRole("button", { name: "Commit" }).click();
   await expect(card(page, "notes").getByRole("form", { name: "Commit" })).toBeVisible();
   await goTo(page, /^Deck/);

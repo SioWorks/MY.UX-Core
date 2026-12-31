@@ -161,13 +161,19 @@ test("what comes while one writes: the cursor stays in its words, and the view w
   }).toPass();
   await line.click();
   await page.keyboard.press("End");
-  const now = NOTE.replace("# The garden\n", "# The garden\n\nWritten by an AI.\n").replace(
+  let now = NOTE.replace("# The garden\n", "# The garden\n\nWritten by an AI.\n").replace(
     "Paragraph 39, as it was.",
     "Paragraph 39, by an AI.",
   );
   writeFileSync(at("Garden", "Plan.md"), now);
   await expect(bar(page)).toContainText("2 lines added");
   await expect(line).toBeInViewport();
+  // once more, with the way over the note standing there already: its height stays, and so does the line
+  const stood = (await line.boundingBox())?.y;
+  now = now.replace("Written by an AI.\n", "Written by an AI.\n\nAnd more by it.\n");
+  writeFileSync(at("Garden", "Plan.md"), now);
+  await expect(bar(page)).toContainText("3 lines added");
+  expect((await line.boundingBox())?.y).toBe(stood);
   await page.keyboard.type(" Mine.");
   await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
