@@ -6,7 +6,7 @@ A workbench for working with AI. It keeps your notes, the rules your AI reads fi
 
 **Your work stays yours.** It's in plain files on your computer that you can read, back up and take anywhere. MY.UX shows them, edits them and connects them, and it keeps nothing it can't rebuild.
 
-It runs on macOS, Linux and Windows. This is version 0.3.5. [`CHANGES.md`](CHANGES.md) says what's new in each version. On [sio.works/my.ux](https://sio.works/my.ux) you can read about each one with pictures, and there's a longer guide to installing it.
+It runs on macOS, Linux and Windows. This is version 0.3.6. [`CHANGES.md`](CHANGES.md) says what's new in each version. On [sio.works/my.ux](https://sio.works/my.ux) you can read about each one with pictures, and there's a longer guide to installing it.
 
 ## What it does
 

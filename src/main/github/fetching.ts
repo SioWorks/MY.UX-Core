@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstat, readdir, readFile, rm, stat } from "node:fs/promises";
+import { lstat, readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import {
   type Coming,
@@ -13,6 +13,7 @@ import {
   type Repository,
   sameRepository,
 } from "../../shared/github";
+import { clear, clearComing, comingName } from "../disk/coming";
 import { clashes, isSafeName, Refused, textOf, versionOf, within } from "../disk/guard";
 import { moveHeld, swapIn } from "../disk/swap";
 import { askGit, gitHere } from "../programs/git";
@@ -30,19 +31,10 @@ export class NotFetched extends Error {
   }
 }
 
-/** The folder at the side, while a repository comes: hidden, so that nothing takes it for one. */
-const ASIDE = /^\.[0-9a-f]{8}\.myux-coming$/;
-const asideName = () => `.${randomUUID().slice(0, 8)}.myux-coming`;
-
-const clear = (folder: string) =>
-  rm(folder, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
-
-/** Clears away what an earlier start left half fetched. */
+/** Clears away what an earlier start left half fetched; what another MY.UX is fetching stays. */
 export async function clearAside(home: string): Promise<void> {
   const room = await within(home, GITHUB).catch(() => null);
-  if (!room) return;
-  for (const name of await readdir(room).catch(() => []))
-    if (ASIDE.test(name)) await clear(path.join(room, name));
+  if (room) await clearComing(room);
 }
 
 type Listed = { name: string; link: string; followed: boolean };
@@ -285,7 +277,7 @@ export function keepRepositories(tell: (now: Repositories) => void, findGit = gi
     const place = await placeFor(home, git, wanted, list ? repositoriesOf(list) : []);
     const room = await within(home, GITHUB);
     const full = path.join(room, place.name);
-    const aside = path.join(room, asideName());
+    const aside = path.join(room, comingName());
     let told = "";
     const now = async (next: Partial<Coming>) => {
       if (!going) return;

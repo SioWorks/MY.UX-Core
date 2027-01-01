@@ -25,7 +25,8 @@ export default defineConfig({
   test: {
     include: ["tests/unit/**/*.test.ts"],
     testTimeout: github ? 30_000 : 5_000,
-    hookTimeout: github ? 60_000 : 10_000,
+    // what is set up before a test starts git too, and a computer with other work takes its time
+    hookTimeout: github ? 60_000 : 40_000,
     retry: github ? 1 : 0,
     reporters: github ? ["default", flaky] : ["default"],
   },

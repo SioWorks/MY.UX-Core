@@ -246,6 +246,35 @@ describe("in a repository", { timeout: 40_000 }, () => {
     await expect(commit(["film.mov"])).rejects.toMatchObject(no("too-heavy"));
   });
 
+  test("closed in the middle of it, MY.UX has something to wait for: the commit is made to its end", async () => {
+    write("two.md", "Two\n");
+    write("three.md", "Three\n");
+    expect(committing.busy()).toBe(false);
+    const made = commit(["two.md"], "To its end");
+    // from the moment it is asked for, not only once git is at work
+    expect(committing.busy()).toBe(true);
+    await committing.finished();
+    expect(git("log", "-1", "--format=%s")).toBe("To its end");
+    expect(git("status", "--porcelain")).toBe("?? three.md");
+    expect(committing.busy()).toBe(false);
+    expect(await made).toBeNull();
+    // one that is refused keeps nobody waiting
+    const refused = expect(commit(["gone.md"])).rejects.toMatchObject(no("changed"));
+    await committing.finished();
+    await refused;
+    expect(committing.busy()).toBe(false);
+    // and the two others that change a repository count as well
+    const back = committing.takeBack(home, "beans", git("rev-parse", "HEAD"));
+    expect(committing.busy()).toBe(true);
+    await committing.finished();
+    expect(await back).toBe("To its end");
+    const undone = committing.undo(home, "beans", "three.md");
+    expect(committing.busy()).toBe(true);
+    await committing.finished();
+    await undone;
+    expect(existsSync(at("three.md"))).toBe(false);
+  });
+
   test("a repository in it goes in with none of its files, so not at all; its own checks are told of, and not run", async () => {
     mkdirSync(at("inner"));
     github.git(at("inner"), "init", "-q");

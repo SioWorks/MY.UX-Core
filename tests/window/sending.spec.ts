@@ -79,6 +79,28 @@ async function start() {
   return { app, page };
 }
 
+test("MY.UX closed in the middle of a commit: it is made to its end first", async () => {
+  // git is made slow by a filter of the person's own, on the files it is named for
+  appendFileSync(
+    github.settings.GIT_CONFIG_GLOBAL,
+    '[filter "slow"]\n\tclean = "sleep 3; cat"\n[core]\n\tattributesFile = ' +
+      `${path.join(root, "attributes").replaceAll("\\", "/")}\n`,
+  );
+  writeFileSync(path.join(root, "attributes"), "*.slow filter=slow\n");
+  const { app, page } = await start();
+  write("harvest.slow", "Forty pods\n");
+  await back(page);
+  await beans(page).getByRole("button", { name: "Commit in beans" }).click();
+  await words(page).fill("The harvest");
+  await commits(page).getByRole("button", { name: "Commit 1 file" }).click();
+  // git is at the file now, and the commit not made
+  await expect(commits(page).getByRole("button", { name: /^Commit/ })).toBeDisabled();
+  expect(here()).toEqual(["The first"]);
+  await app.close();
+  expect(here()).toEqual(["The harvest", "The first"]);
+  expect(github.git(repository, "status", "--porcelain")).toBe("");
+});
+
 test("a commit from the stop at home, a push from the line: each asked for by itself", async () => {
   const { app, page } = await start();
   // nothing waits: nothing to press

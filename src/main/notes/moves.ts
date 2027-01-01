@@ -1,12 +1,12 @@
 import { lstat, mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { BrainHolds, Moved } from "../../shared/bridge";
-import { mendLinks, resolve } from "../../shared/links";
+import { mendLinks, needMending, resolve } from "../../shared/links";
 import { clashes, isThere, namesOf, PATH_LIMIT, Refused, within } from "../disk/guard";
 import { moveHeld } from "../disk/swap";
 import { foundationSet } from "./foundation";
 import { readAll } from "./measure";
-import { allNotes, BRAINS, betweenSaves, listBrains, readNote, saveNote } from "./notes";
+import { BRAINS, betweenSaves, listBrains, readNote, saveNote } from "./notes";
 
 // THE TREE'S CHANGES: a folder made, a note or folder moved or renamed — every
 // link that led to it mended — and either put in the system's bin. Only inside
@@ -109,7 +109,7 @@ async function moveNow(
 
   const moved = (p: string) =>
     p === from ? to : kind === "folder" && p.startsWith(`${from}/`) ? to + p.slice(from.length) : p;
-  const before = await allNotes(home);
+  const { notes: before, read: known } = await readAll(home);
   const foundation = await foundationSet(home);
   const after = before.map(moved);
   // one that stands still is no longer by this than it was
@@ -132,7 +132,13 @@ async function moveNow(
 
   // what is to be written, worked out before anything moves
   const writes: { note: string; ready: Awaited<ReturnType<typeof mendedAt>> }[] = [];
+  const moves = { before, after, moved };
   for (const note of before) {
+    // opened only where one of its links has to be written, as far as is known: in a large home those are few
+    const its = known.get(note);
+    const isKnown = its !== undefined && its.words !== null;
+    if (isKnown && !needMending(its.links, note, moved(note), moves, foundation.has(note)))
+      continue;
     try {
       const ready = await mendedAt(note);
       if (ready) writes.push({ note, ready });

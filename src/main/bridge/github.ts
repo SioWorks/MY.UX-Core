@@ -39,9 +39,12 @@ export function answerGitHub() {
   const committing = keepCommitting(gitHere, intoBin);
   const looking = keepLooking();
   const pushing = keepPushing();
-  /** Ends what is on its way for the repositories, and waits until nothing of it is left. */
+  /** Ends what is on its way for the repositories, lets a commit be made to its end, and waits until nothing of it is left. */
   const endWork = () =>
-    Promise.allSettled([repositories.stop(), standing.stop(), pushing.stop(), signing.stop()]);
+    Promise.allSettled([
+      ...[repositories.stop(), standing.stop(), pushing.stop(), signing.stop()],
+      committing.finished(),
+    ]);
 
   answer(CHANNEL.githubRoom, () => withHome((home) => gitHubRoom(home)));
   answer(CHANNEL.githubMakeRoom, () => withHome((home) => makeGitHubRoom(home)));
@@ -245,7 +248,7 @@ export function answerGitHub() {
   return {
     /** What changed, and what came since the last version, in words for an AI. */
     words: { ofChanges: committing.inWords, ofRelease: releasing.inWords },
-    busy: () => repositories.busy() || standing.busy() || pushing.busy() || signing.busy(),
+    busy: () => [repositories, standing, pushing, signing, committing].some((its) => its.busy()),
     endWork,
   };
 }

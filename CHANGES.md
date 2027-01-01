@@ -2,6 +2,12 @@
 
 MY.UX shows these lines when you check for updates, and once after an update.
 
+## 0.3.6
+
+- On a Mac, a note keeps its coloured Finder tags when MY.UX saves it.
+- Renaming or moving a note is much faster in a home with many notes.
+- Fixed: if you close MY.UX during a commit, it finishes the commit first.
+
 ## 0.3.5
 
 - Before you take a connector from GitHub, you see which program it starts on your computer.

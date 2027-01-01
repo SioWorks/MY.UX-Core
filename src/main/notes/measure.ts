@@ -10,8 +10,14 @@ import { allNotes, oneLook, readNote } from "./notes";
 // a note. Every note of the home is read for it once; after that only one that changed on disk.
 // Nothing of it is written down: it is worked out again when MY.UX starts.
 
-/** What was read of a note, while it stands on disk as it stood then; its `@` imports are among the links, wherever it stands. */
-type Read = { stood: string; words: number | null; links: Link[] };
+/**
+ * What was read of a note, while it stands on disk as it stood then; its `@` imports are among the links,
+ * wherever it stands. No words: it could not be read. `settled`: its time was well past when it was read.
+ */
+type Read = { stood: string; settled: boolean; words: number | null; links: Link[] };
+
+/** Some disks count time in steps of two seconds: two changes within one look alike, if the note stays as long as it was. */
+const STEP_MS = 2500;
 
 /** How many notes are read at a time. */
 const AT_ONCE = 8;
@@ -42,13 +48,16 @@ let of = "";
 let known = new Map<string, Read>();
 
 async function read(home: string, at: string): Promise<Read> {
-  const { mtimeMs, size } = await lstat(path.join(home, ...at.split("/")));
-  const stood = `${mtimeMs}/${size}`;
+  const asked = Date.now();
+  const { mtimeMs, ctimeMs, size } = await lstat(path.join(home, ...at.split("/")));
+  // one put back with its old time has a new one of its own all the same
+  const stood = `${mtimeMs}/${ctimeMs}/${size}`;
   const had = of === home ? known.get(at) : undefined;
-  if (had?.stood === stood) return had;
+  if (had?.settled && had.stood === stood) return had;
   const note = await readNote(home, at).catch(() => null);
   return {
     stood,
+    settled: asked - Math.max(mtimeMs, ctimeMs) > STEP_MS,
     words: note && wordsIn(note.text),
     links: note ? linksIn(note.text, true) : [],
   };

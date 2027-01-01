@@ -10,9 +10,16 @@ on:
     # a version's tag stands for a commit that was checked already
     branches: ["**"]
   pull_request:
+  # Started by hand, it asks GitHub's Mac alone: a private copy does so before a release.
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Window checks, by the names of their files. Empty: the whole check"
+        default: ""
 
 concurrency:
-  group: check-${{ github.ref }}
+  # one started by hand does not end the one of the push
+  group: check-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -26,7 +33,9 @@ jobs:
       # one part of the window's checks. A Mac is hard to get at GitHub: there one machine does "all".
       matrix:
         include: >-
-          ${{ fromJSON(format('[
+          ${{ fromJSON(github.event_name == 'workflow_dispatch'
+          && format('[{{"os":"macos-latest","does":"{0}","part":"1/1"}}]', inputs.only && 'window' || 'all')
+          || format('[
           {{"os":"ubuntu-24.04","does":"small"}},
           {{"os":"ubuntu-24.04","does":"window","part":"1/2"}},
           {{"os":"ubuntu-24.04","does":"window","part":"2/2"}},
@@ -64,11 +73,17 @@ jobs:
       - name: Let Electron's sandbox run (Ubuntu 24.04 restricts it)
         if: runner.os == 'Linux' && matrix.does != 'small'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # -noreset: or the screen starts anew when its last window closes, and one that opens then finds none
       - name: The window, on a pretend screen
         if: runner.os == 'Linux' && matrix.does != 'small'
-        run: xvfb-run --auto-servernum npm run check:window -- --shard=${{ matrix.part }}
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" npm run check:window -- --shard=${{ matrix.part }}
+      - name: The window, the checks asked for
+        if: inputs.only
+        env:
+          ONLY: ${{ inputs.only }}
+        run: npm run check:window -- $ONLY
       - name: The window
-        if: runner.os != 'Linux' && matrix.does != 'small'
+        if: runner.os != 'Linux' && matrix.does != 'small' && !inputs.only
         run: npm run check:window -- --shard=${{ matrix.part }}
       - name: What stood on the page where a check failed, a first try too
         if: always() && matrix.does != 'small'

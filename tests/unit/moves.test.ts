@@ -5,13 +5,15 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Refused } from "../../src/main/disk/guard";
+import { measure } from "../../src/main/notes/measure";
 import {
   brainHolds,
   makeFolder,
@@ -20,6 +22,7 @@ import {
   trashEntry,
 } from "../../src/main/notes/moves";
 import { listNotes, readNote, saveNote } from "../../src/main/notes/notes";
+import { readsOf } from "./reads";
 
 let home: string;
 const at = (relative: string) => path.join(home, ...relative.split("/"));
@@ -266,6 +269,46 @@ describe("several at once, and somebody else at work", () => {
     );
     expect(done.left).toEqual(["brains/Work/plan.md"]);
     expect(done.notes).toEqual(["brains/Logs/one.md"]);
+  });
+
+  describe("of what is remembered of the notes", () => {
+    const to = ["brains/Work/Ideas/colours.md", "brains/Work/Ideas/palette.md"] as const;
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60_000 });
+      await measure(home);
+    });
+    afterEach(() => void vi.useRealTimers());
+
+    it("only the notes with a link to be written are opened", async () => {
+      const opened = readsOf(home);
+      expect((await moveEntry(home, ...to)).links).toBe(2);
+      expect([...new Set(opened())]).toEqual(["brains/Logs/one.md", "brains/Work/plan.md"]);
+    });
+
+    it("a link written since, in a note as long as it was and put back with its old time, is mended", async () => {
+      const text = "[colours](Ideas/colours.md)\n";
+      writeFileSync(at("brains/Work/late.md"), "x".repeat(text.length));
+      utimesSync(at("brains/Work/late.md"), 1000, 1000);
+      await measure(home);
+      writeFileSync(at("brains/Work/late.md"), text);
+      utimesSync(at("brains/Work/late.md"), 1000, 1000);
+      await moveEntry(home, ...to);
+      expect(read("brains/Work/late.md")).toBe("[palette](Ideas/palette.md)\n");
+    });
+
+    it("a note the computer held for a moment is asked again after the move, and its link mended", async () => {
+      // written anew, so that it has to be read, and held both times before the move
+      writeFileSync(at("brains/Work/plan.md"), "New. [colours](Ideas/colours.md)\n");
+      let held = 0;
+      readsOf(home, (note) => {
+        if (note === "brains/Work/plan.md" && held++ < 2)
+          throw Object.assign(new Error("held"), { code: "EBUSY" });
+      });
+      const done = await moveEntry(home, ...to);
+      expect(held).toBeGreaterThan(2);
+      expect(read("brains/Work/plan.md")).toBe("New. [palette](Ideas/palette.md)\n");
+      expect(done.left).toBeUndefined();
+    });
   });
 
   it("a path too long somewhere else holds nothing up", async () => {

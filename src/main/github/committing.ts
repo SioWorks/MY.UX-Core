@@ -56,6 +56,8 @@ export function keepCommitting(
   const meant = repositoryAt(findGit);
   /** The repositories a commit is being made in. */
   const working = new Set<string>();
+  /** What is being done to them, from the moment it is asked for. */
+  const going = new Set<Promise<unknown>>();
   /** One thing at a time in a repository, and none while another program is at work in its git. */
   async function alone<T>(repository: Meant, work: (repository: Meant) => Promise<T>): Promise<T> {
     const { folder } = repository;
@@ -68,6 +70,19 @@ export function keepCommitting(
     } finally {
       working.delete(folder);
     }
+  }
+
+  /** The same, for the repository of this name. None of it is ended halfway: MY.UX closes when it is done. */
+  function onlyHere<T>(
+    home: string,
+    name: string,
+    work: (repository: Meant) => Promise<T>,
+  ): Promise<T> {
+    const all = meant(home, name).then((repository) => alone(repository, work));
+    const over = () => void going.delete(all);
+    going.add(all);
+    all.then(over, over);
+    return all;
   }
 
   async function heldBack(
@@ -165,14 +180,14 @@ export function keepCommitting(
     ): Promise<Held | null> {
       const said = words.replace(/\r\n?/g, "\n").trim().slice(0, LONGEST_WORDS);
       if (!said) throw new NotFetched("no-words");
-      return alone(await meant(home, name), async (repository) =>
+      return onlyHere(home, name, async (repository) =>
         make(repository, await chosenOf(repository, paths), said, seen),
       );
     },
 
     /** Puts a file back as the last commit has it; what stands there now goes into the computer's bin. A new one goes there whole. */
-    undo: async (home: string, name: string, file: string): Promise<void> =>
-      alone(await meant(home, name), async (repository) => {
+    undo: (home: string, name: string, file: string): Promise<void> =>
+      onlyHere(home, name, async (repository) => {
         const [it] = await chosenOf(repository, [file]);
         if (!it) return;
         if (it.kind === "gone") {
@@ -197,8 +212,8 @@ export function keepCommitting(
      * Takes the last commit back, while GitHub does not have it: its files wait again as they
      * stood before it, and its words are handed back. Nothing in the folder changes.
      */
-    takeBack: async (home: string, name: string, id: string): Promise<string> =>
-      alone(await meant(home, name), async (repository) => {
+    takeBack: (home: string, name: string, id: string): Promise<string> =>
+      onlyHere(home, name, async (repository) => {
         const branch = await branchOf(repository);
         const head = (await repository.answer("rev-parse", "-q", "--verify", "HEAD"))?.trim();
         if (!head || head !== id) throw new NotFetched("changed");
@@ -254,6 +269,14 @@ export function keepCommitting(
           `<changes>\n${cut.join("").slice(0, MOST_SENT)}\n</changes>`,
         ].join("\n");
       });
+    },
+
+    /** Whether a commit is being made or taken back, or a file put back. */
+    busy: () => going.size > 0,
+
+    /** Waits until all of that is done. It is not ended, as a fetch is: cut off, a commit would be left unmade, and nobody told. */
+    finished: async (): Promise<void> => {
+      await Promise.allSettled(going);
     },
   };
 }

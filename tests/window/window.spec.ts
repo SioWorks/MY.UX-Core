@@ -179,9 +179,10 @@ test("the window opens, empty and without rights", async () => {
 
     // "Reduce motion", as every system offers it: nothing on the page moves.
     const moving = () =>
-      page.evaluate(
-        () => getComputedStyle(document.querySelector(".mx-panel") as Element).animationName,
-      );
+      page
+        .locator(".mx-panel")
+        .first()
+        .evaluate((panel) => getComputedStyle(panel).animationName);
     expect(await moving()).toBe("mx-enter");
     await page.emulateMedia({ reducedMotion: "reduce" });
     expect(await moving()).toBe("none");

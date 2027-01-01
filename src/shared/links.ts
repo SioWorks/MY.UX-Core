@@ -283,6 +283,33 @@ function nameFor(from: string, target: string, notes: readonly string[]): string
   return parts.slice(1).join("/");
 }
 
+/** The notes before and after some moved or were renamed, and where each one stands now. */
+type Moves = {
+  before: readonly string[];
+  after: readonly string[];
+  moved: (path: string) => string;
+};
+
+/** Where a link led, and where that stands now; null where it still leads there, or never led anywhere. */
+function ledTo(link: Link, from: string, to: string, { before, after, moved }: Moves) {
+  const target = resolve(from, link, before);
+  if (!target) return null;
+  const now = moved(target);
+  return resolve(to, link, after) === now ? null : { target, now };
+}
+
+/** Whether `mendLinks` would write any of these links anew, told from the links alone; `imports` as there. */
+export const needMending = (
+  links: readonly Link[],
+  from: string,
+  to: string,
+  moves: Moves,
+  imports = false,
+): boolean =>
+  links.some(
+    (link) => (imports || link.kind !== "import") && ledTo(link, from, to, moves) !== null,
+  );
+
 /**
  * A note's text with its links mended after notes moved or were renamed.
  * `from` is where the note stood, `to` where it stands now; `before` and
@@ -306,10 +333,9 @@ export function mendLinks(
   let mended = 0;
   for (const link of linksIn(text, imports)) {
     if (link.from < last) continue;
-    const target = resolve(from, link, before);
-    if (!target) continue;
-    const now = moved(target);
-    if (resolve(to, link, after) === now) continue;
+    const led = ledTo(link, from, to, { before, after, moved });
+    if (!led) continue;
+    const { target, now } = led;
     let written: string;
     if (link.kind === "import") {
       written = `@${relativeImport(to, now)}`;

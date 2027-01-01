@@ -10,11 +10,13 @@ import {
   renameSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { comingName } from "../../src/main/disk/coming";
 import {
   clearAside,
   keepRepositories,
@@ -551,13 +553,43 @@ describe("a repository fetched", { timeout: 40_000 }, () => {
     await expect(repositories.all(home)).rejects.toMatchObject({ reason: "list" });
   }, 30_000);
 
-  test("left half fetched by a computer that went out, is cleared away at the next start", async () => {
+  test("left half fetched, it is cleared away at the next start; what another MY.UX is fetching stays", async () => {
     await repositories.fetch(home, BEANS);
-    const half = path.join(home, "github", ".0a1b2c3d.myux-coming", ".git");
-    mkdirSync(half, { recursive: true });
-    writeFileSync(path.join(half, "pack"), "half", { mode: 0o444 });
+    const half = (name: string, age = 0) => {
+      const pack = path.join(home, "github", name, ".git", "pack");
+      mkdirSync(path.dirname(pack), { recursive: true });
+      writeFileSync(pack, "half", { mode: 0o444 });
+      const since = new Date(Date.now() - age);
+      utimesSync(path.join(home, "github", name), since, since);
+    };
+    // a number no system gives a program
+    const ended = 999_999_999;
+    const days = (many: number) => many * 24 * 60 * 60_000;
+    half(comingName(ended));
+    const others = comingName(process.ppid);
+    half(others);
+    const own = comingName();
+    half(own);
+    // MY.UX up to 0.3.5 did not say whose it was: one of today may still be on its way
+    half(".0a1b2c3d.myux-coming");
+    half(".1a1b2c3d.myux-coming", days(2));
+    // its program's number belongs to another one by now
+    half(comingName(process.ppid), days(2));
     mkdirSync(path.join(home, "github", ".mine"));
     await clearAside(home);
-    expect(inGitHub()).toEqual([".mine", "beans"]);
+    expect(inGitHub()).toEqual([".0a1b2c3d.myux-coming", ".mine", "beans", others, own].sort());
   });
+
+  test("a second MY.UX that starts while one comes leaves it alone", async () => {
+    github.now.hold = true;
+    const coming = repositories.fetch(home, "garden/large");
+    await vi.waitFor(() => expect(told.at(-1)?.coming?.step).toBe("receiving"), 10_000);
+    const [name = ""] = inGitHub();
+    expect(name).toMatch(new RegExp(`\\.${process.pid}\\.myux-coming$`));
+    await clearAside(home);
+    expect(inGitHub()).toEqual([name]);
+    github.letGo();
+    await coming;
+    expect(inGitHub()).toEqual(["large"]);
+  }, 30_000);
 });

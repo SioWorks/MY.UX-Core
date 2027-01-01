@@ -20,7 +20,7 @@ And two that belong to more than one: `src/shared/` — what the engine and the 
 | Folder | What it knows |
 |---|---|
 | `bridge/` | every request the window may make, answered: a file for each subject — `home.ts`, `notes.ts`, `github.ts`, `skills.ts`, `ai.ts`, `itself.ts`. `answers.ts` is what all of them go through: who asks, and how a no is told |
-| `disk/` | what every file passes: the guards, a save that is whole or nothing |
+| `disk/` | what every file passes: the guards, a save that is whole or nothing, a folder that is still on its way |
 | `home/` | the home folder, the person's choices in it, their pictures |
 | `notes/` | the brains: read, saved, moved, searched, watched; the foundation; what MY.UX wrote by itself, how each note was last seen, and how long each is |
 | `github/` | the repositories: fetched, committed, pushed, checked, released, and what GitHub knows of them |

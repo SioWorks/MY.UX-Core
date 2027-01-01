@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 // THE PERSON'S OWN PROGRAMS that the engine asks — git, GitHub's own, gh, and Claude's: found, started
-// without a question they could wait for, heard, and ended whole. No other program is started, and
-// none a repository brings along.
+// without a question they could wait for, heard, and ended whole. Beside them only the system's own
+// helpers are started, such as a Mac's `cp` (`disk/swap.ts`), and nothing a repository brings along.
 
 /** Where they lie when the way a program is started leaves it out: a window opened from the Dock knows few places. */
 const PLACES: Partial<Record<NodeJS.Platform, string[]>> = {

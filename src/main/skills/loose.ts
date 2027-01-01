@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
   copyFile,
   lstat,
@@ -6,7 +5,6 @@ import {
   readdir,
   readFile,
   realpath,
-  rm,
   stat,
   unlink,
   writeFile,
@@ -21,6 +19,7 @@ import {
   type SkillAi,
   skillNameOf,
 } from "../../shared/skills";
+import { clear, comingName } from "../disk/coming";
 import { clashes, isSafeName, Refused, within } from "../disk/guard";
 import { moveHeld } from "../disk/swap";
 import { noteBegun, switchBox, switchPart } from "./borrowed";
@@ -104,13 +103,13 @@ async function intoSkills(
   const there = await readdir(room);
   if (there.includes(name)) throw new Refused("exists");
   if (clashes(name, there)) throw new Refused("same-name");
-  const aside = path.join(room, `.${randomUUID().slice(0, 8)}.myux-coming`);
+  const aside = path.join(room, comingName());
   try {
     await copyWhole(from, aside);
     await then(aside);
     await moveHeld(aside, path.join(room, name));
   } catch (error) {
-    await rm(aside, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+    await clear(aside);
     throw error;
   }
   return path.join(room, name);
@@ -144,7 +143,7 @@ export async function bringHome(
     await toBin(from);
   } catch (error) {
     // it stays where it was, and is not there twice
-    await rm(to, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+    await clear(to);
     throw error;
   }
   for (const id of others) await unlink(path.join(placeOf(own, id), folder));

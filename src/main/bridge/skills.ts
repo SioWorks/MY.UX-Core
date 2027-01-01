@@ -1,6 +1,7 @@
 import path from "node:path";
 import { app, shell } from "electron";
 import {
+  BORROWED,
   insideLink,
   LOOKED,
   type LookedAt,
@@ -12,6 +13,7 @@ import {
 import { CHANNEL } from "../../shared/bridge";
 import { onGitHub } from "../../shared/github";
 import { isSkillAi, type Toolbox } from "../../shared/skills";
+import { clearComing } from "../disk/coming";
 import { Refused } from "../disk/guard";
 import { NotFetched } from "../github/fetching";
 import type { LastSeen } from "../notes/lastseen";
@@ -22,7 +24,6 @@ import {
   besidesBorrowed,
   borrowedSets,
   boxId,
-  clearComing,
   inUse,
   sameParts,
   stayAt,
@@ -450,7 +451,8 @@ export function answerSkills(seen: LastSeen, passed: string) {
     return withHome(async (home) => {
       if (!looked?.set) throw new Refused("missing");
       const wanted = (parts as string[] | null) ?? looked.newer?.parts ?? [];
-      await clearComing(home);
+      // what an earlier start left half made
+      await clearComing(path.join(home, BORROWED));
       const { own } = places();
       const wasThere = (await borrowedSets(home, own, NO_MIND, [], looked.set.called)).length > 0;
       const box = await takeParts(home, own, { ...looked, set: looked.set }, wanted, toBin);

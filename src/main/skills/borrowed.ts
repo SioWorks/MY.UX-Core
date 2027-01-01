@@ -30,6 +30,7 @@ import {
   type SkillAi,
   type Switched,
 } from "../../shared/skills";
+import { clear, comingName } from "../disk/coming";
 import { isSafeName, NOTE_LIMIT, Refused, textOf, within } from "../disk/guard";
 import { moveHeld, swapIn } from "../disk/swap";
 import { isObject, type Json, textAt } from "./brought";
@@ -459,7 +460,7 @@ export async function takeParts(
   const others = isAgain ? await linksNow(home, own, box, "others") : [];
 
   await mkdir(at(home, BORROWED), { recursive: true });
-  const aside = at(home, BORROWED, `.${randomUUID().slice(0, 8)}.myux-coming`);
+  const aside = at(home, BORROWED, comingName());
   try {
     await gather(aside, source, parts);
     await turn(others, false);
@@ -470,7 +471,7 @@ export async function takeParts(
     if (await isThere(there))
       for (const { link, to, now } of others)
         if (now === "on") await linkTo(link, to).catch(console.error);
-    await rm(aside, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+    await clear(aside);
     throw error;
   }
   const isDouble = [...byTaken(set, partsOf(set)).values()].some(
@@ -562,12 +563,4 @@ export async function throwOut(
   await writeList(home, (all) => {
     delete all[box];
   });
-}
-
-/** Clears away what an earlier start left half made. */
-export async function clearComing(home: string): Promise<void> {
-  const room = at(home, BORROWED);
-  for (const name of await readdir(room).catch((): string[] => []))
-    if (/^\.[0-9a-f]{8}\.myux-coming$/.test(name))
-      await rm(at(room, name), { recursive: true, force: true });
 }

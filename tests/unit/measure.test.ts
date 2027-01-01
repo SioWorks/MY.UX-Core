@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { measure, pointedFrom } from "../../src/main/notes/measure";
+import { readsOf } from "./reads";
 
 // THE NOTES MEASURED: words, and links that lead nowhere — said only of what is truly not there.
 
@@ -19,7 +20,12 @@ beforeEach(() => {
   home = path.join(root, "home");
   mkdirSync(path.join(home, "brains", "Garden"), { recursive: true });
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.useRealTimers();
+  rmSync(root, { recursive: true, force: true });
+});
+/** A while later: what was written until now is no longer of this moment. */
+const later = () => vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60_000 });
 
 const measured = async () =>
   Object.fromEntries((await measure(home)).map(({ path: at, ...rest }) => [at, rest]));
@@ -61,36 +67,52 @@ test("a link is lost when nothing is there: no note, no other file, no folder", 
 });
 
 test("a note is read again only when it changed, and a link is judged anew each time", async () => {
-  const file = write("brains/Garden/Plan.md", "[shed](Shed.md)\n");
-  utimesSync(file, 1000, 1000);
-  expect((await measured())["brains/Garden/Plan.md"]).toEqual({
-    words: 1,
-    lost: [{ line: 1, to: "Shed.md" }],
-  });
-  // the same length at the same moment: held for the same, as it was read
-  writeFileSync(file, "a b c d e f g h\n");
-  utimesSync(file, 1000, 1000);
-  expect((await measured())["brains/Garden/Plan.md"]?.words).toBe(1);
+  const plan = "brains/Garden/Plan.md";
+  const file = write(plan, "[shed](Shed.md)\n");
+  later();
+  const first = { words: 1, lost: [{ line: 1, to: "Shed.md" }] };
+  expect((await measured())[plan]).toEqual(first);
+  const read = readsOf(home);
+  expect((await measured())[plan]).toEqual(first);
+  expect(read()).toEqual([]);
   // the note it leads to is made: nothing in Plan changed, and its link is lost no more
   write("brains/Garden/Shed.md", "Tools\n");
-  expect((await measured())["brains/Garden/Plan.md"]?.lost).toEqual([]);
+  expect((await measured())[plan]?.lost).toEqual([]);
+  expect(read()).toEqual(["brains/Garden/Shed.md"]);
   writeFileSync(file, "a b c d e f g h, and more\n");
-  expect((await measured())["brains/Garden/Plan.md"]).toEqual({ words: 10, lost: [] });
+  expect((await measured())[plan]).toEqual({ words: 10, lost: [] });
   rmSync(file);
   expect(Object.keys(await measured())).toEqual(["brains/Garden/Shed.md"]);
+});
+
+test("changed, and as long as it was: put back with its old time, or written twice in one moment", async () => {
+  const plan = "brains/Garden/Plan.md";
+  const file = write(plan, "one two three\n");
+  utimesSync(file, 1000, 1000);
+  later();
+  expect((await measured())[plan]?.words).toBe(3);
+  writeFileSync(file, "one two-three\n");
+  utimesSync(file, 1000, 1000);
+  expect((await measured())[plan]?.words).toBe(2);
+  // of this very moment: a disk that counts in steps of two seconds would not tell the next change from it
+  vi.useRealTimers();
+  writeFileSync(file, "one two three\n");
+  expect((await measured())[plan]?.words).toBe(3);
+  const read = readsOf(home);
+  await measured();
+  expect(read()).toEqual([plan]);
 });
 
 test("who points at a note, asked again and again: read once, and anew when it changed", async () => {
   const file = write("brains/Garden/Plan.md", "[shed](Shed.md) and\n@brains/x.md\n");
   write("brains/Garden/Shed.md", "Tools\n");
-  utimesSync(file, 1000, 1000);
+  later();
   const shed = "brains/Garden/Shed.md";
   const plan = { path: "brains/Garden/Plan.md", line: 1 };
   expect(await pointedFrom(home, shed)).toEqual([plan]);
-  // the same length at the same moment: it is not read again
-  writeFileSync(file, "x".repeat(33));
-  utimesSync(file, 1000, 1000);
+  const read = readsOf(home);
   expect(await pointedFrom(home, shed)).toEqual([plan]);
+  expect(read()).toEqual([]);
   writeFileSync(file, "\n\n[[Shed]]\n");
   expect(await pointedFrom(home, shed)).toEqual([{ ...plan, line: 3 }]);
   rmSync(file);
